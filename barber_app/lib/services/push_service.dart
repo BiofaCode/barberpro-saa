@@ -3,11 +3,11 @@ import 'dart:io' show Platform;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import '../models/booking_model.dart';
 import '../screens/booking_detail_screen.dart';
 import '../screens/reviews_screen.dart';
+import '../theme/app_text.dart';
 import '../theme/app_theme.dart';
 import 'api_service.dart';
 
@@ -133,15 +133,16 @@ class PushService {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title,
-              style: GoogleFonts.dmSans(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+              style: AppText.label.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
             if (body.isNotEmpty)
               Text(body,
-                style: GoogleFonts.dmSans(color: Colors.white.withAlpha(220), fontSize: 13)),
+                style: AppText.label.copyWith(color: Colors.white.withAlpha(220), fontWeight: FontWeight.w400)),
           ],
         ),
-        backgroundColor: AppTheme.primary,
+        // Neutral ink banner: white text stays readable whatever the salon colour.
+        backgroundColor: AppTheme.textPrimary,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.rMd)),
         margin: const EdgeInsets.all(16),
         duration: const Duration(seconds: 5),
       ),
@@ -194,11 +195,11 @@ class PushService {
             SnackBar(
               content: Text(
                 'Impossible d\'ouvrir le rendez-vous (connexion ?)',
-                style: GoogleFonts.dmSans(color: Colors.white, fontWeight: FontWeight.w500),
+                style: AppText.label.copyWith(color: Colors.white),
               ),
               backgroundColor: AppTheme.error,
               behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.rMd)),
               margin: const EdgeInsets.all(16),
             ),
           );
