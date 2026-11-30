@@ -137,7 +137,8 @@ async function run() {
     services: services.map(({ _who, ...s }) => s),
     hours: HOURS,
     subscription: { plan: 'pro', status: 'active', price: 49 },
-    smsSettings: { clientConfirmation: true, clientReminder: true, ownerNotification: false },
+    // Réglage Divio : rappel la veille seulement (la confirmation part par email, gratuite).
+    smsSettings: { clientConfirmation: false, clientReminder: true, ownerNotification: false },
     smsCredits: 0,
     rating: EMPTY ? 0 : 4.9,
     reviewCount: EMPTY ? 0 : REVIEWS.length,

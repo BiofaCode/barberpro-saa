@@ -1,0 +1,97 @@
+<!--
+  Kreno sur dacutzz.ch — VERSION PRODUCTION (bascule du lundi 7 déc. 2026).
+  Remplace le snippet de démo (wordpress-demo-snippet.html / mu-plugin kreno-demo.php).
+
+  Où le mettre (UN SEUL des deux) :
+    A. Recommandé : fichier mu-plugin docs/demo/kreno-dacutzz.php (même code) → Hostinger, Gestionnaire de fichiers,
+       public_html/wp-content/mu-plugins/kreno-dacutzz.php  (et renommer kreno-demo.php → kreno-demo.php.off).
+    B. Ou : plugin WPCode → « Header & Footer » → zone « Footer » → coller ce bloc entier → Enregistrer.
+
+  Ce que ça fait sur le site (vérifié sur la page en ligne le 30 nov. 2026) :
+    - « Réserver avec le Coiffeur Barber » (bouton Amelia), la carte « Coiffeur Barber » de la fenêtre
+      « Choisissez votre professionnel » et le bouton de /prestations-homme/  → popup Kreno (salon dacutzz).
+      Amelia ne s'ouvre jamais : le clic est intercepté avant elle.
+    - La carte « Coiffeuse » et le bouton de /prestations-femme/  → site d'Ottilie (co-labs), nouvel onglet.
+    - « Réserver maintenant » (en-tête, menu mobile, sections) : sur l'accueil, la fenêtre de choix du site
+      s'ouvre comme avant ; sur les autres pages (où cette fenêtre n'existe pas), renvoi vers l'accueil
+      avec la fenêtre de choix ouverte.
+    - Si kreno.ch/embed.js ne charge pas (panne, bloqueur) : le visiteur part sur https://kreno.ch/s/dacutzz.
+
+  Retour arrière (2 min) : supprimer ce bloc (ou renommer kreno-dacutzz.php → kreno-dacutzz.php.off)
+  puis retirer le congé de Divio dans Amelia. Voir docs/launch/dacutzz-golive-runbook.md.
+-->
+<script>
+(function () {
+  // Répétition avant la bascule : TEST_SEULEMENT = true → le code ne s'active QUE pour qui a ouvert
+  // https://dacutzz.ch/?kreno=golive (désactiver : ?kreno=off). Le jour J : mettre false.
+  var TEST_SEULEMENT = false;
+  if (TEST_SEULEMENT) {
+    var q = new URLSearchParams(location.search).get('kreno');
+    try {
+      if (q === 'golive') sessionStorage.setItem('kreno_golive', '1');
+      if (q === 'off') sessionStorage.removeItem('kreno_golive');
+      if (sessionStorage.getItem('kreno_golive') !== '1') return;
+    } catch (e) { if (q !== 'golive') return; }
+  }
+
+  var SLUG = 'dacutzz';
+  var KRENO_PAGE = 'https://kreno.ch/s/' + SLUG;
+  var OTTILIE = 'https://le-style-ottilie.co-labs.ch/';
+
+  // Boutons qui mènent chez Divio (→ Kreno) et chez Ottilie (→ co-labs).
+  var DIVIO = '[id^="amelia-step-booking-btn"], .amelia-step-booking-button-trigger, ' +
+              '.employee-card[data-trigger="barber-trigger"], .cta-homme-button';
+  var COIFFEUSE = '.employee-card[data-trigger="stylist-trigger"], .prestations-cta-btn';
+  // Boutons « Réserver » généraux : ouvrent la fenêtre de choix du site.
+  var GENERAL = '#header-booking-link, a[href$="#open-booking"], #booking-main, #booking-contact, #booking-menu';
+
+  var pending = false, failTimer = null;
+
+  function chooser() { return document.getElementById('employee-modal'); }
+  function closeChooser() { var m = chooser(); if (m) m.classList.remove('active'); }
+
+  function openKreno() {
+    closeChooser();
+    if (window.Kreno) { window.Kreno.open(SLUG); return; }
+    // Script pas encore chargé : on ouvre dès qu'il arrive, sinon page Kreno complète après 4 s.
+    pending = true;
+    clearTimeout(failTimer);
+    failTimer = setTimeout(function () { if (pending) location.href = KRENO_PAGE; }, 4000);
+  }
+
+  function openOttilie() {
+    closeChooser();
+    var a = document.createElement('a');
+    a.href = OTTILIE; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  function stop(e) { e.preventDefault(); e.stopImmediatePropagation(); }
+
+  // Phase de capture : on passe AVANT Amelia et avant les scripts du thème.
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target : null;
+    if (!t) return;
+    if (t.closest(DIVIO)) { stop(e); openKreno(); return; }
+    if (t.closest(COIFFEUSE)) { stop(e); openOttilie(); return; }
+    // Bouton général sur une page sans fenêtre de choix → accueil avec la fenêtre ouverte.
+    if (t.closest(GENERAL) && !chooser()) { stop(e); location.href = '/?reserver=1'; }
+  }, true);
+
+  // Arrivée sur l'accueil depuis une autre page : ouvrir la fenêtre de choix.
+  function autoOpenChooser() {
+    if (/[?&]reserver=1\b/.test(location.search) && chooser()) chooser().classList.add('active');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', autoOpenChooser);
+  else autoOpenChooser();
+
+  var s = document.createElement('script');
+  s.src = 'https://kreno.ch/embed.js';
+  s.async = true;
+  s.onload = function () {
+    if (pending && window.Kreno) { clearTimeout(failTimer); pending = false; window.Kreno.open(SLUG); }
+  };
+  s.onerror = function () { if (pending) location.href = KRENO_PAGE; };
+  document.head.appendChild(s);
+})();
+</script>
