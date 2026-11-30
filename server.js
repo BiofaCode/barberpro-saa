@@ -1686,11 +1686,22 @@ route('POST', '/api/pro/salon/:salonId/employees', async (req, res, params) => {
     }
 });
 
+// A staff id in the URL must belong to the salon in the URL: otherwise an owner
+// of salon A could delete members of, or reset the password of, salon B
+// (owner ids are public on the booking page).
+async function staffOfSalon(salonId, empId, role) {
+    const m = role === 'owner' ? await db.findOwnerById(empId) : await db.findEmployeeById(empId);
+    return m && String(m.salon) === String(salonId) ? m : null;
+}
+
 route('DELETE', '/api/pro/salon/:salonId/employees/:empId', async (req, res, params) => {
     const user = verifySalonAccess(req, params.salonId);
     if (!user || user.role === 'employee') return json(res, 403, { success: false, error: 'Accès refusé' });
     const url = new URL(req.url, `http://localhost`);
     const role = url.searchParams.get('role');
+    if (!(await staffOfSalon(params.salonId, params.empId, role))) {
+        return json(res, 404, { success: false, error: 'Membre introuvable' });
+    }
 
     if (role === 'owner') {
         // Prevent deleting original owner maybe?
@@ -1713,8 +1724,11 @@ route('PUT', '/api/pro/salon/:salonId/employees/:empId/password', async (req, re
     }
     const url = new URL(req.url, `http://localhost`);
     const role = url.searchParams.get('role');
+    if (!(await staffOfSalon(params.salonId, params.empId, role))) {
+        return json(res, 404, { success: false, error: 'Membre introuvable' });
+    }
     const body = await parseBody(req);
-    if (!body.password || body.password.length < 6) {
+    if (!body.password || String(body.password).length < 6) {
         return json(res, 400, { success: false, error: 'Mot de passe trop court (min 6 caractères)' });
     }
     if (role === 'owner') {
@@ -1737,6 +1751,9 @@ route('PUT', '/api/pro/salon/:salonId/employees/:empId/hours', async (req, res, 
     }
 
     if (!body.hours) return json(res, 400, { success: false, error: 'Heures requises' });
+    if (!(await staffOfSalon(params.salonId, params.empId, 'employee'))) {
+        return json(res, 404, { success: false, error: 'Membre introuvable' });
+    }
 
     await db.updateEmployee(params.empId, { hours: body.hours });
     json(res, 200, { success: true, message: 'Horaires mis à jour' });
