@@ -12,17 +12,20 @@
        node scripts/import-bookings-csv.js --salon dacutzz --file rdv.csv --commit   (écrit en base)
    Options :
        --from 2026-11-13   ignorer les RDV avant cette date (défaut : aujourd'hui)
+       --utc               les heures du CSV sont en UTC (cas d'Amelia) → converties en heure suisse
+                           (gère l'heure d'été). Vérifier avec la liste « Aperçu » de la simulation.
        --reminders         laisser Kreno envoyer le rappel (email + SMS) la veille
-                           (défaut : NON, pour ne pas doubler les rappels de l'ancien système)
+                           (défaut : NON, pour ne pas doubler les rappels de l'ancien système).
+                           Ne s'applique qu'aux RDV CRÉÉS par cet import, pas à ceux déjà importés.
 
    Colonnes attendues (en-tête, ordre libre, séparateur , ou ;) :
        id, date (YYYY-MM-DD ou DD.MM.YYYY), time (HH:MM), duration (min), service,
        staff, client_name, client_email, client_phone, price, status, notes
    « status » : confirmed / approved / pending / canceled / cancelled / rejected / no-show
+   Une cellule « NULL » (valeur par défaut de phpMyAdmin pour un champ vide) est traitée comme vide.
    Voir docs/migration/amelia-export.sql pour sortir ce CSV d'Amelia via phpMyAdmin.
 */
 
-require('dotenv').config();
 const fs = require('fs');
 const crypto = require('crypto');
 const db = require('../db');
@@ -58,8 +61,15 @@ function parseCSV(text) {
   }
   row.push(field);
   if (row.some(f => f.trim() !== '')) rows.push(row);
+  if (!rows.length) throw new Error('Fichier CSV vide');
   const header = rows.shift().map(h => h.trim().toLowerCase());
-  return rows.map(r => Object.fromEntries(header.map((h, i) => [h, (r[i] || '').trim()])));
+  // phpMyAdmin n'écrit pas les noms de colonnes par défaut : sans en-tête, tout serait ignoré en silence.
+  if (!header.includes('date') || !header.includes('client_name')) {
+    throw new Error('1re ligne sans noms de colonnes (date, client_name…). Dans phpMyAdmin, cocher « Mettre les noms des colonnes en première ligne » puis réexporter.');
+  }
+  // phpMyAdmin remplace les champs vides (NULL) par le texte « NULL » par défaut.
+  const clean = v => { v = (v || '').trim(); return v.toUpperCase() === 'NULL' ? '' : v; };
+  return rows.map(r => Object.fromEntries(header.map((h, i) => [h, clean(r[i])])));
 }
 
 function normDate(s) {
@@ -78,21 +88,19 @@ function normStatus(s) {
   if (/pend|attente/.test(s)) return 'pending';
   return 'confirmed';
 }
+// UTC "date time" → heure locale Europe/Zurich (gère l'heure d'été). Amelia stocke ses heures en UTC.
+function utcToZurich(date, time) {
+  const d = new Date(`${date}T${time}:00Z`);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('fr-CH', {
+    timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(d).map(p => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
 const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 
-async function run() {
-  const slug = arg('salon');
-  const file = arg('file');
-  const commit = !!arg('commit');
-  const from = arg('from', new Date().toISOString().slice(0, 10));
-  const reminders = !!arg('reminders');
-  if (!slug || !file) {
-    console.error('Usage : node scripts/import-bookings-csv.js --salon <slug> --file <rdv.csv> [--commit] [--from YYYY-MM-DD] [--reminders]');
-    process.exit(1);
-  }
-
-  const rows = parseCSV(fs.readFileSync(file, 'utf8'));
-  await db.connectDB();
+// Cœur de l'import : séparé de la ligne de commande pour pouvoir être testé.
+async function importRows({ slug, rows, commit = false, from, reminders = false, utc = false, log = console.log, warn = console.warn }) {
+  from = from || new Date().toISOString().slice(0, 10);
   const salon = await db.findSalonBySlug(slug);
   if (!salon) throw new Error(`Salon introuvable : ${slug}`);
   const salonId = salon._id;
@@ -104,16 +112,18 @@ async function run() {
   ]);
   const staff = [...owners, ...employees];
   const byExternal = new Map(existing.filter(b => b.externalId).map(b => [b.externalId, b]));
+  const seenInFile = new Set();
   const services = salon.services || [];
 
-  const report = { created: 0, updated: 0, unchanged: 0, skipped: 0, conflicts: [], unknownStaff: new Set(), unknownService: new Set() };
+  const report = { created: 0, updated: 0, unchanged: 0, skipped: 0, duplicates: 0, conflicts: [], unknownStaff: new Set(), unknownService: new Set(), preview: [] };
 
   for (const [i, r] of rows.entries()) {
     const line = i + 2;
-    const date = normDate(r.date || '');
-    const time = normTime(r.time || r.date || '');
+    let date = normDate(r.date || '');
+    let time = normTime(r.time || r.date || '');
     const name = r.client_name || `${r.client_firstname || ''} ${r.client_lastname || ''}`.trim();
-    if (!date || !time || !name) { report.skipped++; console.warn(`  ⚠️ ligne ${line} ignorée (date/heure/nom manquant)`); continue; }
+    if (!date || !time || !name) { report.skipped++; warn(`  ⚠️ ligne ${line} ignorée (date/heure/nom manquant)`); continue; }
+    if (utc) ({ date, time } = utcToZurich(date, time));
     if (date < from) { report.skipped++; continue; }
 
     // Prestataire : correspondance par prénom/nom (insensible aux accents).
@@ -125,6 +135,10 @@ async function run() {
     if (r.service && !svc) report.unknownService.add(r.service);
 
     const externalId = `csv:${r.id || crypto.createHash('sha1').update(`${date}|${time}|${name}|${r.service}`).digest('hex')}`;
+    // Même identifiant deux fois dans le fichier : on garde la 1re ligne (sinon doublon / écrasement).
+    if (seenInFile.has(externalId)) { report.duplicates++; warn(`  ⚠️ ligne ${line} ignorée (identifiant ${r.id || '?'} en double dans le fichier)`); continue; }
+    seenInFile.add(externalId);
+
     const data = {
       clientName: name,
       clientEmail: r.client_email || '',
@@ -139,6 +153,9 @@ async function run() {
       employeeName: emp?.name || r.staff || null,
       status: normStatus(r.status),
     };
+    if (data.status !== 'cancelled' && report.preview.length < 5) {
+      report.preview.push(`${date} ${time} — ${name} — ${data.serviceName}`);
+    }
 
     const prev = byExternal.get(externalId);
     if (prev) {
@@ -175,15 +192,43 @@ async function run() {
     report.created++;
   }
 
-  console.log(`\n${commit ? '✅ IMPORT EFFECTUÉ' : '🔎 SIMULATION (rien écrit — ajouter --commit)'} — salon ${salon.name}`);
-  console.log(`   Nouveaux : ${report.created} | Mis à jour : ${report.updated} | Inchangés : ${report.unchanged} | Ignorés : ${report.skipped}`);
-  if (report.unknownStaff.size) console.log(`   ⚠️ Prestataires non reconnus (RDV sans attribution) : ${[...report.unknownStaff].join(', ')}`);
-  if (report.unknownService.size) console.log(`   ℹ️ Prestations absentes du catalogue Kreno (nom gardé tel quel) : ${[...report.unknownService].join(', ')}`);
-  if (report.conflicts.length) {
-    console.log(`   🚨 ${report.conflicts.length} chevauchement(s) à vérifier :`);
-    report.conflicts.forEach(c => console.log(`      - ${c}`));
+  log(`\n${commit ? '✅ IMPORT EFFECTUÉ' : '🔎 SIMULATION (rien écrit — ajouter --commit)'} — salon ${salon.name}${utc ? ' (heures converties UTC → Suisse)' : ''}`);
+  log(`   Nouveaux : ${report.created} | Mis à jour : ${report.updated} | Inchangés : ${report.unchanged} | Ignorés : ${report.skipped}${report.duplicates ? ` | En double : ${report.duplicates}` : ''}`);
+  if (report.preview.length) {
+    log('   👀 Aperçu (à comparer avec le calendrier Amelia — mêmes heures ?) :');
+    report.preview.forEach(p => log(`      - ${p}`));
   }
+  if (report.unknownStaff.size) log(`   ⚠️ Prestataires non reconnus (RDV sans attribution) : ${[...report.unknownStaff].join(', ')}`);
+  if (report.unknownService.size) log(`   ℹ️ Prestations absentes du catalogue Kreno (nom gardé tel quel) : ${[...report.unknownService].join(', ')}`);
+  if (report.conflicts.length) {
+    log(`   🚨 ${report.conflicts.length} chevauchement(s) à vérifier :`);
+    report.conflicts.forEach(c => log(`      - ${c}`));
+  }
+  return report;
+}
+
+async function run() {
+  require('dotenv').config();
+  const slug = arg('salon');
+  const file = arg('file');
+  if (!slug || !file || slug === true || file === true) {
+    console.error('Usage : node scripts/import-bookings-csv.js --salon <slug> --file <rdv.csv> [--commit] [--utc] [--from YYYY-MM-DD] [--reminders]');
+    process.exit(1);
+  }
+  const rows = parseCSV(fs.readFileSync(file, 'utf8'));
+  await db.connectDB();
+  await importRows({
+    slug, rows,
+    commit: !!arg('commit'),
+    from: arg('from', null),
+    reminders: !!arg('reminders'),
+    utc: !!arg('utc'),
+  });
   process.exit(0);
 }
 
-run().catch(err => { console.error('❌ Import échoué :', err.message); process.exit(1); });
+if (require.main === module) {
+  run().catch(err => { console.error('❌ Import échoué :', err.message); process.exit(1); });
+}
+
+module.exports = { parseCSV, utcToZurich, normStatus, importRows };
