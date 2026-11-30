@@ -598,7 +598,8 @@ async function bookableStaff(salon) {
     return [
         ...owners.filter(o => o.active !== false).map(o => ({
             _id: o._id, name: o.name, specialties: o.specialties || [],
-            hours: o.hours || salon.hours || null, isOwner: true
+            // {} (never edited) = no own hours: the page would show every day closed
+            hours: hasHours(o.hours) ? o.hours : (salon.hours || null), isOwner: true
         })),
         ...allEmployees.filter(e => e.active !== false)
             .map(e => ({ _id: e._id, name: e.name, specialties: e.specialties, hours: e.hours }))

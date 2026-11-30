@@ -15,6 +15,8 @@ jest.mock('../db', () => ({
     updateOwner: jest.fn(),
     updateEmployee: jest.fn(),
     findSalons: jest.fn().mockResolvedValue([]),
+    findOwners: jest.fn().mockResolvedValue([]),
+    findEmployees: jest.fn().mockResolvedValue([]),
     findPushTokensBySalon: jest.fn().mockResolvedValue([]),
 }));
 jest.mock('../email', () => {
@@ -121,5 +123,34 @@ describe('PUT /employees/:empId/hours — appartenance au salon', () => {
         expect((await put('xB')).status).toBe(404);
         expect(db.updateOwner).not.toHaveBeenCalled();
         expect(db.updateEmployee).not.toHaveBeenCalled();
+    });
+});
+
+describe('Da Cutzz (barbier seul = propriétaire, horaires sur sa fiche, grille 45 min)', () => {
+    // Format enregistré par le portail pro (🕐 Mon équipe) : { open: bool, openTime, closeTime }
+    const d = (a, b) => ({ open: true, openTime: a, closeTime: b });
+    const OWNER_HOURS = {
+        lundi: { open: false }, mardi: d('09:45', '18:00'), mercredi: d('09:45', '19:30'),
+        jeudi: d('09:00', '19:30'), vendredi: d('09:00', '19:00'), samedi: d('08:15', '17:15'), dimanche: { open: false },
+    };
+    const SALON = { _id: 'sD', slug: 'dacutzz', name: 'Da Cutzz', active: true, hours: { mardi: { open: '09:00', close: '19:00' } }, services: [] };
+    const divio = { _id: 'oD', hours: OWNER_HOURS };
+    // 2026-12-08 = mardi … 2026-12-12 = samedi, 2026-12-07 = lundi
+    test.each([
+        ['2026-12-08', '09:45', null], ['2026-12-08', '17:15', null], ['2026-12-08', '17:30', 'hours'], ['2026-12-08', '09:00', 'hours'],
+        ['2026-12-09', '18:45', null], ['2026-12-10', '09:00', null], ['2026-12-11', '18:15', null],
+        ['2026-12-12', '08:15', null], ['2026-12-12', '16:30', null], ['2026-12-12', '17:00', 'hours'],
+        ['2026-12-07', '10:00', 'closed'], ['2026-12-13', '10:00', 'closed'],
+    ])('%s %s (45 min) → %s', (date, time, expected) => {
+        expect(_test.openingHoursError(SALON, divio, date, time, 45)).toBe(expected);
+    });
+
+    test('page publique : propriétaire avec horaires {} → horaires du salon (pas « fermé tous les jours »)', async () => {
+        db.findSalonBySlug.mockResolvedValue(SALON);
+        db.findOwners.mockResolvedValue([{ _id: 'oD', salon: 'sD', name: 'Divio', hours: {} }]);
+        db.findEmployees.mockResolvedValue([]);
+        const res = await request(server).get('/api/salon/dacutzz');
+        expect(res.status).toBe(200);
+        expect(res.body.data.employees[0]).toMatchObject({ _id: 'oD', isOwner: true, hours: SALON.hours });
     });
 });
