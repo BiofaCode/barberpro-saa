@@ -6,6 +6,8 @@
    l'import avec un CSV plus récent, les RDV déjà importés sont MIS À JOUR (date, heure,
    statut annulé…) au lieu d'être dupliqués. Ça permet de « refléter » l'ancien système
    dans Kreno chaque jour pendant la phase de test, sens unique ancien → Kreno.
+   ⚠️ Un RDV SUPPRIMÉ dans Amelia (pas annulé) n'apparaît plus dans le CSV : il reste
+   dans Kreno, à annuler à la main.
 
    Usage :
        node scripts/import-bookings-csv.js --salon dacutzz --file rdv.csv            (simulation, n'écrit rien)
@@ -13,7 +15,22 @@
    Options :
        --from 2026-11-13   ignorer les RDV avant cette date (défaut : aujourd'hui)
        --reminders         laisser Kreno envoyer le rappel (email + SMS) la veille
-                           (défaut : NON, pour ne pas doubler les rappels de l'ancien système)
+                           (défaut : NON, pour ne pas doubler les rappels de l'ancien système).
+                           Le jour de la bascule, relancer avec --reminders : les RDV déjà
+                           importés (à partir d'après-demain) récupèrent aussi leur rappel.
+       --utc               les heures du CSV sont en UTC (Amelia peut stocker bookingStart
+                           en UTC) → converties en heure suisse.
+                           Vérifier 2-3 RDV connus en simulation AVANT --commit.
+       --map map.json      correspondances de prestations { "Nom Amelia": "Nom Kreno" }
+       --keep-unknown-staff importer aussi les RDV d'un prestataire inconnu dans Kreno
+                           (défaut : ignorés, ex. une collègue qui garde son propre système)
+
+   Correspondances automatiques :
+   - prestations : insensible à la casse, aux accents, à la ponctuation et à l'ordre des
+     mots (« Coupe coiffage » = « Coupe + coiffage »). Sinon le nom Amelia est gardé tel quel.
+   - prestataire : nom exact, partiel ou même prénom (« Divio X » = « Divio »). Colonne vide
+     et un seul prestataire dans Kreno → attribué à lui (le propriétaire d'un indépendant).
+   - « NULL » (export phpMyAdmin) = vide. Un même id en double : la ligne non annulée gagne.
 
    Colonnes attendues (en-tête, ordre libre, séparateur , ou ;) :
        id, date (YYYY-MM-DD ou DD.MM.YYYY), time (HH:MM), duration (min), service,
@@ -22,7 +39,8 @@
    Voir docs/migration/amelia-export.sql pour sortir ce CSV d'Amelia via phpMyAdmin.
 */
 
-require('dotenv').config();
+// Heure suisse (comme server.js) : « aujourd'hui » et conversion --utc.
+process.env.TZ = process.env.TZ || 'Europe/Zurich';
 const fs = require('fs');
 const crypto = require('crypto');
 const db = require('../db');
@@ -59,7 +77,10 @@ function parseCSV(text) {
   row.push(field);
   if (row.some(f => f.trim() !== '')) rows.push(row);
   const header = rows.shift().map(h => h.trim().toLowerCase());
-  return rows.map(r => Object.fromEntries(header.map((h, i) => [h, (r[i] || '').trim()])));
+  // phpMyAdmin écrit « NULL » pour les champs vides (email, téléphone, notes…) :
+  // sans ça tous les clients sans email partageraient la fiche « NULL ».
+  const clean = v => { v = (v || '').trim(); return v.toUpperCase() === 'NULL' ? '' : v; };
+  return rows.map(r => Object.fromEntries(header.map((h, i) => [h, clean(r[i])])));
 }
 
 function normDate(s) {
@@ -79,20 +100,51 @@ function normStatus(s) {
   return 'confirmed';
 }
 const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+// Sans ponctuation ni ordre des mots : « Coupe + coiffage » = « coupe coiffage ».
+const wordsKey = s => norm(s).split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
+const localDate = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-async function run() {
-  const slug = arg('salon');
-  const file = arg('file');
-  const commit = !!arg('commit');
-  const from = arg('from', new Date().toISOString().slice(0, 10));
-  const reminders = !!arg('reminders');
-  if (!slug || !file) {
-    console.error('Usage : node scripts/import-bookings-csv.js --salon <slug> --file <rdv.csv> [--commit] [--from YYYY-MM-DD] [--reminders]');
-    process.exit(1);
+// "2026-12-08" "08:45" en UTC → { date, time } en heure suisse.
+function utcToLocal(date, time) {
+  const d = new Date(`${date}T${time}:00Z`);
+  return { date: localDate(d), time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` };
+}
+
+function matchService(services, name, map = {}) {
+  if (!name) return null;
+  const mapped = Object.entries(map).find(([from]) => norm(from) === norm(name));
+  const target = mapped ? mapped[1] : name;
+  return services.find(s => norm(s.name) === norm(target)) ||
+         services.find(s => wordsKey(s.name) === wordsKey(target)) || null;
+}
+
+function matchStaff(staff, name) {
+  if (!name) return staff.length === 1 ? staff[0] : null;
+  const n = norm(name);
+  const first = x => x.split(/\s+/)[0];
+  return staff.find(s => norm(s.name) === n) ||
+         staff.find(s => norm(s.name) && (n.includes(norm(s.name)) || norm(s.name).includes(n))) ||
+         staff.find(s => norm(s.name) && first(norm(s.name)) === first(n)) || null;
+}
+
+// Un même id deux fois (RDV Amelia avec plusieurs réservations client) : on garde
+// la ligne non annulée, sinon la première.
+function dedupeRows(rows) {
+  const out = [], byId = new Map();
+  for (const r of rows) {
+    if (!r.id) { out.push(r); continue; }
+    const i = byId.get(r.id);
+    if (i === undefined) { byId.set(r.id, out.length); out.push(r); }
+    else if (normStatus(out[i].status) === 'cancelled' && normStatus(r.status) !== 'cancelled') out[i] = r;
   }
+  return out;
+}
 
-  const rows = parseCSV(fs.readFileSync(file, 'utf8'));
-  await db.connectDB();
+async function importBookings({ slug, rows, commit = false, from = localDate(), reminders = false, utc = false, serviceMap = {}, keepUnknownStaff = false }) {
+  if (rows.length && !('date' in rows[0])) {
+    throw new Error('colonne « date » absente : exporter le CSV avec les noms de colonnes en première ligne');
+  }
   const salon = await db.findSalonBySlug(slug);
   if (!salon) throw new Error(`Salon introuvable : ${slug}`);
   const salonId = salon._id;
@@ -105,23 +157,27 @@ async function run() {
   const staff = [...owners, ...employees];
   const byExternal = new Map(existing.filter(b => b.externalId).map(b => [b.externalId, b]));
   const services = salon.services || [];
+  const dayAfterTomorrow = localDate(new Date(Date.now() + 2 * 86400000));
 
-  const report = { created: 0, updated: 0, unchanged: 0, skipped: 0, conflicts: [], unknownStaff: new Set(), unknownService: new Set() };
+  const report = { salon, created: 0, updated: 0, unchanged: 0, skipped: 0, skippedStaff: 0, conflicts: [], unknownStaff: new Set(), unknownService: new Set() };
 
-  for (const [i, r] of rows.entries()) {
-    const line = i + 2;
-    const date = normDate(r.date || '');
-    const time = normTime(r.time || r.date || '');
+  for (const [i, r] of dedupeRows(rows).entries()) {
+    let date = normDate(r.date || '');
+    let time = normTime(r.time || r.date || '');
     const name = r.client_name || `${r.client_firstname || ''} ${r.client_lastname || ''}`.trim();
-    if (!date || !time || !name) { report.skipped++; console.warn(`  ⚠️ ligne ${line} ignorée (date/heure/nom manquant)`); continue; }
+    if (!date || !time || !name) { report.skipped++; console.warn(`  ⚠️ ligne ${i + 2} ignorée (date/heure/nom manquant)`); continue; }
+    if (utc) ({ date, time } = utcToLocal(date, time));
     if (date < from) { report.skipped++; continue; }
 
-    // Prestataire : correspondance par prénom/nom (insensible aux accents).
-    const emp = staff.find(s => norm(s.name) === norm(r.staff)) ||
-                staff.find(s => r.staff && norm(r.staff).includes(norm(s.name)));
-    if (r.staff && !emp) report.unknownStaff.add(r.staff);
+    // Prestataire inconnu dans Kreno (ex. collègue restée sur son système) : ignoré,
+    // sinon ses RDV sans attribution bloqueraient l'agenda du barbier.
+    const emp = matchStaff(staff, r.staff);
+    if (r.staff && !emp) {
+      report.unknownStaff.add(r.staff);
+      if (!keepUnknownStaff) { report.skipped++; report.skippedStaff++; continue; }
+    }
 
-    const svc = services.find(s => norm(s.name) === norm(r.service));
+    const svc = matchService(services, r.service, serviceMap);
     if (r.service && !svc) report.unknownService.add(r.service);
 
     const externalId = `csv:${r.id || crypto.createHash('sha1').update(`${date}|${time}|${name}|${r.service}`).digest('hex')}`;
@@ -142,9 +198,16 @@ async function run() {
 
     const prev = byExternal.get(externalId);
     if (prev) {
-      const changed = ['date', 'time', 'duration', 'status', 'employeeId', 'serviceName'].some(k => String(prev[k] ?? '') !== String(data[k] ?? ''));
+      // Terminé automatiquement par Kreno = toujours « confirmé » côté Amelia.
+      if (prev.status === 'completed' && data.status === 'confirmed') data.status = 'completed';
+      // Bascule (--reminders) : rappel Kreno pour les RDV déjà importés, sauf demain
+      // (l'ancien système a pu envoyer le sien).
+      if (reminders && prev.reminderSent && date >= dayAfterTomorrow && data.status === 'confirmed') data.reminderSent = false;
+      const changed = data.reminderSent === false ||
+        ['date', 'time', 'duration', 'status', 'employeeId', 'serviceName'].some(k => String(prev[k] ?? '') !== String(data[k] ?? ''));
       if (!changed) { report.unchanged++; continue; }
       if (commit) await db.updateBooking(prev._id, data);
+      Object.assign(prev, data);
       report.updated++;
       continue;
     }
@@ -152,7 +215,7 @@ async function run() {
     // Conflit avec un RDV déjà présent dans Kreno (ex. pris en ligne sur Kreno) → signalé, pas bloqué.
     if (data.status !== 'cancelled') {
       const start = +time.slice(0, 2) * 60 + +time.slice(3);
-      const clash = existing.find(b => b.date === date && ['confirmed', 'pending'].includes(b.status) &&
+      const clash = existing.find(b => b.date === date && b.time && ['confirmed', 'pending'].includes(b.status) &&
         (!data.employeeId || !b.employeeId || String(b.employeeId) === String(data.employeeId)) && (() => {
           const s = +b.time.slice(0, 2) * 60 + +b.time.slice(3);
           return start < s + (b.duration || 30) && s < start + data.duration;
@@ -160,30 +223,59 @@ async function run() {
       if (clash) report.conflicts.push(`${date} ${time} ${name} ⟷ déjà dans Kreno : ${clash.time} ${clash.clientName}`);
     }
 
+    let booking = {
+      salon: salonId, ...data,
+      source: 'import', externalId,
+      cancelToken: crypto.randomBytes(16).toString('hex'),
+      // Pas de rappel (email + SMS) Kreno par défaut : l'ancien système envoie déjà les siens.
+      reminderSent: !reminders,
+      reviewEmailSent: true, // pas de demande d'avis automatique sur les RDV importés
+    };
     if (commit) {
       const client = await db.findOrCreateClient(salonId, { name, email: data.clientEmail, phone: data.clientPhone, price: data.price });
-      const booking = await db.createBooking({
-        salon: salonId, client: client._id, ...data,
-        source: 'import', externalId,
-        cancelToken: crypto.randomBytes(16).toString('hex'),
-        // Pas de rappel (email + SMS) Kreno par défaut : l'ancien système envoie déjà les siens.
-        reminderSent: !reminders,
-        reviewEmailSent: true, // pas de demande d'avis automatique sur les RDV importés
-      });
-      existing.push(booking);
+      booking = await db.createBooking({ ...booking, client: client._id });
     }
+    existing.push(booking);
+    byExternal.set(externalId, booking); // un id répété dans le même CSV ne crée pas 2 RDV
     report.created++;
   }
+  return report;
+}
 
-  console.log(`\n${commit ? '✅ IMPORT EFFECTUÉ' : '🔎 SIMULATION (rien écrit — ajouter --commit)'} — salon ${salon.name}`);
+function printReport(report, commit) {
+  console.log(`\n${commit ? '✅ IMPORT EFFECTUÉ' : '🔎 SIMULATION (rien écrit — ajouter --commit)'} — salon ${report.salon.name}`);
   console.log(`   Nouveaux : ${report.created} | Mis à jour : ${report.updated} | Inchangés : ${report.unchanged} | Ignorés : ${report.skipped}`);
-  if (report.unknownStaff.size) console.log(`   ⚠️ Prestataires non reconnus (RDV sans attribution) : ${[...report.unknownStaff].join(', ')}`);
-  if (report.unknownService.size) console.log(`   ℹ️ Prestations absentes du catalogue Kreno (nom gardé tel quel) : ${[...report.unknownService].join(', ')}`);
+  if (report.unknownStaff.size) console.log(`   ⚠️ Prestataires non reconnus (${report.skippedStaff} RDV ignorés, --keep-unknown-staff pour les garder) : ${[...report.unknownStaff].join(', ')}`);
+  if (report.unknownService.size) console.log(`   ℹ️ Prestations absentes du catalogue Kreno (nom gardé tel quel, --map pour les relier) : ${[...report.unknownService].join(', ')}`);
   if (report.conflicts.length) {
     console.log(`   🚨 ${report.conflicts.length} chevauchement(s) à vérifier :`);
     report.conflicts.forEach(c => console.log(`      - ${c}`));
   }
+}
+
+async function run() {
+  require('dotenv').config();
+  const slug = arg('salon');
+  const file = arg('file');
+  const commit = !!arg('commit');
+  const mapFile = arg('map');
+  if (!slug || !file) {
+    console.error('Usage : node scripts/import-bookings-csv.js --salon <slug> --file <rdv.csv> [--commit] [--from YYYY-MM-DD] [--reminders] [--utc] [--map map.json] [--keep-unknown-staff]');
+    process.exit(1);
+  }
+  const rows = parseCSV(fs.readFileSync(file, 'utf8'));
+  await db.connectDB();
+  const report = await importBookings({
+    slug, rows, commit, from: arg('from', localDate()),
+    reminders: !!arg('reminders'), utc: !!arg('utc'), keepUnknownStaff: !!arg('keep-unknown-staff'),
+    serviceMap: mapFile ? JSON.parse(fs.readFileSync(mapFile, 'utf8')) : {},
+  });
+  printReport(report, commit);
   process.exit(0);
 }
 
-run().catch(err => { console.error('❌ Import échoué :', err.message); process.exit(1); });
+if (require.main === module) {
+  run().catch(err => { console.error('❌ Import échoué :', err.message); process.exit(1); });
+}
+
+module.exports = { parseCSV, normDate, normTime, normStatus, matchService, matchStaff, dedupeRows, utcToLocal, importBookings };

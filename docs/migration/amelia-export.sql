@@ -6,6 +6,10 @@
 -- ⚠️ Le préfixe des tables peut être différent de « wp_ » (voir wp-config.php : $table_prefix).
 -- ⚠️ Schéma Amelia à vérifier sur la version installée (noms de colonnes stables depuis Amelia 1.x).
 -- Lecture seule : cette requête ne modifie rien.
+-- ⚠️ À l'export CSV, cocher « Mettre le nom des colonnes en première ligne » (décoché par
+--    défaut dans phpMyAdmin) : sans en-tête, l'import ne reconnaît aucune colonne.
+-- ⚠️ Heures : selon la config Amelia, bookingStart est en UTC. Comparer 2-3 RDV de la
+--    simulation avec l'agenda Amelia ; s'il y a 1 h d'écart, relancer avec --utc.
 
 SELECT
   a.id                                         AS id,
