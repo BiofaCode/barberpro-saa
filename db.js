@@ -192,7 +192,7 @@ const db = {
         return await getDB().collection('owners').find(query).toArray();
     },
     async findOwnerByEmail(email) {
-        return await getDB().collection('owners').findOne({ email: email.toLowerCase() });
+        return await getDB().collection('owners').findOne({ email: String(email ?? '').toLowerCase() });
     },
     async findOwnerBySalon(salonId) {
         return await getDB().collection('owners').findOne({ salon: salonId });
@@ -230,7 +230,7 @@ const db = {
         return await getDB().collection('employees').find(query).toArray();
     },
     async findEmployeeByEmail(email) {
-        return await getDB().collection('employees').findOne({ email: email.toLowerCase() });
+        return await getDB().collection('employees').findOne({ email: String(email ?? '').toLowerCase() });
     },
     async findEmployeeById(id) {
         return await getDB().collection('employees').findOne({ _id: id });

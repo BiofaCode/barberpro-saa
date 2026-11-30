@@ -268,6 +268,68 @@ function verifySalonAccess(req, salonId) {
     return null;
 }
 
+// A document fetched by an id taken from the URL (employee, client, booking,
+// block…) must belong to the salon of the URL, otherwise a user of salon A
+// could act on salon B's data by passing his own salonId + a foreign id.
+function inSalon(doc, salonId, field = 'salon') {
+    return !!doc && String(doc[field]) === String(salonId);
+}
+
+// Text from a request body: a JSON object such as {"$ne": ""} must never
+// reach a Mongo filter or be stored where a string is expected.
+function str(v, max = 500) {
+    if (typeof v === 'string') return v.slice(0, max);
+    if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+    return '';
+}
+// Own-property lookup: "__proto__" / "constructor" are not plans or packs.
+function pick(table, key) {
+    return typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
+}
+const HEX_COLOR = /^#[0-9a-fA-F]{3,8}$/;
+const COLOR_KEYS = ['primaryColor', 'accentColor', 'textColor', 'backgroundColor'];
+// Colours are written into style attributes by the portals: hex only.
+function cleanBrandingColors(branding, previous = {}) {
+    const out = { ...branding };
+    for (const k of COLOR_KEYS) {
+        if (k in out && !(typeof out[k] === 'string' && HEX_COLOR.test(out[k]))) {
+            if (previous[k] !== undefined) out[k] = previous[k]; else delete out[k];
+        }
+    }
+    return out;
+}
+const isPlainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+// Closed dates: [{ start, end, reason }]. A malformed value would break every
+// public booking (the booking route iterates it).
+function cleanClosedDates(list) {
+    if (!Array.isArray(list) || list.length > 366) return null;
+    const out = [];
+    for (const cd of list) {
+        if (!isPlainObject(cd) || !YMD.test(cd.start || '')) return null;
+        const end = YMD.test(cd.end || '') ? cd.end : cd.start;
+        if (end < cd.start) return null;
+        out.push({ start: cd.start, end, reason: str(cd.reason, 200) });
+    }
+    return out;
+}
+const withoutPassword = doc => { const { password, ...rest } = doc || {}; return rest; };
+// Client-supplied text fields of a booking, coerced to bounded strings.
+const BOOKING_TEXT_FIELDS = { clientName: 120, clientEmail: 200, clientPhone: 40, notes: 1000, employeeId: 64, employeeName: 120, serviceName: 200 };
+function cleanBookingText(body) {
+    for (const [k, max] of Object.entries(BOOKING_TEXT_FIELDS)) {
+        if (k in body) body[k] = k === 'serviceName' ? str(body[k], max) : str(body[k], max).trim();
+    }
+    return body;
+}
+
+// Salon as sent to the pro portal / app: internal admin notes stay internal.
+function proSalon(salon) {
+    if (!salon) return salon;
+    const { adminNotes, ...rest } = salon;
+    return rest;
+}
+
 // Constant-time string comparison (secrets, signatures).
 function safeEqual(a, b) {
     const x = Buffer.from(String(a ?? '')), y = Buffer.from(String(b ?? ''));
@@ -751,7 +813,7 @@ route('POST', '/api/admin/salons', async (req, res) => {
     }
     const slug = await makeUniqueSlug(body.name || 'salon');
 
-    const tpl = SECTOR_TEMPLATES[body.sector] || SECTOR_TEMPLATES.autre;
+    const tpl = pick(SECTOR_TEMPLATES, body.sector) || SECTOR_TEMPLATES.autre;
     const sectorServices = tpl.services.map(s => ({
         _id: crypto.randomBytes(12).toString('hex'), ...s, description: '', active: true,
     }));
@@ -1002,7 +1064,7 @@ route('POST', '/api/pro/login', async (req, res) => {
     const body = await parseBody(req);
     console.log(`\n🔑 Login attempt for email: "${body.email}"`);
 
-    if (!body.email || !body.password) {
+    if (!body.email || !body.password || typeof body.email !== 'string' || typeof body.password !== 'string') {
         console.log(`❌ Login failed: Missing email or password`);
         return json(res, 400, { success: false, error: 'Email et mot de passe requis' });
     }
@@ -1020,7 +1082,7 @@ route('POST', '/api/pro/login', async (req, res) => {
                 success: true,
                 token,
                 user: { id: owner._id, salonId: owner.salon, name: owner.name, email: owner.email, role: 'owner' },
-                salon: salon || null,
+                salon: proSalon(salon) || null,
                 subscription: salon?.subscription || null
             });
         } else {
@@ -1052,7 +1114,7 @@ route('POST', '/api/pro/login', async (req, res) => {
                 success: true,
                 token,
                 user: { id: employee._id, salonId: employee.salon, name: employee.name, email: employee.email, role: 'employee' },
-                salon: salon || null
+                salon: proSalon(salon) || null
             });
         } else {
             console.log(`❌ Password mismatch for employee`);
@@ -1074,7 +1136,7 @@ route('POST', '/api/pro/forgot-password', async (req, res) => {
     }
 
     const body = await parseBody(req);
-    const email = (body.email || '').trim().toLowerCase();
+    const email = str(body.email, 200).trim().toLowerCase();
     if (!email || !email.includes('@')) return json(res, 200, { success: true }); // silent fail
 
     const owner = await db.findOwnerByEmail(email);
@@ -1095,7 +1157,7 @@ route('POST', '/api/pro/reset-password', async (req, res) => {
     const body = await parseBody(req);
     const { token, password } = body;
 
-    if (!token || !password || password.length < 6) {
+    if (typeof token !== 'string' || typeof password !== 'string' || password.length < 6) {
         return json(res, 400, { success: false, error: 'Token et mot de passe (min. 6 caractères) requis.' });
     }
 
@@ -1115,9 +1177,10 @@ route('GET', '/api/pro/salon/:salonId', async (req, res, params) => {
     if (!user) return json(res, 403, { success: false, error: 'Accès refusé' });
     const salon = await db.findSalonById(params.salonId);
     if (!salon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
-    const employees = await db.findEmployees({ salon: params.salonId });
+    // Never send password hashes (an employee of the salon can call this).
+    const employees = (await db.findEmployees({ salon: params.salonId })).map(withoutPassword);
     const owner = await db.findOwnerBySalon(params.salonId);
-    json(res, 200, { success: true, data: { ...salon, employees, owner: owner ? db.ownerToJSON(owner) : null } });
+    json(res, 200, { success: true, data: { ...proSalon(salon), employees, owner: owner ? db.ownerToJSON(owner) : null } });
 });
 
 // Bootstrap: salon + employees + services + stats + today's bookings in one round-trip.
@@ -1135,7 +1198,7 @@ route('GET', '/api/pro/salon/:salonId/bootstrap', async (req, res, params) => {
         queryAll.employeeId = user.employeeId;
     }
 
-    const [salon, employees, todayBookings, allBookings, totalClientsCount, pushTokenDocs] = await Promise.all([
+    const [rawSalon, rawEmployees, todayBookings, allBookings, totalClientsCount, pushTokenDocs] = await Promise.all([
         db.findSalonById(params.salonId),
         db.findEmployees({ salon: params.salonId }),
         db.findBookings(queryToday),
@@ -1149,7 +1212,9 @@ route('GET', '/api/pro/salon/:salonId/bootstrap', async (req, res, params) => {
         console.log(`✅ Bootstrap [${params.salonId}]: ${pushTokenDocs.length} push token(s) actif(s)`);
     }
 
-    if (!salon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
+    if (!rawSalon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
+    const salon = proSalon(rawSalon);
+    const employees = rawEmployees.map(withoutPassword);
 
     const totalClients = isEmployee
         ? new Set(allBookings.map(b => b.client)).size
@@ -1229,9 +1294,16 @@ route('PUT', '/api/pro/salon/:salonId', async (req, res, params) => {
     if (body.phone) updates.phone = body.phone;
     if (body.email) updates.email = body.email;
     if (body.description) updates.description = body.description;
-    if (body.branding) updates.branding = { ...salon.branding, ...body.branding };
-    if (body.hours) updates.hours = body.hours;
-    if (body.closedDates !== undefined) updates.closedDates = body.closedDates;
+    if (isPlainObject(body.branding)) updates.branding = cleanBrandingColors({ ...salon.branding, ...body.branding }, salon.branding || {});
+    if (body.hours) {
+        if (!isPlainObject(body.hours)) return json(res, 400, { success: false, error: 'Horaires invalides' });
+        updates.hours = body.hours;
+    }
+    if (body.closedDates !== undefined) {
+        const closedDates = cleanClosedDates(body.closedDates);
+        if (!closedDates) return json(res, 400, { success: false, error: 'Dates de fermeture invalides' });
+        updates.closedDates = closedDates;
+    }
     if (body.category !== undefined) updates.category = body.category;
     if (body.bookingSettings && typeof body.bookingSettings === 'object') {
         const cur = bookingSettingsOf(salon);
@@ -1248,7 +1320,20 @@ route('PUT', '/api/pro/salon/:salonId', async (req, res, params) => {
     }
 
     const updated = await db.updateSalon(params.salonId, updates);
-    json(res, 200, { success: true, data: updated });
+    json(res, 200, { success: true, data: proSalon(updated) });
+});
+
+// Closed dates (web portal "Fermetures exceptionnelles"): body = the full list.
+route('PUT', '/api/pro/salon/:salonId/closed-dates', async (req, res, params) => {
+    const user = verifySalonAccess(req, params.salonId);
+    if (!user || user.role === 'employee') return json(res, 403, { success: false, error: 'Accès refusé' });
+    const salon = await db.findSalonById(params.salonId);
+    if (!salon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
+    const body = await parseBody(req);
+    const closedDates = cleanClosedDates(Array.isArray(body) ? body : body.closedDates);
+    if (!closedDates) return json(res, 400, { success: false, error: 'Dates de fermeture invalides' });
+    const updated = await db.updateSalon(params.salonId, { closedDates });
+    json(res, 200, { success: true, data: proSalon(updated) });
 });
 
 // Upload logo
@@ -1449,7 +1534,7 @@ route('PUT', '/api/pro/salon/:salonId/services/:svcId', async (req, res, params)
     const salon = await db.findSalonById(params.salonId);
     if (!salon) return json(res, 404, { success: false });
     const body = await parseBody(req);
-    const services = (salon.services || []).map(s => s._id === params.svcId ? { ...s, ...body } : s);
+    const services = (salon.services || []).map(s => s._id === params.svcId ? { ...s, ...(isPlainObject(body) ? body : {}), _id: s._id } : s);
     await db.updateSalon(params.salonId, { services });
     json(res, 200, { success: true, data: services.find(s => s._id === params.svcId) });
 });
@@ -1487,8 +1572,8 @@ route('PUT', '/api/pro/salon/:salonId/branding', async (req, res, params) => {
         backgroundColor: body.backgroundColor || salon.branding?.backgroundColor || '#0a0a0f',
     };
 
-    const updated = await db.updateSalon(params.salonId, { branding });
-    json(res, 200, { success: true, data: updated });
+    const updated = await db.updateSalon(params.salonId, { branding: cleanBrandingColors(branding, salon.branding || {}) });
+    json(res, 200, { success: true, data: proSalon(updated) });
 });
 
 // ---- Gallery ----
@@ -1561,6 +1646,8 @@ route('PUT', '/api/pro/salon/:salonId/reviews/:bookingId/moderate', async (req, 
     if (!user || user.role === 'employee') return json(res, 403, { success: false, error: 'Accès refusé' });
     const body = await parseBody(req);
     const approved = body.approved === true || body.approved === 'true';
+    const reviewed = await db.findBookingById(params.bookingId);
+    if (!inSalon(reviewed, params.salonId)) return json(res, 404, { success: false, error: 'Avis introuvable' });
     await db.updateBooking(params.bookingId, { reviewApproved: approved });
     // Recalculate salon rating from approved reviews only
     const all = await db.findBookings({ salon: params.salonId, reviewed: true });
@@ -1612,7 +1699,7 @@ route('PUT', '/api/pro/salon/:salonId/testimonials/:tid', async (req, res, param
     const body = await parseBody(req);
 
     const testimonials = (salon.testimonials || []).map(t =>
-        t._id === params.tid ? { ...t, ...body, stars: Math.min(5, Math.max(1, parseInt(body.stars) || t.stars)) } : t
+        t._id === params.tid ? { ...t, ...(isPlainObject(body) ? body : {}), _id: t._id, stars: Math.min(5, Math.max(1, parseInt(body.stars) || t.stars)) } : t
     );
     await db.updateSalon(params.salonId, { testimonials });
     json(res, 200, { success: true, data: testimonials.find(t => t._id === params.tid) });
@@ -1650,6 +1737,18 @@ route('POST', '/api/pro/salon/:salonId/employees', async (req, res, params) => {
     const body = await parseBody(req);
     const salon = await db.findSalonById(params.salonId);
     if (!salon) return json(res, 404, { success: false, error: 'Salon introuvable' });
+
+    for (const k of ['name', 'email', 'phone']) if (k in body) body[k] = str(body[k], 200).trim();
+    if (body.password !== undefined && body.password !== null && typeof body.password !== 'string') {
+        return json(res, 400, { success: false, error: 'Mot de passe invalide' });
+    }
+    if (!Array.isArray(body.specialties)) delete body.specialties;
+    else body.specialties = body.specialties.filter(x => typeof x === 'string').slice(0, 30);
+    // One e-mail = one account: a duplicate would hijack or block the login of
+    // someone else (login looks the e-mail up across all salons).
+    if (body.email && (await db.findOwnerByEmail(body.email) || await db.findEmployeeByEmail(body.email))) {
+        return json(res, 409, { success: false, error: 'Un compte existe déjà avec cet e-mail' });
+    }
 
     const plan = salon.subscription?.plan || 'pro';
     const empCount = await db.countEmployees({ salon: params.salonId });
@@ -1693,13 +1792,18 @@ route('DELETE', '/api/pro/salon/:salonId/employees/:empId', async (req, res, par
     const role = url.searchParams.get('role');
 
     if (role === 'owner') {
-        // Prevent deleting original owner maybe?
+        if (!inSalon(await db.findOwnerById(params.empId), params.salonId)) {
+            return json(res, 404, { success: false, error: 'Membre introuvable' });
+        }
         const owners = await db.findOwners({ salon: params.salonId });
         if (owners.length <= 1) {
             return json(res, 400, { success: false, error: 'Impossible de supprimer le seul propriétaire' });
         }
         await db.deleteOwner(params.empId);
     } else {
+        if (!inSalon(await db.findEmployeeById(params.empId), params.salonId)) {
+            return json(res, 404, { success: false, error: 'Membre introuvable' });
+        }
         await db.deleteEmployee(params.empId);
     }
     json(res, 200, { success: true, message: 'Membre supprimé' });
@@ -1714,8 +1818,14 @@ route('PUT', '/api/pro/salon/:salonId/employees/:empId/password', async (req, re
     const url = new URL(req.url, `http://localhost`);
     const role = url.searchParams.get('role');
     const body = await parseBody(req);
-    if (!body.password || body.password.length < 6) {
+    if (typeof body.password !== 'string' || body.password.length < 6) {
         return json(res, 400, { success: false, error: 'Mot de passe trop court (min 6 caractères)' });
+    }
+    // The member must belong to THIS salon: employee and owner ids are public
+    // (booking page), so without this check any account could be taken over.
+    const member = role === 'owner' ? await db.findOwnerById(params.empId) : await db.findEmployeeById(params.empId);
+    if (!inSalon(member, params.salonId)) {
+        return json(res, 404, { success: false, error: 'Membre introuvable' });
     }
     if (role === 'owner') {
         await db.updateOwner(params.empId, { password: body.password });
@@ -1736,9 +1846,17 @@ route('PUT', '/api/pro/salon/:salonId/employees/:empId/hours', async (req, res, 
         return json(res, 403, { success: false, error: 'Non autorisé' });
     }
 
-    if (!body.hours) return json(res, 400, { success: false, error: 'Heures requises' });
+    if (!isPlainObject(body.hours)) return json(res, 400, { success: false, error: 'Heures requises' });
 
-    await db.updateEmployee(params.empId, { hours: body.hours });
+    const emp = await db.findEmployeeById(params.empId);
+    if (inSalon(emp, params.salonId)) {
+        await db.updateEmployee(params.empId, { hours: body.hours });
+    } else {
+        // Owners are bookable staff too (their hours are shown on the booking page).
+        const owner = user.role === 'owner' ? await db.findOwnerById(params.empId) : null;
+        if (!inSalon(owner, params.salonId)) return json(res, 404, { success: false, error: 'Membre introuvable' });
+        await db.updateOwner(params.empId, { hours: body.hours });
+    }
     json(res, 200, { success: true, message: 'Horaires mis à jour' });
 });
 
@@ -1798,6 +1916,10 @@ route('PUT', '/api/pro/salon/:salonId/bookings/:bookingId', async (req, res, par
     if (!existing || String(existing.salon) !== String(params.salonId)) {
         return json(res, 404, { success: false, error: 'Rendez-vous introuvable' });
     }
+    // Same rule as reading: an employee only handles his own appointments.
+    if (user.role === 'employee' && String(existing.employeeId) !== String(user.employeeId)) {
+        return json(res, 403, { success: false, error: 'Non autorisé' });
+    }
 
     const updates = {};
     if (body.status) updates.status = body.status;
@@ -1849,7 +1971,7 @@ route('PUT', '/api/pro/salon/:salonId/bookings/:bookingId', async (req, res, par
 route('POST', '/api/pro/salon/:salonId/bookings', async (req, res, params) => {
     const user = verifySalonAccess(req, params.salonId);
     if (!user) return json(res, 401, { success: false, error: 'Non autorisé' });
-    const body = await parseBody(req);
+    const body = cleanBookingText(await parseBody(req));
     if (!body.clientName) return json(res, 400, { success: false, error: 'Nom du client requis' });
 
     const client = await db.findOrCreateClient(params.salonId, {
@@ -1893,7 +2015,8 @@ route('POST', '/api/pro/salon/:salonId/bookings', async (req, res, params) => {
         // Notify the assigned employee by email (non-blocking)
         (async () => {
             const emp = await db.findEmployeeById(booking.employeeId) || await db.findOwnerById(booking.employeeId);
-            if (emp?.email) sendEmployeeBookingNotification(booking, salon, emp.email);
+            // Never e-mail a member of another salon (the id comes from the request).
+            if (emp?.email && inSalon(emp, salon._id)) sendEmployeeBookingNotification(booking, salon, emp.email);
         })();
     }
     if (salon && smsSettingsOf(salon).clientConfirmation && booking.clientPhone) {
@@ -1949,12 +2072,13 @@ route('POST', '/api/pro/salon/:salonId/blocks', async (req, res, params) => {
 route('DELETE', '/api/pro/salon/:salonId/blocks/:blockId', async (req, res, params) => {
     const user = verifySalonAccess(req, params.salonId);
     if (!user) return json(res, 401, { success: false, error: 'Non autorisé' });
+    const [target] = await db.findBlocks({ _id: params.blockId });
+    if (!inSalon(target, params.salonId, 'salonId')) {
+        return json(res, 404, { success: false, error: 'Bloquage introuvable' });
+    }
     // Employees can only delete their own blocks
-    if (user.role === 'employee') {
-        const [target] = await db.findBlocks({ _id: params.blockId });
-        if (!target || String(target.employeeId) !== String(user.employeeId)) {
-            return json(res, 403, { success: false, error: 'Vous ne pouvez supprimer que vos propres bloquages' });
-        }
+    if (user.role === 'employee' && String(target.employeeId) !== String(user.employeeId)) {
+        return json(res, 403, { success: false, error: 'Vous ne pouvez supprimer que vos propres bloquages' });
     }
     await db.deleteBlock(params.blockId);
     json(res, 200, { success: true });
@@ -1999,7 +2123,10 @@ route('PUT', '/api/pro/salon/:salonId/clients/:clientId/notes', async (req, res,
     const user = verifySalonAccess(req, params.salonId);
     if (!user) return json(res, 403, { success: false, error: 'Accès refusé' });
     const body = await parseBody(req);
-    await db.updateClient(params.clientId, { notes: body.notes || '' });
+    if (!inSalon(await db.findClientById(params.clientId), params.salonId)) {
+        return json(res, 404, { success: false, error: 'Client introuvable' });
+    }
+    await db.updateClient(params.clientId, { notes: str(body.notes, 5000) });
     json(res, 200, { success: true });
 });
 
@@ -2068,7 +2195,7 @@ route('POST', '/api/pro/sms/buy', async (req, res) => {
     if (!user || user.role === 'employee') return json(res, 403, { success: false });
 
     const body = await parseBody(req);
-    const pack = SMS_PACKS[body.pack];
+    const pack = pick(SMS_PACKS, body.pack);
     if (!pack) return json(res, 400, { success: false, error: 'Pack invalide (starter | pro | max)' });
 
     const salon = await db.findSalonById(user.salonId);
@@ -2120,7 +2247,7 @@ route('POST', '/api/stripe/create-checkout', async (req, res) => {
     if (!stripe) return json(res, 500, { success: false, error: 'Stripe non configuré' });
     const body = await parseBody(req);
     const plan = body.plan || 'pro';
-    const planInfo = PLAN_PRICES[plan];
+    const planInfo = pick(PLAN_PRICES, plan);
     if (!planInfo) return json(res, 400, { success: false, error: 'Plan invalide' });
 
     const baseUrl = SITE_URL;
@@ -2312,11 +2439,16 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
     if (!salonName || !ownerName || !email || !password) {
         return json(res, 400, { success: false, error: 'Tous les champs obligatoires doivent être remplis.' });
     }
+    if ([salonName, ownerName, email, password].some(v => typeof v !== 'string') ||
+        (phone != null && typeof phone !== 'string') || (referralCode != null && typeof referralCode !== 'string') ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        return json(res, 400, { success: false, error: 'Champs invalides.' });
+    }
     if (password.length < 6) {
         return json(res, 400, { success: false, error: 'Le mot de passe doit contenir au moins 6 caractères.' });
     }
 
-    const planInfo = PLAN_PRICES[plan || 'pro'];
+    const planInfo = pick(PLAN_PRICES, plan || 'pro');
     if (!planInfo) return json(res, 400, { success: false, error: 'Plan invalide.' });
 
     // Check if email already exists
@@ -2346,7 +2478,7 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
     const slug = await makeUniqueSlug(salonName);
 
     // Apply sector template (full theme)
-    const tpl = SECTOR_TEMPLATES[sector] || SECTOR_TEMPLATES.autre;
+    const tpl = pick(SECTOR_TEMPLATES, sector) || SECTOR_TEMPLATES.autre;
     const sectorServices = tpl.services.map(s => ({ _id: genId(), ...s, description: '', active: true }));
 
     try {
@@ -2780,6 +2912,41 @@ route('POST', '/api/pro/stripe/connect/dashboard-link', async (req, res) => {
 //  PREMIUM FEATURES
 // ==========================
 
+// ---- Webhook URL guard (SSRF) ----
+// Salon webhooks POST to a URL typed by the owner: it must never reach the
+// server itself, the private network or the cloud metadata endpoint.
+const net = require('net');
+const dns = require('dns');
+function isPrivateIp(ip) {
+    if (net.isIPv4(ip)) {
+        const [a, b] = ip.split('.').map(Number);
+        return a === 0 || a === 10 || a === 127 || a >= 224 ||
+            (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
+            (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+            (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19));
+    }
+    if (net.isIPv6(ip)) {
+        const v = ip.toLowerCase();
+        const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+        if (mapped) return isPrivateIp(mapped[1]);
+        return v === '::' || v === '::1' || /^f[cd]/.test(v) || /^fe[89ab]/.test(v) || v.startsWith('::ffff:') || v.startsWith('64:ff9b:');
+    }
+    return true; // not an IP: treat as unsafe
+}
+async function isPublicWebhookUrl(raw) {
+    let u;
+    try { u = new URL(String(raw)); } catch { return false; }
+    if (u.protocol !== 'https:' || u.username || u.password) return false;
+    if (u.port && u.port !== '443') return false;
+    const host = u.hostname.replace(/^\[|\]$/g, '');
+    if (!host || /^localhost$/i.test(host) || /\.(localhost|local|internal)$/i.test(host)) return false;
+    if (net.isIP(host)) return !isPrivateIp(host);
+    try {
+        const addrs = await dns.promises.lookup(host, { all: true });
+        return addrs.length > 0 && addrs.every(a => !isPrivateIp(a.address));
+    } catch { return false; }
+}
+
 // ---- Webhook trigger (interne) ----
 async function triggerWebhooks(salon, event, payload) {
     const webhooks = (salon.webhooks || []).filter(w => w.active && (w.events || []).includes(event));
@@ -2787,10 +2954,16 @@ async function triggerWebhooks(salon, event, payload) {
     const body = JSON.stringify({ event, salon: salon.slug, timestamp: new Date().toISOString(), data: payload });
     for (const wh of webhooks) {
         try {
+            // Re-checked at send time (DNS may now point to an internal address).
+            if (!(await isPublicWebhookUrl(wh.url))) {
+                console.warn(`⚠️ Webhook refusé (adresse interne) [${event}]: ${wh.url}`);
+                continue;
+            }
             await fetch(wh.url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Kreno-Event': event },
                 body,
+                redirect: 'manual', // a redirect must not lead to an internal address
                 signal: AbortSignal.timeout(5000),
             });
         } catch (e) {
@@ -2881,7 +3054,7 @@ route('POST', '/api/pro/switch-salon', async (req, res) => {
     json(res, 200, {
         success: true, token: newToken,
         user: { id: owner._id, salonId: body.salonId, name: owner.name, email: owner.email, role: 'owner' },
-        salon,
+        salon: proSalon(salon),
     });
 });
 
@@ -2899,9 +3072,9 @@ route('PUT', '/api/pro/salon/:salonId/white-label', async (req, res, params) => 
     const body = await parseBody(req);
     const updated = await db.updateSalon(params.salonId, {
         'whiteLabel.enabled': !!body.enabled,
-        'whiteLabel.customDomain': (body.customDomain || '').trim(),
+        'whiteLabel.customDomain': str(body.customDomain, 253).trim(),
     });
-    json(res, 200, { success: true, data: updated });
+    json(res, 200, { success: true, data: proSalon(updated) });
 });
 
 // ---- Intégrations avancées : iCal export ----
@@ -3029,23 +3202,19 @@ route('POST', '/api/pro/salon/:salonId/webhooks', async (req, res, params) => {
         return json(res, 403, { success: false, error: 'Fonctionnalité réservée au plan Premium' });
     }
     const body = await parseBody(req);
-    if (!body.url || !body.url.startsWith('https://')) {
+    if (typeof body.url !== 'string' || !body.url.startsWith('https://') || body.url.length > 2000) {
         return json(res, 400, { success: false, error: 'URL HTTPS valide requise' });
     }
-    try {
-        const webhookHost = new URL(body.url).hostname;
-        const privateRanges = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|::1|0\.0\.0\.0)/;
-        if (privateRanges.test(webhookHost)) {
-            return json(res, 400, { success: false, error: 'URL non autorisée' });
-        }
-    } catch { return json(res, 400, { success: false, error: 'URL invalide' }); }
+    if (!(await isPublicWebhookUrl(body.url))) {
+        return json(res, 400, { success: false, error: 'URL non autorisée' });
+    }
     const webhooks = salon.webhooks || [];
     if (webhooks.length >= 5) return json(res, 400, { success: false, error: 'Maximum 5 webhooks atteint' });
 
     const newHook = {
         _id: crypto.randomBytes(8).toString('hex'),
         url: body.url,
-        events: Array.isArray(body.events) ? body.events : ['booking.created'],
+        events: Array.isArray(body.events) ? body.events.filter(e => typeof e === 'string').slice(0, 20).map(e => e.slice(0, 64)) : ['booking.created'],
         active: true,
         createdAt: new Date().toISOString(),
     };
@@ -3176,7 +3345,7 @@ route('POST', '/api/salon/:slug/book', async (req, res, params) => {
     }
     const salon = await db.findSalonBySlug(params.slug);
     if (!salon || !salon.active) return json(res, 404, { success: false, error: 'Salon non trouvé' });
-    const body = await parseBody(req);
+    const body = cleanBookingText(await parseBody(req));
 
     if (!body.clientName || !String(body.clientName).trim()) {
         return json(res, 400, { success: false, error: 'Nom requis' });
@@ -3238,7 +3407,8 @@ route('POST', '/api/salon/:slug/book', async (req, res, params) => {
     if (booking.employeeId) {
         (async () => {
             const emp = await db.findEmployeeById(booking.employeeId) || await db.findOwnerById(booking.employeeId);
-            if (emp?.email) sendEmployeeBookingNotification(booking, salon, emp.email);
+            // Never e-mail a member of another salon (the id comes from the request).
+            if (emp?.email && inSalon(emp, salon._id)) sendEmployeeBookingNotification(booking, salon, emp.email);
         })();
     }
 
@@ -3279,7 +3449,7 @@ route('POST', '/api/salon/:slug/payment/checkout', async (req, res, params) => {
         return json(res, 400, { success: false, error: 'Paiement en ligne non activé pour ce salon' });
     }
 
-    const body = await parseBody(req);
+    const body = cleanBookingText(await parseBody(req));
     const service = (salon.services || []).find(s => s.name === body.serviceName && s.active !== false);
     if (!service) return json(res, 404, { success: false, error: 'Service non trouvé' });
 
@@ -3384,7 +3554,7 @@ route('POST', '/api/salon/:slug/my-bookings/otp', async (req, res, params) => {
     if (!salon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
 
     const body = await parseBody(req);
-    const email = (body.email || '').trim().toLowerCase();
+    const email = str(body.email, 200).trim().toLowerCase();
     if (!email) return json(res, 400, { success: false, error: 'Email requis' });
 
     // Generate 6 digit code — keyed by email+salonId to prevent cross-salon reuse
@@ -3418,7 +3588,7 @@ route('POST', '/api/salon/:slug/my-bookings', async (req, res, params) => {
     if (!salon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
 
     const body = await parseBody(req);
-    const email = (body.email || '').trim().toLowerCase();
+    const email = str(body.email, 200).trim().toLowerCase();
     const code = String(body.code || '').trim();
     if (!email || !code) return json(res, 400, { success: false, error: 'Email et code requis' });
 
@@ -3459,7 +3629,7 @@ route('PUT', '/api/salon/:slug/bookings/:bookingId/cancel', async (req, res, par
     const url = new URL(req.url, 'http://localhost');
     const body = await parseBody(req);
     const providedToken = url.searchParams.get('token') || body.token;
-    if (!providedToken || providedToken !== booking.cancelToken) {
+    if (!providedToken || !booking.cancelToken || !safeEqual(providedToken, booking.cancelToken)) {
         return json(res, 403, { success: false, error: 'Token d\'annulation invalide' });
     }
 
@@ -3558,7 +3728,13 @@ route('GET', '/api/cancel-token/:token', async (req, res, params) => {
     if (!booking) return json(res, 404, { success: false, error: 'Lien invalide ou expiré' });
     const salon = await db.findSalonById(booking.salon);
     if (!salon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
-    json(res, 200, { success: true, data: { booking, salon } });
+    // Public link: only what the cancel page shows, never the salon's
+    // internal data (Stripe ids, admin notes, owner phone, webhooks…).
+    const { _id, status, date, time, duration, clientName, serviceName, serviceIcon, employeeName, price } = booking;
+    json(res, 200, { success: true, data: {
+        booking: { _id, status, date, time, duration, clientName, serviceName, serviceIcon, employeeName, price },
+        salon: { name: salon.name, slug: salon.slug, address: salon.address || '', phone: salon.phone || '', logo: salon.logo || '', branding: salon.branding || {} },
+    } });
 });
 
 // Cancel booking via token (POST: confirm cancellation)
@@ -3606,8 +3782,9 @@ route('GET', '/api/review/:bookingId', async (req, res, params) => {
     const booking = await db.findBookingById(params.bookingId);
     if (!booking) return json(res, 404, { success: false, error: 'Introuvable' });
     const salon = await db.findSalonById(booking.salon);
+    // No client name: anyone holding a booking id can call this.
     json(res, 200, { success: true, data: {
-        clientName: booking.clientName, serviceName: booking.serviceName,
+        serviceName: booking.serviceName,
         date: booking.date, salonName: salon?.name || 'Salon', reviewed: booking.reviewed || false
     }});
 });
@@ -3622,7 +3799,7 @@ route('POST', '/api/review/:bookingId', async (req, res, params) => {
     if (!booking) return json(res, 404, { success: false, error: 'Introuvable' });
     // Ownership proof: the review link carries the booking's cancelToken.
     // Only enforce when the booking has one (legacy bookings without a token still work).
-    if (booking.cancelToken && body.token !== booking.cancelToken) {
+    if (booking.cancelToken && !safeEqual(body.token, booking.cancelToken)) {
         return json(res, 403, { success: false, error: 'Lien invalide' });
     }
     if (booking.reviewed) return json(res, 409, { success: false, error: 'Avis déjà soumis' });
