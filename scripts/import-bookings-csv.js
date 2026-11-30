@@ -42,6 +42,9 @@
 
 const fs = require('fs');
 const crypto = require('crypto');
+// .env must be loaded BEFORE db.js: db.js exits at load time without MONGODB_URI.
+// Only from the command line, so tests never read the real .env.
+if (require.main === module) require('dotenv').config();
 const db = require('../db');
 
 function arg(name, def = null) {
@@ -282,11 +285,12 @@ async function importRows({ slug, rows, commit = false, from, reminders = false,
 }
 
 async function run() {
-  require('dotenv').config();
   const slug = arg('salon');
   const file = arg('file');
   const mapFile = arg('map');
-  if (!slug || !file || slug === true || file === true || mapFile === true) {
+  const from = arg('from', null);
+  // `--from` without a date would silently import the whole history.
+  if (!slug || !file || slug === true || file === true || mapFile === true || from === true) {
     console.error('Usage : node scripts/import-bookings-csv.js --salon <slug> --file <rdv.csv> [--commit] [--utc] [--from YYYY-MM-DD] [--reminders] [--map map.json] [--keep-unknown-staff]');
     process.exit(1);
   }
@@ -295,7 +299,7 @@ async function run() {
   await importRows({
     slug, rows,
     commit: !!arg('commit'),
-    from: arg('from', null),
+    from,
     reminders: !!arg('reminders'),
     utc: !!arg('utc'),
     keepUnknownStaff: !!arg('keep-unknown-staff'),

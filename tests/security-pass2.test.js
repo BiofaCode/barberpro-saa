@@ -238,6 +238,13 @@ describe('mass assignment / shape validation', () => {
         expect(branding.accentColor).toBe('#abcdef');
     });
 
+    test('a colour typed without # in the app is accepted', async () => {
+        await request(server).put('/api/pro/salon/sA/branding').set('Authorization', ownerA)
+            .send({ primaryColor: 'ff66c4' });
+        const { branding } = db.updateSalon.mock.calls[0][1];
+        expect(branding.primaryColor).toBe('#ff66c4');
+    });
+
     test('closed dates must be a list of dates', async () => {
         let res = await request(server).put('/api/pro/salon/sA').set('Authorization', ownerA).send({ closedDates: 'oops' });
         expect(res.status).toBe(400);

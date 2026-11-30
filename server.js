@@ -292,6 +292,8 @@ const COLOR_KEYS = ['primaryColor', 'accentColor', 'textColor', 'backgroundColor
 function cleanBrandingColors(branding, previous = {}) {
     const out = { ...branding };
     for (const k of COLOR_KEYS) {
+        // The app lets the user type a colour by hand: accept "ff66c4" as "#ff66c4".
+        if (typeof out[k] === 'string' && /^[0-9a-fA-F]{6}$/.test(out[k].trim())) out[k] = '#' + out[k].trim();
         if (k in out && !(typeof out[k] === 'string' && HEX_COLOR.test(out[k]))) {
             if (previous[k] !== undefined) out[k] = previous[k]; else delete out[k];
         }
