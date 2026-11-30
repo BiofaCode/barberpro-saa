@@ -3013,6 +3013,40 @@ async function isPublicWebhookUrl(raw) {
     } catch { return false; }
 }
 
+// DNS rebinding: the name is resolved AGAIN when the socket connects, so the
+// check above alone could be bypassed (public IP at check time, 127.0.0.1 at
+// connect time). This lookup is used for the actual connection and refuses any
+// private address, so the IP we connect to is the IP we validated.
+function webhookLookup(hostname, options, callback) {
+    if (typeof options === 'function') { callback = options; options = {}; }
+    const opts = typeof options === 'number' ? { family: options } : { ...(options || {}) };
+    dns.lookup(hostname, { ...opts, all: true }, (err, addrs) => {
+        if (err) return callback(err);
+        if (!addrs.length || addrs.some(a => isPrivateIp(a.address))) {
+            const e = new Error(`Adresse interne refusée pour ${hostname}`);
+            e.code = 'EWEBHOOKPRIVATE';
+            return callback(e);
+        }
+        if (opts.all) return callback(null, addrs);
+        callback(null, addrs[0].address, addrs[0].family);
+    });
+}
+
+// POST over https with the pinned lookup; redirects are not followed.
+function postWebhook(url, body, headers, timeoutMs = 5000) {
+    return new Promise((resolve, reject) => {
+        const req = require('https').request(url, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Length': Buffer.byteLength(body) },
+            lookup: webhookLookup,
+            agent: false, // no pooled socket: every send goes through webhookLookup
+        }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); res.on('error', reject); });
+        req.setTimeout(timeoutMs, () => req.destroy(new Error('timeout')));
+        req.on('error', reject);
+        req.end(body);
+    });
+}
+
 // ---- Webhook trigger (interne) ----
 async function triggerWebhooks(salon, event, payload) {
     const webhooks = (salon.webhooks || []).filter(w => w.active && (w.events || []).includes(event));
@@ -3025,13 +3059,7 @@ async function triggerWebhooks(salon, event, payload) {
                 console.warn(`⚠️ Webhook refusé (adresse interne) [${event}]: ${wh.url}`);
                 continue;
             }
-            await fetch(wh.url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Kreno-Event': event },
-                body,
-                redirect: 'manual', // a redirect must not lead to an internal address
-                signal: AbortSignal.timeout(5000),
-            });
+            await postWebhook(wh.url, body, { 'Content-Type': 'application/json', 'X-Kreno-Event': event });
         } catch (e) {
             console.warn(`⚠️ Webhook failed [${event}]: ${wh.url} — ${e.message}`);
         }
@@ -4309,7 +4337,7 @@ async function start() {
 
 // Export for testing
 if (process.env.NODE_ENV === 'test') {
-    module.exports = { server, db, createToken, verifyToken, _test: { sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError } };
+    module.exports = { server, db, createToken, verifyToken, _test: { webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError } };
 } else {
     start();
 }
