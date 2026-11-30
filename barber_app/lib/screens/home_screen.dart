@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_text.dart';
@@ -128,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
       useSafeArea: true,
       backgroundColor: AppTheme.bgCard,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.rLg)),
       ),
       builder: (_) => _NewBookingSheet(initialDate: initialDate),
     );
@@ -349,7 +348,7 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
         data: Theme.of(ctx).copyWith(
           colorScheme: ColorScheme.light(
             primary: AppTheme.primary,
-            onPrimary: Colors.white,
+            onPrimary: AppTheme.onPrimary,
             surface: AppTheme.bgCard,
             onSurface: AppTheme.textPrimary,
           ),
@@ -447,11 +446,11 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('RDV créé avec succès ✓',
-              style: GoogleFonts.dmSans(color: Colors.white, fontWeight: FontWeight.w500)),
+          content: Text('RDV créé avec succès',
+              style: AppText.label.copyWith(color: Colors.white)),
           backgroundColor: AppTheme.success,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.rMd)),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -494,7 +493,7 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                         width: 36,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: AppTheme.textMuted.withAlpha(80),
+                          color: AppTheme.borderDark,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -502,15 +501,14 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                     const SizedBox(height: 16),
                     Row(
                       children: [
-                        Text(
-                          'Nouveau rendez-vous',
-                          style: GoogleFonts.bricolageGrotesque(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.textPrimary,
+                        Expanded(
+                          child: Text(
+                            'Nouveau rendez-vous',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.title,
                           ),
                         ),
-                        const Spacer(),
                         GestureDetector(
                           onTap: () => Navigator.of(context).pop(),
                           child: Container(
@@ -518,9 +516,9 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                             height: 32,
                             decoration: BoxDecoration(
                               color: AppTheme.bgSurface,
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(AppTheme.rSm),
                             ),
-                            child: Icon(Icons.close_rounded, size: 18, color: AppTheme.textMuted),
+                            child: const Icon(Icons.close_rounded, size: 18, color: AppTheme.textSecondary),
                           ),
                         ),
                       ],
@@ -536,8 +534,8 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                   margin: const EdgeInsets.fromLTRB(24, 12, 24, 0),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    color: AppTheme.error.withAlpha(30),
-                    borderRadius: BorderRadius.circular(10),
+                    color: AppTheme.error.withAlpha(14),
+                    borderRadius: BorderRadius.circular(AppTheme.rMd),
                     border: Border.all(color: AppTheme.error.withAlpha(120)),
                   ),
                   child: Row(
@@ -547,8 +545,7 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                       Expanded(
                         child: Text(
                           _errorBanner!,
-                          style: GoogleFonts.dmSans(
-                            fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.error),
+                          style: AppText.label.copyWith(color: AppTheme.error),
                         ),
                       ),
                       GestureDetector(
@@ -595,7 +592,7 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                             children: [
                               Expanded(
                                 child: _PickerButton(
-                                  icon: Icons.calendar_today_rounded,
+                                  icon: Icons.calendar_today_outlined,
                                   label: DateFormat('EEE d MMM', 'fr_FR').format(_selectedDate),
                                   onTap: _pickDate,
                                 ),
@@ -634,14 +631,14 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                           _buildTextField(
                             controller: _phoneCtrl,
                             hint: 'Téléphone',
-                            icon: Icons.phone_rounded,
+                            icon: Icons.phone_outlined,
                             keyboardType: TextInputType.phone,
                           ),
                           const SizedBox(height: 12),
                           _buildTextField(
                             controller: _emailCtrl,
                             hint: 'Email',
-                            icon: Icons.email_rounded,
+                            icon: Icons.mail_outline_rounded,
                             keyboardType: TextInputType.emailAddress,
                           ),
                           const SizedBox(height: 20),
@@ -674,17 +671,17 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
   Widget _buildClientSearch() {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.bgSurface,
-        borderRadius: BorderRadius.circular(12),
+        color: AppTheme.bgCard,
+        borderRadius: BorderRadius.circular(AppTheme.rMd),
         border: Border.all(color: AppTheme.border),
       ),
       child: TextField(
         controller: _clientSearchCtrl,
         onChanged: _onClientSearchChanged,
-        style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textPrimary),
+        style: AppText.body,
         decoration: InputDecoration(
           hintText: 'Rechercher un client…',
-          hintStyle: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted),
+          hintStyle: AppText.body.copyWith(color: AppTheme.textMuted),
           prefixIcon: Icon(Icons.search_rounded, size: 20, color: AppTheme.textMuted),
           suffixIcon: _searchingClients
               ? Padding(
@@ -722,12 +719,11 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.rMd),
         border: Border.all(color: AppTheme.border),
-        boxShadow: AppTheme.shadowMd,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.rMd),
         child: ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -748,16 +744,15 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: AppTheme.primary.withAlpha(20),
-                        borderRadius: BorderRadius.circular(17),
+                        color: AppTheme.bgSurface,
+                        borderRadius: BorderRadius.circular(AppTheme.rSm),
                       ),
                       child: Center(
                         child: Text(
                           name.isNotEmpty ? name[0].toUpperCase() : '?',
-                          style: GoogleFonts.dmSans(
-                            fontSize: 14,
+                          style: AppText.label.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: AppTheme.primary,
+                            color: AppTheme.textSecondary,
                           ),
                         ),
                       ),
@@ -768,11 +763,10 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(name,
-                            style: GoogleFonts.dmSans(
-                              fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                            style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
                           if (phone.isNotEmpty || email.isNotEmpty)
                             Text(phone.isNotEmpty ? phone : email,
-                              style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                              style: AppText.caption),
                         ],
                       ),
                     ),
@@ -796,18 +790,18 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.bgSurface,
-        borderRadius: BorderRadius.circular(12),
+        color: AppTheme.bgCard,
+        borderRadius: BorderRadius.circular(AppTheme.rMd),
         border: Border.all(color: AppTheme.border),
       ),
       child: TextField(
         controller: controller,
         keyboardType: keyboardType,
         maxLines: maxLines,
-        style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textPrimary),
+        style: AppText.body,
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted),
+          hintStyle: AppText.body.copyWith(color: AppTheme.textMuted),
           prefixIcon: maxLines == 1
               ? Icon(icon, size: 20, color: AppTheme.textMuted)
               : Padding(
@@ -845,14 +839,13 @@ class _SectionLabel extends StatelessWidget {
     return Row(
       children: [
         Text(label,
-          style: GoogleFonts.dmSans(
-            fontSize: 13,
+          style: AppText.label.copyWith(
             fontWeight: FontWeight.w600,
             color: AppTheme.textSecondary,
           )),
         if (required) ...[
           const SizedBox(width: 4),
-          Text('*', style: TextStyle(color: AppTheme.error, fontSize: 13, fontWeight: FontWeight.w700)),
+          Text('*', style: AppText.label.copyWith(color: AppTheme.error, fontWeight: FontWeight.w700)),
         ],
       ],
     );
@@ -878,25 +871,23 @@ class _ServiceDropdown extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: AppTheme.bgSurface,
-          borderRadius: BorderRadius.circular(12),
+          color: AppTheme.bgCard,
+          borderRadius: BorderRadius.circular(AppTheme.rMd),
           border: Border.all(color: AppTheme.border),
         ),
         child: Text('Aucune prestation configurée',
-          style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
+          style: AppText.body.copyWith(color: AppTheme.textMuted)),
       );
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: AppTheme.bgSurface,
-        borderRadius: BorderRadius.circular(12),
+        color: AppTheme.bgCard,
+        borderRadius: BorderRadius.circular(AppTheme.rMd),
         border: Border.all(
           color: showError
               ? AppTheme.error
-              : selected != null
-                  ? AppTheme.primary.withAlpha(100)
-                  : AppTheme.border,
+              : AppTheme.border,
           width: showError ? 1.5 : 1.0,
         ),
       ),
@@ -905,10 +896,11 @@ class _ServiceDropdown extends StatelessWidget {
           isExpanded: true,
           value: selected,
           hint: Text('Choisir une prestation',
-            style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
-          icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.textMuted),
+            style: AppText.body.copyWith(color: AppTheme.textMuted)),
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.textMuted),
           dropdownColor: AppTheme.bgCard,
-          style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textPrimary),
+          borderRadius: BorderRadius.circular(AppTheme.rMd),
+          style: AppText.body,
           items: services.map((svc) {
             final name = svc['name'] ?? '';
             final price = svc['price'];
@@ -928,15 +920,14 @@ class _ServiceDropdown extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(name,
-                          style: GoogleFonts.dmSans(
-                            fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                          style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
                         if (price != null || duration != null)
                           Text(
                             [
                               if (price != null) '$price CHF',
                               if (duration != null) '$duration min',
                             ].join(' · '),
-                            style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
+                            style: AppText.num(AppText.caption),
                           ),
                       ],
                     ),
@@ -964,8 +955,7 @@ class _ServiceDropdown extends StatelessWidget {
                       if (price != null) '$price CHF',
                       if (duration != null) '$duration min',
                     ].join(' · '),
-                    style: GoogleFonts.dmSans(
-                      fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textPrimary),
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w500),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -996,7 +986,7 @@ class _EmployeeDropdown extends StatelessWidget {
       DropdownMenuItem<Map<String, dynamic>?>(
         value: null,
         child: Text('Aucun / Au choix',
-          style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
+          style: AppText.body.copyWith(color: AppTheme.textMuted)),
       ),
       ...employees.map((emp) {
         final name = emp['name'] ?? '';
@@ -1009,14 +999,14 @@ class _EmployeeDropdown extends StatelessWidget {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: AppTheme.primary.withAlpha(20),
-                  borderRadius: BorderRadius.circular(14),
+                  color: AppTheme.bgSurface,
+                  borderRadius: BorderRadius.circular(AppTheme.rSm),
                 ),
                 child: Center(
                   child: Text(
                     name.isNotEmpty ? name[0].toUpperCase() : '?',
-                    style: GoogleFonts.dmSans(
-                      fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.primary),
+                    style: AppText.caption.copyWith(
+                      fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
                   ),
                 ),
               ),
@@ -1027,10 +1017,9 @@ class _EmployeeDropdown extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(name,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                      style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
                     if (role.isNotEmpty)
-                      Text(role, style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                      Text(role, style: AppText.caption),
                   ],
                 ),
               ),
@@ -1043,8 +1032,8 @@ class _EmployeeDropdown extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: AppTheme.bgSurface,
-        borderRadius: BorderRadius.circular(12),
+        color: AppTheme.bgCard,
+        borderRadius: BorderRadius.circular(AppTheme.rMd),
         border: Border.all(color: AppTheme.border),
       ),
       child: DropdownButtonHideUnderline(
@@ -1052,10 +1041,11 @@ class _EmployeeDropdown extends StatelessWidget {
           isExpanded: true,
           value: selected,
           hint: Text('Aucun / Au choix',
-            style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
-          icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.textMuted),
+            style: AppText.body.copyWith(color: AppTheme.textMuted)),
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.textMuted),
           dropdownColor: AppTheme.bgCard,
-          style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textPrimary),
+          borderRadius: BorderRadius.circular(AppTheme.rMd),
+          style: AppText.body,
           items: items,
           onChanged: onChanged,
         ),
@@ -1082,22 +1072,19 @@ class _PickerButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
-          color: AppTheme.bgSurface,
-          borderRadius: BorderRadius.circular(12),
+          color: AppTheme.bgCard,
+          borderRadius: BorderRadius.circular(AppTheme.rMd),
           border: Border.all(color: AppTheme.border),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: AppTheme.primary),
+            Icon(icon, size: 18, color: AppTheme.textSecondary),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 label,
-                style: GoogleFonts.dmSans(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.textPrimary,
-                ),
+                maxLines: 1,
+                style: AppText.num(AppText.body).copyWith(fontWeight: FontWeight.w500),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -1122,45 +1109,33 @@ class _SubmitButton extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         height: 52,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: loading
-                ? [AppTheme.primary.withAlpha(120), AppTheme.primary.withAlpha(100)]
-                : [AppTheme.primary, AppTheme.primaryDark],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: loading
-              ? []
-              : [
-                  BoxShadow(
-                    color: AppTheme.primary.withAlpha(80),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+          color: loading ? AppTheme.primary.withAlpha(150) : AppTheme.primary,
+          borderRadius: BorderRadius.circular(AppTheme.rMd),
         ),
         child: Center(
           child: loading
-              ? const SizedBox(
+              ? SizedBox(
                   width: 22,
                   height: 22,
                   child: CircularProgressIndicator(
-                    color: Colors.white,
+                    color: AppTheme.onPrimary,
                     strokeWidth: 2.5,
                   ),
                 )
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.check_circle_outline_rounded, size: 20, color: Colors.white),
+                    Icon(Icons.check_rounded, size: 20, color: AppTheme.onPrimary),
                     const SizedBox(width: 8),
-                    Text(
-                      'Créer le RDV',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                    Flexible(
+                      child: Text(
+                        'Créer le RDV',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.body.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.onPrimary,
+                        ),
                       ),
                     ),
                   ],
@@ -1206,7 +1181,7 @@ class _TimeSlotSheet extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.rLg)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1219,7 +1194,7 @@ class _TimeSlotSheet extends StatelessWidget {
                 child: Container(
                   width: 36, height: 4,
                   decoration: BoxDecoration(
-                    color: AppTheme.border,
+                    color: AppTheme.borderDark,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -1227,17 +1202,19 @@ class _TimeSlotSheet extends StatelessWidget {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  Text('Choisir l\'heure',
-                      style: GoogleFonts.bricolageGrotesque(
-                          fontSize: 17, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
-                  const Spacer(),
+                  Expanded(
+                    child: Text('Choisir l\'heure',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.heading),
+                  ),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                         color: AppTheme.bgSurface,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppTheme.rSm),
                       ),
                       child: const Icon(Icons.close_rounded, size: 16, color: AppTheme.textSecondary),
                     ),
@@ -1294,27 +1271,26 @@ class _TimeSlotSheet extends StatelessWidget {
                           ? AppTheme.primary
                           : isPast
                               ? AppTheme.bgSurface
-                              : AppTheme.bgSurface,
-                      borderRadius: BorderRadius.circular(10),
+                              : AppTheme.bgCard,
+                      borderRadius: BorderRadius.circular(AppTheme.rSm),
                       border: Border.all(
-                        color: isSelected
-                            ? AppTheme.primary
-                            : isPast
-                                ? AppTheme.border
-                                : AppTheme.border,
+                        color: isSelected ? AppTheme.primary : AppTheme.border,
                       ),
                     ),
                     child: Center(
-                      child: Text(
-                        '${slot.hour.toString().padLeft(2, '0')}:${slot.minute.toString().padLeft(2, '0')}',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 13,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                          color: isSelected
-                              ? Colors.white
-                              : isPast
-                                  ? AppTheme.textMuted
-                                  : AppTheme.textPrimary,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${slot.hour.toString().padLeft(2, '0')}:${slot.minute.toString().padLeft(2, '0')}',
+                          maxLines: 1,
+                          style: AppText.num(AppText.label).copyWith(
+                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                            color: isSelected
+                                ? AppTheme.onPrimary
+                                : isPast
+                                    ? AppTheme.textMuted
+                                    : AppTheme.textPrimary,
+                          ),
                         ),
                       ),
                     ),
