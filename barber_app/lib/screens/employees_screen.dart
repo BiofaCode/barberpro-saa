@@ -1,5 +1,5 @@
 ﻿import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_text.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
 
@@ -31,19 +31,19 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.rMd)),
         title: Text('Supprimer $name ?',
-            style: GoogleFonts.bricolageGrotesque(color: AppTheme.textPrimary, fontWeight: FontWeight.w600)),
+            style: AppText.heading),
         content: Text('Cette action est irréversible.',
-            style: GoogleFonts.dmSans(color: AppTheme.textSecondary)),
+            style: AppText.body.copyWith(color: AppTheme.textSecondary)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text('Annuler', style: GoogleFonts.dmSans(color: AppTheme.textMuted)),
+            child: Text('Annuler', style: AppText.body.copyWith(color: AppTheme.textSecondary)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text('Supprimer', style: GoogleFonts.dmSans(color: AppTheme.error, fontWeight: FontWeight.w600)),
+            child: Text('Supprimer', style: AppText.body.copyWith(color: AppTheme.error, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -56,7 +56,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Impossible de supprimer ce membre',
-                style: GoogleFonts.dmSans(color: Colors.white)),
+                style: AppText.label.copyWith(color: Colors.white)),
             backgroundColor: AppTheme.error,
           ),
         );
@@ -76,7 +76,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.rLg))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
         padding: EdgeInsets.only(
@@ -92,19 +92,18 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
               child: Container(
                 width: 40, height: 4,
                 decoration: BoxDecoration(
-                  color: AppTheme.textMuted.withAlpha(80),
+                  color: AppTheme.borderDark,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             const SizedBox(height: 20),
             Text('Ajouter un membre',
-                style: GoogleFonts.bricolageGrotesque(
-                    fontSize: 20, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                style: AppText.title),
             const SizedBox(height: 20),
             // Role selector
             Text('Rôle',
-                style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                style: AppText.label.copyWith(fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -118,24 +117,24 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
               role == 'owner'
                   ? 'Le manager peut se connecter et gérer le salon. Email + mot de passe requis.'
                   : 'Un employé apparaît dans le planning mais ne se connecte pas.',
-              style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
+              style: AppText.caption,
             ),
             const SizedBox(height: 16),
             TextField(
               controller: nameCtrl,
-              style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+              style: AppText.body,
               decoration: InputDecoration(
                 labelText: 'Nom complet *',
-                prefixIcon: Icon(Icons.person_rounded, color: AppTheme.primary, size: 20),
+                prefixIcon: Icon(Icons.person_rounded, color: AppTheme.textMuted, size: 20),
               ),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: specCtrl,
-              style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+              style: AppText.body,
               decoration: InputDecoration(
                 labelText: 'Spécialités (séparées par une virgule)',
-                prefixIcon: Icon(Icons.auto_awesome_rounded, color: AppTheme.primary, size: 20),
+                prefixIcon: Icon(Icons.content_cut_rounded, color: AppTheme.textMuted, size: 20),
                 hintText: 'Coupe, Barbe, Coloration…',
               ),
             ),
@@ -145,20 +144,20 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                 controller: emailCtrl,
                 keyboardType: TextInputType.emailAddress,
                 autocorrect: false,
-                style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+                style: AppText.body,
                 decoration: InputDecoration(
                   labelText: 'Email de connexion *',
-                  prefixIcon: Icon(Icons.email_rounded, color: AppTheme.primary, size: 20),
+                  prefixIcon: Icon(Icons.email_rounded, color: AppTheme.textMuted, size: 20),
                 ),
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: passwordCtrl,
                 obscureText: true,
-                style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+                style: AppText.body,
                 decoration: InputDecoration(
                   labelText: 'Mot de passe *',
-                  prefixIcon: Icon(Icons.lock_rounded, color: AppTheme.primary, size: 20),
+                  prefixIcon: Icon(Icons.lock_rounded, color: AppTheme.textMuted, size: 20),
                 ),
               ),
             ],
@@ -174,7 +173,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                     ScaffoldMessenger.of(ctx).showSnackBar(
                       SnackBar(
                         content: Text('Email et mot de passe requis pour un manager',
-                            style: GoogleFonts.dmSans(color: Colors.white)),
+                            style: AppText.label.copyWith(color: Colors.white)),
                         backgroundColor: AppTheme.error,
                       ),
                     );
@@ -202,13 +201,13 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Ajout impossible (limite du forfait ou email déjà utilisé)',
-                            style: GoogleFonts.dmSans(color: Colors.white)),
+                            style: AppText.label.copyWith(color: Colors.white)),
                         backgroundColor: AppTheme.error,
                       ),
                     );
                   }
                 },
-                child: Text('Ajouter', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600, fontSize: 15)),
+                child: Text('Ajouter'),
               ),
             ),
           ],
@@ -227,8 +226,8 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            color: isSelected ? AppTheme.primary.withAlpha(40) : AppTheme.bgSurface,
-            borderRadius: BorderRadius.circular(10),
+            color: isSelected ? AppTheme.accentTint : AppTheme.bgCard,
+            borderRadius: BorderRadius.circular(AppTheme.rSm),
             border: Border.all(
               color: isSelected ? AppTheme.primary : AppTheme.border,
               width: isSelected ? 2 : 1,
@@ -237,11 +236,8 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
           child: Center(
             child: Text(
               label,
-              style: GoogleFonts.dmSans(
-                fontSize: 14,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? AppTheme.primary : AppTheme.textSecondary,
-              ),
+              maxLines: 1,
+              style: AppText.body.copyWith(fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: isSelected ? AppTheme.textPrimary : AppTheme.textSecondary),
             ),
           ),
         ),
@@ -256,7 +252,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
         title: const Text('Mon équipe'),
         actions: [
           IconButton(
-            icon: Icon(Icons.add_rounded, color: AppTheme.primary),
+            icon: const Icon(Icons.add_rounded, color: AppTheme.textPrimary),
             onPressed: _showAddSheet,
           ),
         ],
@@ -271,21 +267,19 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.people_outline_rounded,
-                              size: 64, color: AppTheme.textMuted.withAlpha(100)),
+                          const Icon(Icons.people_outline_rounded,
+                              size: 32, color: AppTheme.textMuted),
                           const SizedBox(height: 16),
                           Text('Aucun employé',
-                              style: GoogleFonts.bricolageGrotesque(
-                                  fontSize: 18, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
+                              style: AppText.heading),
                           const SizedBox(height: 8),
                           Text('Ajoutez des membres à votre équipe',
-                              style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
+                              style: AppText.body.copyWith(color: AppTheme.textMuted)),
                           const SizedBox(height: 24),
                           ElevatedButton.icon(
                             onPressed: _showAddSheet,
                             icon: Icon(Icons.add_rounded),
-                            label: Text('Ajouter un employé',
-                                style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
+                            label: Text('Ajouter un employé'),
                           ),
                         ],
                       ),
@@ -318,24 +312,20 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.primary.withAlpha(20)),
+        borderRadius: BorderRadius.circular(AppTheme.rMd),
+        border: Border.all(color: AppTheme.border),
       ),
       child: Row(
         children: [
           Container(
-            width: 52, height: 52,
+            width: 44, height: 44,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppTheme.primary, AppTheme.primaryDark],
-                begin: Alignment.topLeft, end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(14),
+              color: AppTheme.bgSurface,
+              borderRadius: BorderRadius.circular(AppTheme.rMd),
             ),
             child: Center(
               child: Text(initial,
-                  style: GoogleFonts.bricolageGrotesque(
-                      fontSize: 20, fontWeight: FontWeight.w700, color: AppTheme.bgDark)),
+                  style: AppText.heading.copyWith(color: AppTheme.textSecondary)),
             ),
           ),
           const SizedBox(width: 14),
@@ -344,8 +334,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(name,
-                    style: GoogleFonts.bricolageGrotesque(
-                        fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                    style: AppText.heading),
                 if (specs.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Wrap(
@@ -354,17 +343,17 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                     children: specs.map((s) => Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: AppTheme.primary.withAlpha(26),
-                        borderRadius: BorderRadius.circular(20),
+                        color: AppTheme.bgSurface,
+                        borderRadius: BorderRadius.circular(AppTheme.rSm),
                       ),
                       child: Text(s,
-                          style: GoogleFonts.dmSans(fontSize: 11, color: AppTheme.primary, fontWeight: FontWeight.w500)),
+                          style: AppText.caption.copyWith(fontWeight: FontWeight.w500, color: AppTheme.textSecondary)),
                     )).toList(),
                   ),
                 ] else ...[
                   const SizedBox(height: 4),
                   Text('Aucune spécialité',
-                      style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                      style: AppText.caption),
                 ],
               ],
             ),
@@ -373,14 +362,13 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: (isManager ? AppTheme.primary : AppTheme.success).withAlpha(26),
-              borderRadius: BorderRadius.circular(8),
+              color: isManager ? AppTheme.bgCard : AppTheme.bgSurface,
+              borderRadius: BorderRadius.circular(AppTheme.rSm),
+              border: Border.all(color: isManager ? AppTheme.textPrimary : AppTheme.bgSurface),
             ),
             child: Text(isManager ? 'Manager' : 'Employé',
-                style: GoogleFonts.dmSans(
-                    fontSize: 11,
-                    color: isManager ? AppTheme.primary : AppTheme.success,
-                    fontWeight: FontWeight.w600)),
+                maxLines: 1,
+                style: AppText.caption.copyWith(fontWeight: FontWeight.w600, color: isManager ? AppTheme.textPrimary : AppTheme.textSecondary)),
           ),
           const SizedBox(width: 6),
           GestureDetector(
@@ -388,8 +376,8 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
             child: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.error.withAlpha(20),
-                borderRadius: BorderRadius.circular(8),
+                color: AppTheme.error.withAlpha(14),
+                borderRadius: BorderRadius.circular(AppTheme.rSm),
               ),
               child: Icon(Icons.delete_outline_rounded, color: AppTheme.error, size: 18),
             ),
