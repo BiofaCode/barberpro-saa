@@ -385,7 +385,9 @@ async function sendPendingReviewRequests() {
         // Check today + yesterday to catch late evening appointments
         const bookings = await db.findBookings({
             date: { $in: [todayStr, yesterdayStr] },
-            status: 'confirmed',
+            // autoCompletePastBookings turns them 'completed' 2 min after the
+            // end, long before this +2 h check: both must be accepted.
+            status: { $in: ['confirmed', 'completed'] },
             reviewed: { $ne: true },
             reviewEmailSent: { $ne: true },
         });
@@ -521,6 +523,63 @@ function sendPaidSMS(salon, send) {
         try { r = await send(); } catch (e) { r = { success: false, error: e.message }; }
         if (!r || !r.success || r.test) await db.refundSmsCredit(salon._id);
     })().catch(e => console.error('SMS error:', e.message));
+}
+
+// ---- Opening hours (mirror of website/js/app.js isDayClosed/getOpenHours) ----
+// Bookable staff as shown on the public page: owners first (hours fall back
+// to the salon's), then active employees.
+async function bookableStaff(salon) {
+    const [allEmployees, owners] = await Promise.all([
+        db.findEmployees({ salon: String(salon._id) }),
+        db.findOwners({ salon: String(salon._id) })
+    ]);
+    return [
+        ...owners.filter(o => o.active !== false).map(o => ({
+            _id: o._id, name: o.name, specialties: o.specialties || [],
+            hours: o.hours || salon.hours || null, isOwner: true
+        })),
+        ...allEmployees.filter(e => e.active !== false)
+            .map(e => ({ _id: e._id, name: e.name, specialties: e.specialties, hours: e.hours }))
+    ];
+}
+const WEEKDAYS_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const hasHours = h => !!h && typeof h === 'object' && Object.keys(h).length > 0;
+// Day entry → { open, close } or null when closed. Both stored formats:
+// { open: bool, openTime, closeTime } (pro portal / app) and { open: 'HH:MM', close }.
+function dayWindow(h) {
+    if (!h) return null;
+    if (typeof h.open === 'boolean') return h.open ? { open: h.openTime || '09:00', close: h.closeTime || '19:00' } : null;
+    return h.open ? { open: h.open, close: h.close || '19:00' } : null;
+}
+// Public booking: 'closed' (day without hours), 'hours' (outside the window) or null.
+// The staff member's own hours win, else the salon's. No hours configured at
+// all → nothing enforced (the page then offers 09:00-19:00 anyway).
+function openingHoursError(salon, staff, date, time, duration) {
+    const hours = staff && hasHours(staff.hours) ? staff.hours : (hasHours(salon.hours) ? salon.hours : null);
+    if (!hours) return null;
+    const w = dayWindow(hours[WEEKDAYS_FR[new Date(`${date}T12:00:00`).getDay()]]);
+    if (!w) return 'closed';
+    const start = timeToMinutes(time);
+    if (start < timeToMinutes(w.open) || start + duration > timeToMinutes(w.close)) return 'hours';
+    return null;
+}
+// Checks shared by the public booking routes, run once the service duration is
+// known: past time today, unknown staff member, weekday closed, outside hours.
+async function publicSlotError(salon, body, duration) {
+    const now = new Date();
+    if (body.date === localDateStr(now) && timeToMinutes(body.time) < now.getHours() * 60 + now.getMinutes()) {
+        return 'Impossible de réserver dans le passé';
+    }
+    const staffList = await bookableStaff(salon);
+    let staff = null;
+    if (body.employeeId) {
+        staff = staffList.find(s => String(s._id) === String(body.employeeId));
+        if (!staff) return 'Prestataire introuvable';
+    }
+    const err = openingHoursError(salon, staff, body.date, body.time, duration);
+    if (err === 'closed') return 'Le salon est fermé ce jour-là';
+    if (err === 'hours') return 'Cet horaire est en dehors des heures d\'ouverture';
+    return null;
 }
 
 async function hasConflict(salonId, employeeId, date, time, duration, excludeId = null) {
@@ -1751,11 +1810,18 @@ route('PUT', '/api/pro/salon/:salonId/employees/:empId/hours', async (req, res, 
     }
 
     if (!body.hours) return json(res, 400, { success: false, error: 'Heures requises' });
-    if (!(await staffOfSalon(params.salonId, params.empId, 'employee'))) {
+
+    // The owner is bookable staff too (🕐 on his card in "Mon équipe"): his
+    // hours live in `owners`, updateEmployee silently changed nothing.
+    // Either way the id must belong to the salon in the URL (staffOfSalon).
+    const owner = user.role === 'owner' ? await staffOfSalon(params.salonId, params.empId, 'owner') : null;
+    if (owner) {
+        await db.updateOwner(params.empId, { hours: body.hours });
+    } else if (await staffOfSalon(params.salonId, params.empId, 'employee')) {
+        await db.updateEmployee(params.empId, { hours: body.hours });
+    } else {
         return json(res, 404, { success: false, error: 'Membre introuvable' });
     }
-
-    await db.updateEmployee(params.empId, { hours: body.hours });
     json(res, 200, { success: true, message: 'Horaires mis à jour' });
 });
 
@@ -1837,6 +1903,9 @@ route('PUT', '/api/pro/salon/:salonId/bookings/:bookingId', async (req, res, par
         if (conflict) {
             return json(res, 409, { success: false, error: 'Ce créneau est déjà occupé.' });
         }
+        // Moved after its reminder went out → remind again for the new slot.
+        // Imported bookings keep their flag (the old system sends their reminders).
+        if (existing.reminderSent && existing.source !== 'import') updates.reminderSent = false;
     }
 
     const booking = await db.updateBooking(params.bookingId, updates);
@@ -3122,19 +3191,8 @@ route('GET', '/api/salons/public', async (req, res) => {
 route('GET', '/api/salon/:slug', async (req, res, params) => {
     const salon = await db.findSalonBySlug(params.slug);
     if (!salon || !salon.active) return json(res, 404, { success: false, error: 'Salon non trouvé' });
-    const [allEmployees, owners] = await Promise.all([
-        db.findEmployees({ salon: String(salon._id) }),
-        db.findOwners({ salon: String(salon._id) })
-    ]);
-    const employees = allEmployees.filter(e => e.active !== false);
-    // Build unified staff list: owners first (they are bookable staff too), then employees
-    const staff = [
-        ...owners.filter(o => o.active !== false).map(o => ({
-            _id: o._id, name: o.name, specialties: o.specialties || [],
-            hours: o.hours || salon.hours || null, isOwner: true
-        })),
-        ...employees.map(e => ({ _id: e._id, name: e.name, specialties: e.specialties, hours: e.hours }))
-    ];
+    // Unified staff list: owners first (they are bookable staff too), then employees
+    const staff = await bookableStaff(salon);
     // Fetch approved client reviews (most recent 10)
     const allBookings = await db.findBookings({ salon: salon._id, reviewed: true });
     const approvedReviews = allBookings
@@ -3214,6 +3272,9 @@ route('POST', '/api/salon/:slug/book', async (req, res, params) => {
     const price = service.price ?? 0;
     const duration = service.duration ?? 30;
     const serviceIcon = service.icon || '✂️';
+
+    const slotError = await publicSlotError(salon, body, duration);
+    if (slotError) return json(res, 400, { success: false, error: slotError });
 
     // Conflict check with the server-side duration: a client-supplied short
     // duration would otherwise let a long service overlap the next booking.
@@ -3316,6 +3377,8 @@ route('POST', '/api/salon/:slug/payment/checkout', async (req, res, params) => {
         return json(res, 400, { success: false, error: 'Le salon est fermé ce jour-là' });
     }
     const duration = service.duration || 30;
+    const slotError = await publicSlotError(salon, body, duration);
+    if (slotError) return json(res, 400, { success: false, error: slotError });
     if (await hasConflict(salon._id, body.employeeId || null, body.date, body.time, duration)) {
         return json(res, 409, { success: false, error: 'Ce créneau n\'est plus disponible. Veuillez choisir un autre horaire.' });
     }
@@ -4089,7 +4152,7 @@ async function start() {
 
 // Export for testing
 if (process.env.NODE_ENV === 'test') {
-    module.exports = { server, db, createToken, verifyToken, _test: { sendPendingReminders, localDateStr } };
+    module.exports = { server, db, createToken, verifyToken, _test: { sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError } };
 } else {
     start();
 }

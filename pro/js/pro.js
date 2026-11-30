@@ -1947,8 +1947,19 @@ async function deleteEmployee(id, role) {
     showToast('Membre supprimé');
 }
 
+// Day entry in the { open: bool, openTime, closeTime } form used by this modal
+// (older salons store { open: 'HH:MM', close: 'HH:MM' }).
+function toEditableDay(h) {
+    if (!h || typeof h.open === 'boolean') return h;
+    return { open: !!h.open, openTime: h.open || '09:00', closeTime: h.close || '19:00' };
+}
+
 function showEditSchedule(emp) {
-    const hours = emp.hours || {};
+    // No personal hours yet (e.g. the owner): start from the salon's hours,
+    // not from "closed every day".
+    const src = emp.hours && Object.keys(emp.hours).length ? emp.hours : (currentSalon?.hours || {});
+    const hours = {};
+    Object.keys(src).forEach(d => { hours[d] = toEditableDay(src[d]); });
     const days = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
     const dayLabels = { lundi: 'Lundi', mardi: 'Mardi', mercredi: 'Mercredi', jeudi: 'Jeudi', vendredi: 'Vendredi', samedi: 'Samedi', dimanche: 'Dimanche' };
 

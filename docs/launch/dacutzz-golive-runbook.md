@@ -141,11 +141,13 @@ Contrôles, dans cet ordre :
    - Noter le bon choix et l'utiliser à chaque import.
 2. **Les comptes** : Nouveaux + Mis à jour + Inchangés + Ignorés (+ En double) = **N** (le total phpMyAdmin).
    « Ignorés » = lignes sans date/heure/nom (un avertissement indique le n° de ligne) — normalement 0.
-3. **« Prestataires non reconnus »** : ne doit pas apparaître. S'il cite un autre nom que Divio (ex. ancienne fiche
-   d'Ottilie), ce ne sont pas des RDV de Divio : dans la requête SQL, enlever les `--` devant
-   `AND a.providerId = 1` (vérifier dans Amelia → Employés que Divio est bien l'ID 1), réexporter.
+3. **« Prestataires non reconnus »** : s'il cite un autre nom que Divio (ex. ancienne fiche d'Ottilie), ces RDV
+   sont **ignorés automatiquement** (ils ne sont pas de Divio). S'il cite Divio lui-même (nom très différent dans
+   Amelia), ne PAS continuer : renommer Divio dans Kreno comme dans Amelia (ou me demander), puis relancer.
 4. **« Prestations absentes du catalogue Kreno »** : le RDV est importé quand même avec son nom Amelia.
-   Pas bloquant ; si c'est une vraie prestation, la créer dans Kreno avec **exactement** le même nom.
+   Pas bloquant (majuscules, accents, « + » et ordre des mots sont déjà ignorés). Pour relier un nom Amelia à une
+   prestation Kreno, créer un fichier `map.json` (ex. `{ "Coupe coiffage (-15 ans)": "Jeunes -15 ans : Coupe + coiffage" }`)
+   et ajouter `--map map.json` à la commande.
 5. **« 🚨 chevauchements »** : un RDV Amelia tombe sur un RDV déjà dans Kreno (ex. ton RDV test). À vérifier à la main.
 
 ### 2.3 Import réel
@@ -165,8 +167,9 @@ Relancer la même commande une 2e fois → doit afficher « Nouveaux : 0 » (pre
 Par défaut l'import **n'envoie aucun rappel Kreno** pour les RDV venant d'Amelia, parce qu'Amelia (qui reste
 installé) continue d'envoyer ses propres rappels pour ces RDV. Rien à changer si Amelia envoyait déjà des rappels.
 Si au contraire tu veux que Kreno envoie les rappels (email + SMS) des RDV importés : il faut couper les rappels
-d'Amelia (Amelia → Notifications) et ajouter `--reminders` **dès le premier import** (l'option ne s'applique qu'aux RDV
-*créés* par l'import, pas à ceux déjà importés). Recommandation : **laisser par défaut**.
+d'Amelia (Amelia → Notifications) et ajouter `--reminders` au dernier import du jour J : les nouveaux RDV ET ceux
+déjà importés (à partir d'après-demain ; demain est exclu car Amelia a pu déjà envoyer le sien) recevront le rappel
+Kreno. Recommandation : **laisser par défaut**.
 
 ---
 
