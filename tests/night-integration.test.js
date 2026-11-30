@@ -60,6 +60,29 @@ describe('webhookLookup (DNS rebinding)', () => {
         await expect(_test.postWebhook('https://localhost/hook', '{}', {})).rejects.toMatchObject({ code: 'EWEBHOOKPRIVATE' });
     });
 
+    test('délai ABSOLU de 5 s : un serveur qui répond au compte-gouttes est coupé', async () => {
+        jest.useFakeTimers();
+        const { EventEmitter } = require('events');
+        const fakeReq = Object.assign(new EventEmitter(), { end: jest.fn(), destroy: jest.fn() });
+        jest.spyOn(require('https'), 'request').mockReturnValue(fakeReq);
+        const p = _test.postWebhook('https://hooks.example.com/x', '{}', {});
+        // De l'« activité » ne repousse pas l'échéance (contrairement à req.setTimeout).
+        jest.advanceTimersByTime(4000); fakeReq.emit('socket', {});
+        jest.advanceTimersByTime(1001);
+        await expect(p).rejects.toThrow('timeout');
+        expect(fakeReq.destroy).toHaveBeenCalled();
+        jest.useRealTimers();
+    });
+
+    test('réponse : seul le code est lu, le corps est jeté', async () => {
+        const { EventEmitter } = require('events');
+        const fakeReq = Object.assign(new EventEmitter(), { end: jest.fn(), destroy: jest.fn() });
+        const fakeRes = { statusCode: 204, destroy: jest.fn() };
+        jest.spyOn(require('https'), 'request').mockImplementation((u, o, cb) => { setImmediate(() => cb(fakeRes)); return fakeReq; });
+        await expect(_test.postWebhook('https://hooks.example.com/x', '{}', {})).resolves.toBe(204);
+        expect(fakeRes.destroy).toHaveBeenCalled();
+    });
+
     test('erreur DNS propagée', async () => {
         jest.spyOn(dns, 'lookup').mockImplementation((h, o, cb) => cb(Object.assign(new Error('nx'), { code: 'ENOTFOUND' })));
         await expect(lookup('nx.example.com', {})).rejects.toMatchObject({ code: 'ENOTFOUND' });

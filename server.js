@@ -3033,16 +3033,34 @@ function webhookLookup(hostname, options, callback) {
 }
 
 // POST over https with the pinned lookup; redirects are not followed.
+// Absolute deadline (not just inactivity: a slow-drip server cannot hold the
+// socket open) and the response body is never read (only the status code).
 function postWebhook(url, body, headers, timeoutMs = 5000) {
     return new Promise((resolve, reject) => {
+        let done = false;
+        const finish = (err, status) => {
+            if (done) return;
+            done = true;
+            clearTimeout(deadline);
+            err ? reject(err) : resolve(status);
+        };
         const req = require('https').request(url, {
             method: 'POST',
             headers: { ...headers, 'Content-Length': Buffer.byteLength(body) },
             lookup: webhookLookup,
             agent: false, // no pooled socket: every send goes through webhookLookup
-        }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); res.on('error', reject); });
-        req.setTimeout(timeoutMs, () => req.destroy(new Error('timeout')));
-        req.on('error', reject);
+        }, (res) => {
+            const status = res.statusCode;
+            res.destroy(); // body discarded: 0 byte read
+            finish(null, status);
+        });
+        const deadline = setTimeout(() => {
+            const e = new Error('timeout');
+            req.destroy(e);
+            finish(e);
+        }, timeoutMs);
+        req.on('error', finish);
+        req.on('close', () => clearTimeout(deadline));
         req.end(body);
     });
 }
