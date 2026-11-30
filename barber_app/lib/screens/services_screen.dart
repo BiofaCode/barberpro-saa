@@ -1,6 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_text.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
 
@@ -42,19 +42,19 @@ class _ServicesScreenState extends State<ServicesScreen> {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.rMd)),
         title: Text('Supprimer "$name" ?',
-            style: GoogleFonts.bricolageGrotesque(color: AppTheme.textPrimary, fontWeight: FontWeight.w600)),
+            style: AppText.heading),
         content: Text('Cette prestation sera retirée de vos réservations.',
-            style: GoogleFonts.dmSans(color: AppTheme.textSecondary)),
+            style: AppText.body.copyWith(color: AppTheme.textSecondary)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text('Annuler', style: GoogleFonts.dmSans(color: AppTheme.textMuted)),
+            child: Text('Annuler', style: AppText.body.copyWith(color: AppTheme.textSecondary)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text('Supprimer', style: GoogleFonts.dmSans(color: AppTheme.error, fontWeight: FontWeight.w600)),
+            child: Text('Supprimer', style: AppText.body.copyWith(color: AppTheme.error, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -91,7 +91,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.rLg))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
         padding: EdgeInsets.only(
@@ -107,22 +107,21 @@ class _ServicesScreenState extends State<ServicesScreen> {
               child: Container(
                 width: 40, height: 4,
                 decoration: BoxDecoration(
-                  color: AppTheme.textMuted.withAlpha(80),
+                  color: AppTheme.borderDark,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             const SizedBox(height: 20),
             Text(isEdit ? 'Modifier la prestation' : 'Ajouter une prestation',
-                style: GoogleFonts.bricolageGrotesque(
-                    fontSize: 20, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                style: AppText.title),
             const SizedBox(height: 20),
             TextField(
               controller: nameCtrl,
-              style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+              style: AppText.body,
               decoration: InputDecoration(
                 labelText: 'Nom de la prestation *',
-                prefixIcon: Icon(Icons.spa_rounded, color: AppTheme.primary, size: 20),
+                prefixIcon: const Icon(Icons.spa_outlined, color: AppTheme.textMuted, size: 20),
               ),
             ),
             const SizedBox(height: 14),
@@ -133,10 +132,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
                     controller: priceCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))],
-                    style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+                    style: AppText.body,
                     decoration: InputDecoration(
                       labelText: 'Prix (CHF)',
-                      prefixIcon: Icon(Icons.attach_money_rounded, color: AppTheme.primary, size: 20),
+                      prefixIcon: const Icon(Icons.payments_outlined, color: AppTheme.textMuted, size: 20),
                     ),
                   ),
                 ),
@@ -146,10 +145,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
                     controller: durationCtrl,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+                    style: AppText.body,
                     decoration: InputDecoration(
                       labelText: 'Durée (min)',
-                      prefixIcon: Icon(Icons.timer_rounded, color: AppTheme.primary, size: 20),
+                      prefixIcon: const Icon(Icons.timer_outlined, color: AppTheme.textMuted, size: 20),
                     ),
                   ),
                 ),
@@ -158,25 +157,24 @@ class _ServicesScreenState extends State<ServicesScreen> {
             const SizedBox(height: 14),
             TextField(
               controller: descCtrl,
-              style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+              style: AppText.body,
               maxLines: 2,
               decoration: InputDecoration(
                 labelText: 'Description (optionnel)',
-                prefixIcon: Icon(Icons.notes_rounded, color: AppTheme.primary, size: 20),
+                prefixIcon: const Icon(Icons.notes_rounded, color: AppTheme.textMuted, size: 20),
               ),
             ),
             const SizedBox(height: 18),
             Row(
               children: [
                 Text('Icône',
-                    style: GoogleFonts.dmSans(
-                        fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                    style: AppText.label.copyWith(fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
                 const SizedBox(width: 10),
                 Container(
                   width: 36, height: 36,
                   decoration: BoxDecoration(
-                    color: AppTheme.primary.withAlpha(26),
-                    borderRadius: BorderRadius.circular(10),
+                    color: AppTheme.bgSurface,
+                    borderRadius: BorderRadius.circular(AppTheme.rSm),
                   ),
                   alignment: Alignment.center,
                   child: Text(selectedIcon, style: const TextStyle(fontSize: 20)),
@@ -193,10 +191,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   child: Container(
                     width: 40, height: 40,
                     decoration: BoxDecoration(
-                      color: isSelected ? AppTheme.primary.withAlpha(40) : AppTheme.bgSurface,
-                      borderRadius: BorderRadius.circular(10),
+                      color: isSelected ? AppTheme.accentTint : AppTheme.bgCard,
+                      borderRadius: BorderRadius.circular(AppTheme.rSm),
                       border: Border.all(
-                        color: isSelected ? AppTheme.primary : AppTheme.textMuted.withAlpha(40),
+                        color: isSelected ? AppTheme.primary : AppTheme.border,
                         width: isSelected ? 2 : 1,
                       ),
                     ),
@@ -209,11 +207,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
             if (_employees.isNotEmpty) ...[
               const SizedBox(height: 20),
               Text('Réalisée par',
-                  style: GoogleFonts.dmSans(
-                      fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                  style: AppText.label.copyWith(fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
               const SizedBox(height: 2),
               Text('Aucune sélection = tous les membres',
-                  style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                  style: AppText.caption),
               const SizedBox(height: 10),
               ..._employees.map((emp) {
                 final empId = (emp['_id'] ?? emp['id'] ?? '').toString();
@@ -232,8 +229,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
-                        color: isAssigned ? AppTheme.primary.withAlpha(26) : AppTheme.bgSurface,
-                        borderRadius: BorderRadius.circular(10),
+                        color: isAssigned ? AppTheme.accentTint : AppTheme.bgCard,
+                        borderRadius: BorderRadius.circular(AppTheme.rSm),
                         border: Border.all(
                           color: isAssigned ? AppTheme.primary : AppTheme.border,
                           width: isAssigned ? 2 : 1,
@@ -249,10 +246,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(empName,
-                                style: GoogleFonts.dmSans(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppTheme.textPrimary)),
+                                style: AppText.body.copyWith(fontWeight: FontWeight.w500)),
                           ),
                         ],
                       ),
@@ -286,8 +280,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   }
                   if (ok) _load();
                 },
-                child: Text(isEdit ? 'Enregistrer' : 'Ajouter',
-                    style: GoogleFonts.dmSans(fontWeight: FontWeight.w600, fontSize: 15)),
+                child: Text(isEdit ? 'Enregistrer' : 'Ajouter'),
               ),
             ),
           ],
@@ -305,7 +298,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
         title: const Text('Mes prestations'),
         actions: [
           IconButton(
-            icon: Icon(Icons.add_rounded, color: AppTheme.primary),
+            icon: const Icon(Icons.add_rounded, color: AppTheme.textPrimary),
             onPressed: () => _showServiceSheet(null),
           ),
         ],
@@ -320,21 +313,19 @@ class _ServicesScreenState extends State<ServicesScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.spa_outlined,
-                              size: 64, color: AppTheme.textMuted.withAlpha(100)),
+                          const Icon(Icons.spa_outlined,
+                              size: 32, color: AppTheme.textMuted),
                           const SizedBox(height: 16),
                           Text('Aucune prestation',
-                              style: GoogleFonts.bricolageGrotesque(
-                                  fontSize: 18, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
+                              style: AppText.heading),
                           const SizedBox(height: 8),
                           Text('Ajoutez les services que vous proposez',
-                              style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
+                              style: AppText.body.copyWith(color: AppTheme.textMuted)),
                           const SizedBox(height: 24),
                           ElevatedButton.icon(
                             onPressed: () => _showServiceSheet(null),
                             icon: Icon(Icons.add_rounded),
-                            label: Text('Ajouter une prestation',
-                                style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
+                            label: const Text('Ajouter une prestation'),
                           ),
                         ],
                       ),
@@ -368,22 +359,22 @@ class _ServicesScreenState extends State<ServicesScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.primary.withAlpha(20)),
+        borderRadius: BorderRadius.circular(AppTheme.rMd),
+        border: Border.all(color: AppTheme.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 48, height: 48,
+            width: 44, height: 44,
             decoration: BoxDecoration(
-              color: AppTheme.primary.withAlpha(26),
-              borderRadius: BorderRadius.circular(12),
+              color: AppTheme.bgSurface,
+              borderRadius: BorderRadius.circular(AppTheme.rSm),
             ),
             child: Center(
               child: hasIcon
-                  ? Text(iconStr, style: const TextStyle(fontSize: 24))
-                  : Icon(Icons.spa_rounded, color: AppTheme.primary, size: 22),
+                  ? Text(iconStr, style: const TextStyle(fontSize: 22))
+                  : const Icon(Icons.spa_outlined, color: AppTheme.textSecondary, size: 22),
             ),
           ),
           const SizedBox(width: 14),
@@ -392,12 +383,11 @@ class _ServicesScreenState extends State<ServicesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(name,
-                    style: GoogleFonts.bricolageGrotesque(
-                        fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                    style: AppText.heading),
                 if (description != null && description.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(description,
-                      style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
+                      style: AppText.caption,
                       maxLines: 2, overflow: TextOverflow.ellipsis),
                 ],
                 const SizedBox(height: 8),
@@ -405,13 +395,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   children: [
                     if (price != null)
                       _buildBadge(
-                        Icons.attach_money_rounded,
+                        Icons.payments_outlined,
                         '${price is double ? price.toStringAsFixed(0) : price} CHF',
-                        AppTheme.success,
+                        AppTheme.textSecondary,
                       ),
                     if (price != null && duration != null) const SizedBox(width: 8),
                     if (duration != null)
-                      _buildBadge(Icons.timer_rounded, '$duration min', AppTheme.warning),
+                      _buildBadge(Icons.timer_outlined, '$duration min', AppTheme.textSecondary),
                   ],
                 ),
               ],
@@ -424,10 +414,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppTheme.primary.withAlpha(26),
-                    borderRadius: BorderRadius.circular(8),
+                    color: AppTheme.bgSurface,
+                    borderRadius: BorderRadius.circular(AppTheme.rSm),
                   ),
-                  child: Icon(Icons.edit_rounded, color: AppTheme.primary, size: 16),
+                  child: const Icon(Icons.edit_outlined, color: AppTheme.textSecondary, size: 16),
                 ),
               ),
               const SizedBox(height: 6),
@@ -436,8 +426,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppTheme.error.withAlpha(20),
-                    borderRadius: BorderRadius.circular(8),
+                    color: AppTheme.error.withAlpha(14),
+                    borderRadius: BorderRadius.circular(AppTheme.rSm),
                   ),
                   child: Icon(Icons.delete_outline_rounded, color: AppTheme.error, size: 16),
                 ),
@@ -453,15 +443,15 @@ class _ServicesScreenState extends State<ServicesScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withAlpha(26),
-        borderRadius: BorderRadius.circular(20),
+        color: AppTheme.bgSurface,
+        borderRadius: BorderRadius.circular(AppTheme.rSm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 12, color: color),
           const SizedBox(width: 4),
-          Text(label, style: GoogleFonts.dmSans(fontSize: 12, color: color, fontWeight: FontWeight.w500)),
+          Text(label, maxLines: 1, style: AppText.num(AppText.caption).copyWith(fontWeight: FontWeight.w500, color: color)),
         ],
       ),
     );

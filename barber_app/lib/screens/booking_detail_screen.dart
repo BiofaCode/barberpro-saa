@@ -1,8 +1,8 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../theme/app_text.dart';
 import '../theme/app_theme.dart';
 import '../models/booking_model.dart';
 import '../services/api_service.dart';
@@ -60,7 +60,7 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
         data: Theme.of(ctx).copyWith(
           colorScheme: ColorScheme.light(
             primary: AppTheme.primary,
-            onPrimary: Colors.white,
+            onPrimary: AppTheme.onPrimary,
             surface: AppTheme.bgCard,
             onSurface: AppTheme.textPrimary,
           ),
@@ -101,7 +101,7 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('RDV reprogrammé au $dateStr à $timeStr',
-              style: GoogleFonts.dmSans()),
+              style: AppText.label.copyWith(color: Colors.white)),
           backgroundColor: AppTheme.success,
           behavior: SnackBarBehavior.floating,
         ),
@@ -111,7 +111,7 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Erreur lors du reprogrammation',
-              style: GoogleFonts.dmSans()),
+              style: AppText.label.copyWith(color: Colors.white)),
           backgroundColor: AppTheme.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -124,25 +124,25 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Annuler le rendez-vous ?',
-            style: GoogleFonts.bricolageGrotesque(
-                fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.rLg)),
+        title: Text('Annuler le rendez-vous ?', style: AppText.heading),
         content: Text(
           'Le client sera notifié de l\'annulation.',
-          style: GoogleFonts.dmSans(color: AppTheme.textSecondary),
+          style: AppText.body.copyWith(color: AppTheme.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('Garder', style: GoogleFonts.dmSans(color: AppTheme.textSecondary)),
+            child: Text('Garder', style: AppText.label.copyWith(
+                fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
           ),
           ElevatedButton(
             onPressed: () {
               Navigator.of(ctx).pop();
               _changeStatus(BookingStatus.cancelled);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.error),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.error, foregroundColor: Colors.white),
             child: const Text('Annuler le RDV'),
           ),
         ],
@@ -167,12 +167,14 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
     }
   }
 
+  /// Status colour used as text (chip label): status tokens only, never the
+  /// salon colour, which may be too light to read on white.
   Color get _statusColor {
     switch (_currentStatus) {
       case BookingStatus.pending:    return AppTheme.warning;
-      case BookingStatus.confirmed:  return AppTheme.primary;
-      case BookingStatus.inProgress: return AppTheme.success;
-      case BookingStatus.completed:  return const Color(0xFF2563EB);
+      case BookingStatus.confirmed:  return AppTheme.success;
+      case BookingStatus.inProgress: return AppTheme.textPrimary;
+      case BookingStatus.completed:  return AppTheme.textMuted;
       case BookingStatus.cancelled:  return AppTheme.error;
     }
   }
@@ -198,7 +200,7 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
       builder: (_, scrollController) => Container(
         decoration: const BoxDecoration(
           color: AppTheme.bgMain,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.rLg)),
         ),
         child: Column(
           children: [
@@ -208,7 +210,7 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: AppTheme.border,
+                color: AppTheme.borderDark,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -218,15 +220,14 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
               padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
               child: Row(
                 children: [
-                  Text(
-                    'Détails du rendez-vous',
-                    style: GoogleFonts.bricolageGrotesque(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.textPrimary,
+                  Expanded(
+                    child: Text(
+                      'Détails du rendez-vous',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.heading,
                     ),
                   ),
-                  const Spacer(),
                   if (_saving)
                     SizedBox(
                       width: 20, height: 20,
@@ -235,9 +236,13 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                   else
                     // More actions popup
                     PopupMenuButton<String>(
-                      icon: Icon(Icons.more_horiz_rounded, color: AppTheme.textSecondary),
+                      icon: const Icon(Icons.more_horiz_rounded, color: AppTheme.textSecondary),
                       color: AppTheme.bgCard,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      elevation: 2,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppTheme.rMd),
+                        side: const BorderSide(color: AppTheme.border),
+                      ),
                       onSelected: (val) {
                         if (val == 'start')    _changeStatus(BookingStatus.inProgress);
                         if (val == 'complete') _changeStatus(BookingStatus.completed);
@@ -247,13 +252,13 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                       },
                       itemBuilder: (_) => [
                         if (_currentStatus == BookingStatus.pending)
-                          _menuItem('confirm',   Icons.check_circle_outline_rounded, 'Confirmer', AppTheme.primary),
+                          _menuItem('confirm',   Icons.check_circle_outline_rounded, 'Confirmer', AppTheme.textSecondary),
                         if (canStart)
-                          _menuItem('start',     Icons.play_circle_outline_rounded, 'Commencer', AppTheme.success),
+                          _menuItem('start',     Icons.play_circle_outline_rounded, 'Commencer', AppTheme.textSecondary),
                         if (_currentStatus == BookingStatus.inProgress)
-                          _menuItem('complete',  Icons.task_alt_rounded, 'Terminer', const Color(0xFF2563EB)),
+                          _menuItem('complete',  Icons.task_alt_rounded, 'Terminer', AppTheme.textSecondary),
                         if (canReschedule)
-                          _menuItem('reschedule', Icons.edit_calendar_rounded, 'Reprogrammer', AppTheme.warning),
+                          _menuItem('reschedule', Icons.edit_calendar_outlined, 'Reprogrammer', AppTheme.textSecondary),
                         if (canCancel)
                           _menuItem('cancel',    Icons.cancel_outlined, 'Annuler le RDV', AppTheme.error),
                       ],
@@ -265,9 +270,9 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         color: AppTheme.bgSurface,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppTheme.rSm),
                       ),
-                      child: Icon(Icons.close_rounded, size: 18, color: AppTheme.textSecondary),
+                      child: const Icon(Icons.close_rounded, size: 18, color: AppTheme.textSecondary),
                     ),
                   ),
                 ],
@@ -282,26 +287,22 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                 children: [
                   // ── Service card ──────────────────────────────
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [_statusColor.withAlpha(25), _statusColor.withAlpha(8)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _statusColor.withAlpha(45)),
+                      color: AppTheme.bgCard,
+                      borderRadius: BorderRadius.circular(AppTheme.rMd),
+                      border: Border.all(color: AppTheme.border),
                     ),
                     child: Row(
                       children: [
                         Container(
-                          width: 56, height: 56,
+                          width: 48, height: 48,
                           decoration: BoxDecoration(
-                            color: _statusColor.withAlpha(20),
-                            borderRadius: BorderRadius.circular(14),
+                            color: AppTheme.bgSurface,
+                            borderRadius: BorderRadius.circular(AppTheme.rSm),
                           ),
                           child: Center(
-                            child: Text(b.serviceIcon, style: const TextStyle(fontSize: 26)),
+                            child: Text(b.serviceIcon, style: const TextStyle(fontSize: 22)),
                           ),
                         ),
                         const SizedBox(width: 16),
@@ -311,20 +312,18 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                             children: [
                               Text(
                                 b.serviceName,
-                                style: GoogleFonts.bricolageGrotesque(
-                                  fontSize: 18, fontWeight: FontWeight.w700,
-                                  color: AppTheme.textPrimary, letterSpacing: -0.3,
-                                ),
+                                style: AppText.heading,
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 '$timeStr — $endTimeStr · ${b.durationMinutes} min',
-                                style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textSecondary),
+                                style: AppText.num(AppText.label).copyWith(
+                                    fontWeight: FontWeight.w400, color: AppTheme.textSecondary),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 dateStr,
-                                style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
+                                style: AppText.caption,
                               ),
                             ],
                           ),
@@ -334,22 +333,21 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                           children: [
                             Text(
                               '${b.price.toInt()} CHF',
-                              style: GoogleFonts.bricolageGrotesque(
-                                fontSize: 22, fontWeight: FontWeight.w800,
-                                color: AppTheme.textPrimary, letterSpacing: -0.5,
-                              ),
+                              maxLines: 1,
+                              style: AppText.num(AppText.heading).copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: _statusColor.withAlpha(20),
-                                borderRadius: BorderRadius.circular(20),
+                                color: _statusColor.withAlpha(14),
+                                borderRadius: BorderRadius.circular(AppTheme.rSm),
                               ),
                               child: Text(
-                                '${_currentStatus.emoji} ${_currentStatus.label}',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 11, fontWeight: FontWeight.w700,
+                                _currentStatus.label,
+                                maxLines: 1,
+                                style: AppText.caption.copyWith(
+                                  fontWeight: FontWeight.w600,
                                   color: _statusColor,
                                 ),
                               ),
@@ -374,15 +372,13 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                             Container(
                               width: 44, height: 44,
                               decoration: BoxDecoration(
-                                color: AppTheme.primaryLight,
-                                borderRadius: BorderRadius.circular(12),
+                                color: AppTheme.bgSurface,
+                                borderRadius: BorderRadius.circular(AppTheme.rMd),
                               ),
                               child: Center(
                                 child: Text(
                                   b.clientName.isNotEmpty ? b.clientName[0].toUpperCase() : '?',
-                                  style: GoogleFonts.bricolageGrotesque(
-                                    fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.primary,
-                                  ),
+                                  style: AppText.heading.copyWith(color: AppTheme.textSecondary),
                                 ),
                               ),
                             ),
@@ -392,13 +388,12 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(b.clientName,
-                                      style: GoogleFonts.dmSans(
-                                          fontSize: 15, fontWeight: FontWeight.w600,
-                                          color: AppTheme.textPrimary)),
+                                      style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
                                   if (b.clientEmail.isNotEmpty)
                                     Text(b.clientEmail,
-                                        style: GoogleFonts.dmSans(
-                                            fontSize: 12, color: AppTheme.textMuted)),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppText.caption),
                                 ],
                               ),
                             ),
@@ -411,14 +406,14 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                           // Contact buttons
                           Row(
                             children: [
-                              _contactBtn(Icons.phone_rounded, 'Appeler', AppTheme.success,
+                              _contactBtn(Icons.phone_outlined, 'Appeler', AppTheme.textPrimary,
                                   () => _launch('tel:${b.clientPhone}', b.clientPhone)),
                               const SizedBox(width: 8),
-                              _contactBtn(Icons.message_rounded, 'SMS', AppTheme.primary,
+                              _contactBtn(Icons.sms_outlined, 'SMS', AppTheme.textPrimary,
                                   () => _launch('sms:${b.clientPhone}', b.clientPhone)),
                               const SizedBox(width: 8),
                               if (b.clientEmail.isNotEmpty)
-                                _contactBtn(Icons.email_rounded, 'Email', const Color(0xFF2563EB),
+                                _contactBtn(Icons.mail_outline_rounded, 'Email', AppTheme.textPrimary,
                                     () => _launch('mailto:${b.clientEmail}', b.clientEmail)),
                             ],
                           ),
@@ -447,14 +442,14 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                             _actionBtn(
                               icon: Icons.play_arrow_rounded,
                               label: 'Commencer le RDV',
-                              color: AppTheme.success,
+                              color: AppTheme.primary,
                               onTap: () => _changeStatus(BookingStatus.inProgress),
                             ),
                           if (_currentStatus == BookingStatus.inProgress) ...[
                             _actionBtn(
                               icon: Icons.task_alt_rounded,
                               label: 'Terminer le RDV',
-                              color: const Color(0xFF2563EB),
+                              color: AppTheme.primary,
                               onTap: () => _changeStatus(BookingStatus.completed),
                             ),
                           ],
@@ -469,9 +464,9 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                             if (canStart || _currentStatus == BookingStatus.inProgress || _currentStatus == BookingStatus.pending)
                               const SizedBox(height: 8),
                             _actionBtn(
-                              icon: Icons.edit_calendar_rounded,
+                              icon: Icons.edit_calendar_outlined,
                               label: 'Reprogrammer',
-                              color: AppTheme.warning,
+                              color: AppTheme.textPrimary,
                               onTap: _reschedule,
                               outlined: true,
                             ),
@@ -525,7 +520,7 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.rMd),
         border: Border.all(color: AppTheme.border),
       ),
       child: child,
@@ -534,10 +529,10 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
 
   Widget _sectionLabel(String text) {
     return Text(
-      text.toUpperCase(),
-      style: GoogleFonts.dmSans(
-        fontSize: 10, fontWeight: FontWeight.w700,
-        color: AppTheme.textMuted, letterSpacing: 0.8,
+      text,
+      style: AppText.label.copyWith(
+        fontWeight: FontWeight.w600,
+        color: AppTheme.textSecondary,
       ),
     );
   }
@@ -551,12 +546,12 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
         SizedBox(
           width: 100,
           child: Text(label,
-              style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
+              style: AppText.label.copyWith(
+                  fontWeight: FontWeight.w400, color: AppTheme.textMuted)),
         ),
         Expanded(
           child: Text(value,
-              style: GoogleFonts.dmSans(
-                  fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
+              style: AppText.label),
         ),
       ],
     );
@@ -569,17 +564,21 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            color: color.withAlpha(18),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color.withAlpha(35)),
+            color: AppTheme.bgCard,
+            borderRadius: BorderRadius.circular(AppTheme.rMd),
+            border: Border.all(color: AppTheme.border),
           ),
           child: Column(
             children: [
               Icon(icon, color: color, size: 20),
               const SizedBox(height: 5),
-              Text(label,
-                  style: GoogleFonts.dmSans(
-                      fontSize: 11, fontWeight: FontWeight.w600, color: color)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label,
+                    maxLines: 1,
+                    style: AppText.caption.copyWith(
+                        fontWeight: FontWeight.w600, color: color)),
+              ),
             ],
           ),
         ),
@@ -594,25 +593,31 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
     required VoidCallback onTap,
     bool outlined = false,
   }) {
+    // Filled = primary action (salon colour, text by luminance);
+    // outlined = secondary action (neutral border, coloured label).
+    final fg = outlined ? color : AppTheme.onColor(color);
     return GestureDetector(
       onTap: _saving ? null : onTap,
       child: Container(
         width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         decoration: BoxDecoration(
-          color: outlined ? Colors.transparent : color,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: outlined ? color.withAlpha(80) : Colors.transparent),
+          color: outlined ? AppTheme.bgCard : color,
+          borderRadius: BorderRadius.circular(AppTheme.rMd),
+          border: Border.all(color: outlined ? AppTheme.border : color),
         ),
         child: Row(
           children: [
-            Icon(icon, color: outlined ? color : Colors.white, size: 20),
+            Icon(icon, color: fg, size: 20),
             const SizedBox(width: 12),
-            Text(
-              label,
-              style: GoogleFonts.dmSans(
-                fontSize: 14, fontWeight: FontWeight.w600,
-                color: outlined ? color : Colors.white,
+            Expanded(
+              child: Text(
+                label,
+                style: AppText.body.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
               ),
             ),
           ],
@@ -627,7 +632,7 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
       child: Row(children: [
         Icon(icon, size: 18, color: color),
         const SizedBox(width: 10),
-        Text(label, style: GoogleFonts.dmSans(color: AppTheme.textPrimary, fontSize: 14)),
+        Text(label, style: AppText.body),
       ]),
     );
   }
@@ -658,7 +663,7 @@ class _RescheduleTimeSheet extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.rLg)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       child: Column(
@@ -667,17 +672,16 @@ class _RescheduleTimeSheet extends StatelessWidget {
           Container(
             width: 36, height: 4,
             decoration: BoxDecoration(
-              color: AppTheme.textMuted.withAlpha(80),
+              color: AppTheme.borderDark,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
           const SizedBox(height: 16),
-          Text('Choisir un créneau',
-              style: GoogleFonts.bricolageGrotesque(
-                  fontSize: 17, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+          Text('Choisir un créneau', style: AppText.heading),
           const SizedBox(height: 4),
           Text(DateFormat('EEEE d MMMM', 'fr_FR').format(selectedDate),
-              style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
+              style: AppText.label.copyWith(
+                  fontWeight: FontWeight.w400, color: AppTheme.textMuted)),
           const SizedBox(height: 16),
           FutureBuilder<FreeSlots>(
             future: slotsFuture,
@@ -712,23 +716,30 @@ class _RescheduleTimeSheet extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   decoration: BoxDecoration(
-                    color: isSelected ? AppTheme.primary : AppTheme.bgSurface,
-                    borderRadius: BorderRadius.circular(10),
+                    color: isSelected
+                        ? AppTheme.primary
+                        : isPast
+                            ? AppTheme.bgSurface
+                            : AppTheme.bgCard,
+                    borderRadius: BorderRadius.circular(AppTheme.rSm),
                     border: Border.all(
                       color: isSelected ? AppTheme.primary : AppTheme.border,
                     ),
                   ),
                   child: Center(
-                    child: Text(
-                      '${slot.hour.toString().padLeft(2, '0')}:${slot.minute.toString().padLeft(2, '0')}',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 13,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected
-                            ? Colors.white
-                            : isPast
-                                ? AppTheme.textMuted
-                                : AppTheme.textPrimary,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${slot.hour.toString().padLeft(2, '0')}:${slot.minute.toString().padLeft(2, '0')}',
+                        maxLines: 1,
+                        style: AppText.num(AppText.label).copyWith(
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: isSelected
+                              ? AppTheme.onPrimary
+                              : isPast
+                                  ? AppTheme.textMuted
+                                  : AppTheme.textPrimary,
+                        ),
                       ),
                     ),
                   ),

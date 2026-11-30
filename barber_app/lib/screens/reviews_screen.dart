@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_text.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
 
@@ -59,11 +59,11 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(approved ? 'Avis publié ✅' : 'Avis rejeté',
-              style: GoogleFonts.dmSans(color: Colors.white, fontWeight: FontWeight.w500)),
+          content: Text(approved ? 'Avis publié' : 'Avis rejeté',
+              style: AppText.label.copyWith(color: Colors.white)),
           backgroundColor: approved ? AppTheme.success : AppTheme.textSecondary,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.rSm)),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -71,10 +71,10 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Erreur — réservé au propriétaire ?',
-              style: GoogleFonts.dmSans(color: Colors.white, fontWeight: FontWeight.w500)),
+              style: AppText.label.copyWith(color: Colors.white)),
           backgroundColor: AppTheme.error,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.rSm)),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -122,16 +122,13 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               color: active ? AppTheme.primary : AppTheme.bgCard,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(AppTheme.rSm),
               border: Border.all(color: active ? AppTheme.primary : AppTheme.border),
             ),
             child: Text(
               showCount ? '$label ($_pendingCount)' : label,
-              style: GoogleFonts.dmSans(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: active ? Colors.white : AppTheme.textSecondary,
-              ),
+              maxLines: 1,
+              style: AppText.num(AppText.label).copyWith(fontWeight: FontWeight.w600, color: active ? AppTheme.onPrimary : AppTheme.textSecondary),
             ),
           ),
         ),
@@ -142,9 +139,9 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
       child: Row(children: [
-        tab('pending', '⏳ En attente'),
-        tab('approved', '✅ Publiés'),
-        tab('rejected', '❌ Rejetés'),
+        tab('pending', 'En attente'),
+        tab('approved', 'Publiés'),
+        tab('rejected', 'Rejetés'),
         tab('all', 'Tous'),
       ]),
     );
@@ -161,11 +158,11 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
         const SizedBox(height: 120),
-        const Center(child: Text('⭐', style: TextStyle(fontSize: 44))),
+        const Center(child: Icon(Icons.star_outline_rounded, size: 32, color: AppTheme.textMuted)),
         const SizedBox(height: 12),
         Center(
           child: Text(msgs[_filter] ?? msgs['all']!,
-              style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
+              style: AppText.body.copyWith(color: AppTheme.textSecondary)),
         ),
       ],
     );
@@ -186,8 +183,8 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.primary.withAlpha(20)),
+        borderRadius: BorderRadius.circular(AppTheme.rMd),
+        border: Border.all(color: AppTheme.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,13 +194,12 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
               Container(
                 width: 40, height: 40,
                 decoration: BoxDecoration(
-                  color: AppTheme.primary.withAlpha(26),
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppTheme.bgSurface,
+                  borderRadius: BorderRadius.circular(AppTheme.rMd),
                 ),
                 child: Center(
                   child: Text(initial,
-                      style: GoogleFonts.bricolageGrotesque(
-                          fontSize: 17, fontWeight: FontWeight.w700, color: AppTheme.primary)),
+                      style: AppText.heading.copyWith(color: AppTheme.textSecondary)),
                 ),
               ),
               const SizedBox(width: 12),
@@ -212,11 +208,10 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(clientName,
-                        style: GoogleFonts.bricolageGrotesque(
-                            fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                        style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
                     if (serviceName.isNotEmpty || date.isNotEmpty)
                       Text([serviceName, date].where((s) => s.isNotEmpty).join(' · '),
-                          style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                          style: AppText.caption),
                   ],
                 ),
               ),
@@ -228,14 +223,13 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
             children: List.generate(5, (i) => Icon(
               i < rating ? Icons.star_rounded : Icons.star_outline_rounded,
               size: 20,
-              color: const Color(0xFFF59E0B),
+              color: AppTheme.warning,
             )),
           ),
           if (comment.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text('"$comment"',
-                style: GoogleFonts.dmSans(
-                    fontSize: 14, color: AppTheme.textSecondary, fontStyle: FontStyle.italic, height: 1.5)),
+                style: AppText.body.copyWith(color: AppTheme.textSecondary, fontStyle: FontStyle.italic, height: 1.5)),
           ],
           const SizedBox(height: 14),
           _buildActions(id, approved, isBusy),
@@ -253,11 +247,12 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withAlpha(26),
-        borderRadius: BorderRadius.circular(20),
+        color: color.withAlpha(14),
+        borderRadius: BorderRadius.circular(AppTheme.rSm),
       ),
       child: Text(label,
-          style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+          maxLines: 1,
+          style: AppText.caption.copyWith(fontWeight: FontWeight.w600, color: color)),
     );
   }
 
@@ -276,33 +271,33 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     if (approved == null) {
       // En attente : publier ou rejeter
       return Row(children: [
-        Expanded(child: _actionBtn('✅ Publier', AppTheme.primary, false, () => _moderate(id, true))),
+        Expanded(child: _actionBtn('Publier', AppTheme.primary, false, () => _moderate(id, true))),
         const SizedBox(width: 8),
-        Expanded(child: _actionBtn('❌ Rejeter', AppTheme.error, true, () => _moderate(id, false))),
+        Expanded(child: _actionBtn('Rejeter', AppTheme.error, true, () => _moderate(id, false))),
       ]);
     }
     if (approved == true) {
       return _actionBtn('Retirer', AppTheme.textSecondary, true, () => _moderate(id, false));
     }
     // rejeté
-    return _actionBtn('✅ Publier quand même', AppTheme.primary, true, () => _moderate(id, true));
+    return _actionBtn('Publier quand même', AppTheme.textPrimary, true, () => _moderate(id, true));
   }
 
   Widget _actionBtn(String label, Color color, bool outlined, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 38,
+        height: 44,
         decoration: BoxDecoration(
-          color: outlined ? Colors.transparent : color,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: outlined ? color.withAlpha(90) : Colors.transparent),
+          color: outlined ? AppTheme.bgCard : color,
+          borderRadius: BorderRadius.circular(AppTheme.rMd),
+          border: Border.all(color: outlined ? AppTheme.border : color),
         ),
         child: Center(
           child: Text(label,
-              style: GoogleFonts.dmSans(
-                  fontSize: 13, fontWeight: FontWeight.w600,
-                  color: outlined ? color : Colors.white)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.label.copyWith(fontWeight: FontWeight.w600, color: outlined ? color : AppTheme.onColor(color))),
         ),
       ),
     );

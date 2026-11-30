@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../theme/app_text.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
 import 'home_screen.dart';
@@ -88,7 +88,7 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
 
   void _snack(String msg, {bool error = false}) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: GoogleFonts.dmSans()),
+      content: Text(msg, style: AppText.label.copyWith(color: Colors.white)),
       backgroundColor: error ? AppTheme.error : AppTheme.success,
       behavior: SnackBarBehavior.floating,
     ));
@@ -119,7 +119,7 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
         backgroundColor: AppTheme.bgMain,
         elevation: 0,
         title: Text(titles[_tab],
-            style: GoogleFonts.bricolageGrotesque(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+            style: AppText.heading),
         actions: [
           IconButton(
             tooltip: 'Quitter la console admin',
@@ -133,7 +133,7 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
         backgroundColor: AppTheme.textPrimary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: Text('Nouveau salon', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
+        label: const Text('Nouveau salon'),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
@@ -191,10 +191,10 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
             Expanded(
               child: Column(children: [
                 Text('${counts[p] ?? 0}',
-                    style: GoogleFonts.bricolageGrotesque(
-                        fontSize: 24, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                    maxLines: 1,
+                    style: AppText.num(AppText.display)),
                 const SizedBox(height: 2),
-                Text(_planLabels[p]!, style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
+                Text(_planLabels[p]!, style: AppText.label.copyWith(fontWeight: FontWeight.w400, color: AppTheme.textMuted)),
               ]),
             ),
         ])),
@@ -232,13 +232,14 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
       children: [
         TextField(
           onChanged: (v) => setState(() => _query = v),
-          style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+          style: AppText.body,
           decoration: InputDecoration(
             hintText: 'Rechercher un salon, un e-mail…',
             prefixIcon: const Icon(Icons.search_rounded),
             filled: true,
             fillColor: AppTheme.bgCard,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.rMd), borderSide: const BorderSide(color: AppTheme.border)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.rMd), borderSide: const BorderSide(color: AppTheme.border)),
           ),
         ),
         const SizedBox(height: 12),
@@ -271,12 +272,12 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
             Text(s['name']?.toString() ?? '—',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
             Text(tags,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                style: AppText.caption),
           ]),
         ),
         _opening == id
@@ -330,7 +331,7 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
           child: Text(
             'Estimation : salons actifs hors démo, au prix enregistré sur chaque salon. '
             'Les paiements réels sont dans Stripe.',
-            style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
+            style: AppText.caption,
           ),
         ),
       ],
@@ -340,14 +341,14 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
   // ---------- Briques visuelles (sobres) ----------
   Widget _card({required Widget child, VoidCallback? onTap, EdgeInsets? padding}) => Material(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.rMd),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppTheme.rMd),
           onTap: onTap,
           child: Container(
             padding: padding ?? const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppTheme.rMd),
               border: Border.all(color: AppTheme.border),
             ),
             child: child,
@@ -357,32 +358,37 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
 
   Widget _bigCard(String label, String value, String sub) => Container(
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: AppTheme.textPrimary, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: AppTheme.textPrimary, borderRadius: BorderRadius.circular(AppTheme.rMd)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: GoogleFonts.dmSans(fontSize: 13, color: Colors.white70)),
+          Text(label, style: AppText.label.copyWith(fontWeight: FontWeight.w400, color: Colors.white70)),
           const SizedBox(height: 6),
-          Text(value,
-              style: GoogleFonts.bricolageGrotesque(fontSize: 30, fontWeight: FontWeight.w700, color: Colors.white)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value,
+                maxLines: 1,
+                style: AppText.num(AppText.display).copyWith(color: Colors.white)),
+          ),
           const SizedBox(height: 4),
-          Text(sub, style: GoogleFonts.dmSans(fontSize: 13, color: Colors.white70)),
+          Text(sub, style: AppText.label.copyWith(fontWeight: FontWeight.w400, color: Colors.white70)),
         ]),
       );
 
   Widget _stat(String label, String value, String sub) => _card(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text(label, style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+          Text(label, style: AppText.caption),
           const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(value,
-                style: GoogleFonts.bricolageGrotesque(
-                    fontSize: 22, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                maxLines: 1,
+                style: AppText.num(AppText.title)),
           ),
           Text(sub,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+              style: AppText.caption),
         ]),
       );
 
@@ -390,7 +396,7 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title,
-              style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+              style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           child,
           const SizedBox(height: 6),
@@ -416,16 +422,17 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
                 Text(title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w500)),
                 Text(subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                    style: AppText.caption),
               ]),
             ),
             const SizedBox(width: 8),
             Text(trailing,
-                style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                maxLines: 1,
+                style: AppText.num(AppText.label).copyWith(fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
           ]),
         ),
       );
@@ -485,7 +492,7 @@ class _CreateSalonScreenState extends State<_CreateSalonScreen> {
     setState(() => _saving = false);
     if (r.error != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(r.error!, style: GoogleFonts.dmSans()),
+        content: Text(r.error!, style: AppText.label.copyWith(color: Colors.white)),
         backgroundColor: AppTheme.error,
         behavior: SnackBarBehavior.floating,
       ));
@@ -499,14 +506,13 @@ class _CreateSalonScreenState extends State<_CreateSalonScreen> {
         hintText: hint,
         filled: true,
         fillColor: AppTheme.bgCard,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.rMd)),
       );
 
   Widget _label(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(2, 20, 2, 8),
         child: Text(t.toUpperCase(),
-            style: GoogleFonts.dmSans(
-                fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: AppTheme.textMuted)),
+            style: AppText.caption.copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.6)),
       );
 
   @override
@@ -518,7 +524,7 @@ class _CreateSalonScreenState extends State<_CreateSalonScreen> {
         backgroundColor: AppTheme.bgMain,
         elevation: 0,
         title: Text('Nouveau salon',
-            style: GoogleFonts.bricolageGrotesque(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+            style: AppText.heading),
       ),
       body: Form(
         key: _form,
@@ -573,7 +579,7 @@ class _CreateSalonScreenState extends State<_CreateSalonScreen> {
               child: Text(
                 'Aucun e-mail n\'est envoyé au gérant : transmets-lui ses accès toi-même. '
                 'Un salon créé ici est actif sans paiement Stripe et sans crédit SMS.',
-                style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
+                style: AppText.caption,
               ),
             ),
             const SizedBox(height: 24),
@@ -584,12 +590,12 @@ class _CreateSalonScreenState extends State<_CreateSalonScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.textPrimary,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.rMd)),
                   elevation: 0,
                 ),
                 child: _saving
                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                    : Text('Créer le salon', style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w600)),
+                    : const Text('Créer le salon'),
               ),
             ),
           ],

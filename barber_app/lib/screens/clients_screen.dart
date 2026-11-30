@@ -1,6 +1,6 @@
 ﻿import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../theme/app_text.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
 import '../models/booking_model.dart';
@@ -98,14 +98,15 @@ class _ClientsScreenState extends State<ClientsScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Clients',
-                    style: GoogleFonts.bricolageGrotesque(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.textPrimary,
+                  Expanded(
+                    child: Text(
+                      'Clients',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.display,
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Row(
                     children: [
                       GestureDetector(
@@ -114,10 +115,11 @@ class _ClientsScreenState extends State<ClientsScreen> {
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             color: AppTheme.bgCard,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(AppTheme.rSm),
+                            border: Border.all(color: AppTheme.border),
                           ),
-                          child: Icon(Icons.refresh_rounded,
-                              color: AppTheme.primary, size: 20),
+                          child: const Icon(Icons.refresh_rounded,
+                              color: AppTheme.textPrimary, size: 20),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -127,16 +129,13 @@ class _ClientsScreenState extends State<ClientsScreen> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: AppTheme.primary.withAlpha(26),
-                          borderRadius: BorderRadius.circular(20),
+                          color: AppTheme.bgSurface,
+                          borderRadius: BorderRadius.circular(AppTheme.rSm),
                         ),
                         child: Text(
                           '${_clients.length} clients',
-                          style: GoogleFonts.dmSans(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.primary,
-                          ),
+                          maxLines: 1,
+                          style: AppText.num(AppText.caption).copyWith(fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
                         ),
                       ),
                     ],
@@ -151,8 +150,8 @@ class _ClientsScreenState extends State<ClientsScreen> {
                 margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: AppTheme.warning.withAlpha(30),
-                  borderRadius: BorderRadius.circular(10),
+                  color: AppTheme.warning.withAlpha(14),
+                  borderRadius: BorderRadius.circular(AppTheme.rSm),
                   border: Border.all(color: AppTheme.warning.withAlpha(120)),
                 ),
                 child: Row(
@@ -162,8 +161,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                     Expanded(
                       child: Text(
                         'Hors ligne — données en cache, possiblement pas à jour',
-                        style: GoogleFonts.dmSans(
-                            fontSize: 12, fontWeight: FontWeight.w500, color: AppTheme.warning),
+                        style: AppText.caption.copyWith(fontWeight: FontWeight.w500, color: AppTheme.warning),
                       ),
                     ),
                   ],
@@ -212,26 +210,21 @@ class _ClientsScreenState extends State<ClientsScreen> {
                               const SizedBox(height: 16),
                               Text(
                                 'Impossible de charger les données',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 15,
-                                  color: AppTheme.textMuted,
-                                ),
+                                style: AppText.body.copyWith(color: AppTheme.textMuted),
                               ),
                               const SizedBox(height: 16),
                               ElevatedButton(
                                 onPressed: _loadClients,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppTheme.primary,
-                                  foregroundColor: Colors.white,
+                                  foregroundColor: AppTheme.onPrimary,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(AppTheme.rMd),
                                   ),
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 24, vertical: 12),
                                 ),
-                                child: Text('Réessayer',
-                                    style: GoogleFonts.dmSans(
-                                        fontWeight: FontWeight.w600)),
+                                child: const Text('Réessayer'),
                               ),
                             ],
                           ),
@@ -249,29 +242,21 @@ class _ClientsScreenState extends State<ClientsScreen> {
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          const Text('👥',
-                                              style:
-                                                  TextStyle(fontSize: 48)),
+                                          const Icon(Icons.people_outline_rounded,
+                                              size: 32, color: AppTheme.textMuted),
                                           const SizedBox(height: 12),
                                           Text(
                                             _searchQuery.isNotEmpty
                                                 ? 'Aucun client trouvé'
                                                 : 'Aucun client pour l\'instant',
-                                            style: GoogleFonts.dmSans(
-                                              fontSize: 15,
-                                              color: AppTheme.textMuted,
-                                            ),
+                                            style: AppText.body.copyWith(color: AppTheme.textMuted),
                                           ),
                                           if (_searchQuery.isEmpty) ...[
                                             const SizedBox(height: 8),
                                             Text(
                                               'Les clients ajoutés depuis l\'admin\nou le site apparaîtront ici',
                                               textAlign: TextAlign.center,
-                                              style: GoogleFonts.dmSans(
-                                                fontSize: 13,
-                                                color: AppTheme.textMuted,
-                                                height: 1.5,
-                                              ),
+                                              style: AppText.label.copyWith(fontWeight: FontWeight.w400, color: AppTheme.textMuted, height: 1.5),
                                             ),
                                           ],
                                         ],
@@ -316,8 +301,8 @@ class _ClientsScreenState extends State<ClientsScreen> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withAlpha(10)),
+          borderRadius: BorderRadius.circular(AppTheme.rMd),
+          border: Border.all(color: AppTheme.border),
         ),
         child: Row(
           children: [
@@ -326,21 +311,14 @@ class _ClientsScreenState extends State<ClientsScreen> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [AppTheme.primary, AppTheme.primaryDark],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
+                color: AppTheme.bgSurface,
+                borderRadius: BorderRadius.circular(AppTheme.rMd),
               ),
               child: Center(
                 child: Text(
                   initials,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.bgDark,
-                  ),
+                  maxLines: 1,
+                  style: AppText.body.copyWith(fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
                 ),
               ),
             ),
@@ -353,19 +331,12 @@ class _ClientsScreenState extends State<ClientsScreen> {
                 children: [
                   Text(
                     name,
-                    style: GoogleFonts.dmSans(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary,
-                    ),
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     phone,
-                    style: GoogleFonts.dmSans(
-                      fontSize: 13,
-                      color: AppTheme.textSecondary,
-                    ),
+                    style: AppText.label.copyWith(fontWeight: FontWeight.w400, color: AppTheme.textSecondary),
                   ),
                 ],
               ),
@@ -379,19 +350,13 @@ class _ClientsScreenState extends State<ClientsScreen> {
                   children: [
                     Text(
                       '$visits visite${visits == 1 ? '' : 's'}',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.primary,
-                      ),
+                      maxLines: 1,
+                      style: AppText.num(AppText.label).copyWith(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       visits >= 10 ? 'Client fidèle' : 'Client',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 11,
-                        color: visits >= 10 ? AppTheme.success : AppTheme.textMuted,
-                      ),
+                      style: AppText.caption.copyWith(color: visits >= 10 ? AppTheme.success : AppTheme.textMuted),
                     ),
                   ],
                 ),
@@ -411,7 +376,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.rLg))),
       builder: (_) => _ClientHistorySheet(client: client),
     );
   }
@@ -478,7 +443,7 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
               child: Container(
                 width: 36, height: 4,
                 decoration: BoxDecoration(
-                  color: AppTheme.textMuted.withAlpha(80),
+                  color: AppTheme.borderDark,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -492,12 +457,13 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
                 Container(
                   width: 52, height: 52,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [AppTheme.primary, AppTheme.primaryDark]),
-                    borderRadius: BorderRadius.circular(16),
+                    color: AppTheme.bgSurface,
+                    borderRadius: BorderRadius.circular(AppTheme.rMd),
                   ),
                   child: Center(
                     child: Text(initials,
-                        style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.bgDark)),
+                        maxLines: 1,
+                        style: AppText.heading.copyWith(color: AppTheme.textSecondary)),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -505,11 +471,11 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(name, style: GoogleFonts.bricolageGrotesque(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                      Text(name, style: AppText.heading.copyWith(fontWeight: FontWeight.w700)),
                       if (phone.isNotEmpty)
-                        Text(phone, style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textSecondary)),
+                        Text(phone, style: AppText.label.copyWith(fontWeight: FontWeight.w400, color: AppTheme.textSecondary)),
                       if (email.isNotEmpty)
-                        Text(email, style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                        Text(email, style: AppText.caption),
                     ],
                   ),
                 ),
@@ -522,16 +488,16 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                _StatChip(label: 'Visites', value: '${completed.length}', icon: Icons.check_circle_rounded, color: AppTheme.success),
+                _StatChip(label: 'Visites', value: '${completed.length}', icon: Icons.check_circle_outline_rounded, color: AppTheme.textSecondary),
                 const SizedBox(width: 10),
-                _StatChip(label: 'Dépensé', value: '${totalSpent.toInt()} CHF', icon: Icons.payments_rounded, color: AppTheme.primary),
+                _StatChip(label: 'Dépensé', value: '${totalSpent.toInt()} CHF', icon: Icons.payments_outlined, color: AppTheme.textSecondary),
                 const SizedBox(width: 10),
                 if (_bookings.isNotEmpty)
                   _StatChip(
                     label: 'Dernier RDV',
                     value: DateFormat('d MMM', 'fr_FR').format(_bookings.first.dateTime),
-                    icon: Icons.calendar_today_rounded,
-                    color: AppTheme.warning,
+                    icon: Icons.calendar_today_outlined,
+                    color: AppTheme.textSecondary,
                   ),
               ],
             ),
@@ -540,7 +506,7 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text('Historique des RDV',
-                style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
           ),
           const SizedBox(height: 8),
           Expanded(
@@ -551,10 +517,10 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text('📅', style: TextStyle(fontSize: 40)),
+                            const Icon(Icons.event_available_outlined, size: 32, color: AppTheme.textMuted),
                             const SizedBox(height: 12),
                             Text('Aucun RDV trouvé',
-                                style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
+                                style: AppText.body.copyWith(color: AppTheme.textMuted)),
                           ],
                         ),
                       )
@@ -569,12 +535,13 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
                               ? AppTheme.success
                               : b.status == BookingStatus.cancelled
                                   ? AppTheme.error
-                                  : AppTheme.primary;
+                                  : AppTheme.primary; // status dot only (never text)
                           return Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: AppTheme.bgDark,
-                              borderRadius: BorderRadius.circular(12),
+                              color: AppTheme.bgCard,
+                              border: Border.all(color: AppTheme.border),
+                              borderRadius: BorderRadius.circular(AppTheme.rMd),
                             ),
                             child: Row(
                               children: [
@@ -588,16 +555,17 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(b.serviceName,
-                                          style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                                          style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
                                       Text(
                                         DateFormat("d MMM yyyy 'à' HH:mm", 'fr_FR').format(b.dateTime),
-                                        style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
+                                        style: AppText.caption,
                                       ),
                                     ],
                                   ),
                                 ),
                                 Text('${b.price.toInt()} CHF',
-                                    style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.primary)),
+                                    maxLines: 1,
+                                    style: AppText.num(AppText.body).copyWith(fontWeight: FontWeight.w600)),
                               ],
                             ),
                           );
@@ -624,15 +592,21 @@ class _StatChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
         decoration: BoxDecoration(
-          color: color.withAlpha(20),
-          borderRadius: BorderRadius.circular(12),
+          color: AppTheme.bgCard,
+          borderRadius: BorderRadius.circular(AppTheme.rMd),
+          border: Border.all(color: AppTheme.border),
         ),
         child: Column(
           children: [
             Icon(icon, color: color, size: 18),
             const SizedBox(height: 4),
-            Text(value, style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
-            Text(label, style: GoogleFonts.dmSans(fontSize: 10, color: AppTheme.textMuted)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value,
+                  maxLines: 1,
+                  style: AppText.num(AppText.label).copyWith(fontWeight: FontWeight.w700)),
+            ),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption),
           ],
         ),
       ),

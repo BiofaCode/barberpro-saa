@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../models/booking_model.dart';
+import '../theme/app_text.dart';
 import '../theme/app_theme.dart';
 import 'api_service.dart';
 
@@ -108,24 +108,23 @@ class NoSlotsNotice extends StatelessWidget {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       decoration: BoxDecoration(
-        color: AppTheme.error.withAlpha(18),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.error.withAlpha(60)),
+        color: AppTheme.error.withAlpha(14),
+        borderRadius: BorderRadius.circular(AppTheme.rMd),
+        border: Border.all(color: AppTheme.error.withAlpha(90)),
       ),
       child: Column(children: [
-        Icon(closed ? Icons.store_mall_directory_outlined : Icons.event_busy_rounded,
-            size: 40, color: AppTheme.error),
+        Icon(closed ? Icons.store_mall_directory_outlined : Icons.event_busy_outlined,
+            size: 32, color: AppTheme.error),
         const SizedBox(height: 12),
         Text(closed ? 'Salon fermé ce jour-là' : 'Aucun créneau libre',
             textAlign: TextAlign.center,
-            style: GoogleFonts.bricolageGrotesque(
-                fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+            style: AppText.heading),
         const SizedBox(height: 6),
         Text('Choisis une autre date.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textSecondary)),
+            style: AppText.body.copyWith(color: AppTheme.textSecondary)),
       ]),
     );
   }
