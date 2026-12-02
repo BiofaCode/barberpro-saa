@@ -58,6 +58,21 @@ describe('POST /api/pro/sms/buy', () => {
         expect(res.status).toBe(403);
     });
 
+    test('sales closed unless SMS_SALES_ENABLED=true (no Stripe session)', async () => {
+        const prev = process.env.SMS_SALES_ENABLED;
+        delete process.env.SMS_SALES_ENABLED;
+        db.findSalonById.mockResolvedValue({ _id: SALON_ID, name: 'Test' });
+        const res = await request(server)
+            .post('/api/pro/sms/buy')
+            .set('Authorization', `Bearer ${ownerToken()}`)
+            .send({ pack: 'starter' });
+        if (prev !== undefined) process.env.SMS_SALES_ENABLED = prev;
+        expect(res.status).toBe(503);
+        expect(res.body.success).toBe(false);
+        expect(res.body.error).toMatch(/bientôt/);
+        expect(db.findSalonById).not.toHaveBeenCalled();
+    });
+
     test('missing auth is rejected (401)', async () => {
         const res = await request(server)
             .post('/api/pro/sms/buy')
