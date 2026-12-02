@@ -2267,6 +2267,12 @@ route('POST', '/api/pro/sms/buy', async (req, res) => {
     const pack = pick(SMS_PACKS, body.pack);
     if (!pack) return json(res, 400, { success: false, error: 'Pack invalide (starter | pro | max)' });
 
+    // Packs are only sold once real SMS can go out (paid Twilio account):
+    // set SMS_SALES_ENABLED=true on Render to open sales.
+    if (process.env.SMS_SALES_ENABLED !== 'true') {
+        return json(res, 503, { success: false, error: 'Les SMS seront bientôt disponibles. Aucun paiement n\'a été effectué.' });
+    }
+
     const salon = await db.findSalonById(user.salonId);
     if (!salon) return json(res, 404, { success: false });
 
