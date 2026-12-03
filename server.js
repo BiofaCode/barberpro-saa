@@ -2158,6 +2158,8 @@ route('GET', '/api/pro/salon/:salonId/clients', async (req, res, params) => {
     const user = verifySalonAccess(req, params.salonId);
     if (!user) return json(res, 403, { success: false, error: 'Accès refusé' });
     const clients = await db.findClients({ salon: params.salonId });
+    // Alphabetical (accents/case ignored) so a long imported list is easy to browse.
+    clients.sort((x, y) => (x.name || '').localeCompare(y.name || '', 'fr', { sensitivity: 'base' }));
     json(res, 200, { success: true, data: clients });
 });
 
