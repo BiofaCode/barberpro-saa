@@ -108,3 +108,24 @@ describe('GET available-slots renvoie la pause comme créneau bloqué', () => {
         expect(res.body.data.blockedSlots).toEqual([]);
     });
 });
+
+describe('enregistrement des horaires : la pause n\'est pas effacée par une ancienne app', () => {
+    const cur = { mardi: day('09:00', '19:00', ['12:45', '14:00']) };
+    test('jour envoyé sans champs de pause (ancienne app) → pause gardée', () => {
+        const out = _test.mergeBreaks({ mardi: { open: true, openTime: '09:30', closeTime: '19:00' } }, cur);
+        expect(out.mardi).toMatchObject({ openTime: '09:30', breakStart: '12:45', breakEnd: '14:00' });
+    });
+    test('breakStart: null → pause supprimée', () => {
+        const out = _test.mergeBreaks({ mardi: { open: true, openTime: '09:00', closeTime: '19:00', breakStart: null, breakEnd: null } }, cur);
+        expect(out.mardi.breakStart).toBeUndefined();
+        expect(out.mardi.breakEnd).toBeUndefined();
+    });
+    test('nouvelle pause → remplacée', () => {
+        const out = _test.mergeBreaks({ mardi: day('09:00', '19:00', ['12:00', '13:00']) }, cur);
+        expect(out.mardi).toMatchObject({ breakStart: '12:00', breakEnd: '13:00' });
+    });
+    test('pause invalide → retirée', () => {
+        const out = _test.mergeBreaks({ mardi: day('09:00', '19:00', ['14:00', '12:00']) }, cur);
+        expect(out.mardi.breakStart).toBeUndefined();
+    });
+});

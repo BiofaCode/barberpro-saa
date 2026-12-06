@@ -3208,7 +3208,9 @@ async function saveHours() {
         // Pause (midi) : gardée seulement si début et fin sont remplis et dans le bon ordre
         const bs = document.getElementById(`hours-${d}-break-start`)?.value || '';
         const be = document.getElementById(`hours-${d}-break-end`)?.value || '';
-        if (bs && be && be > bs) { newHours[d].breakStart = bs; newHours[d].breakEnd = be; }
+        const ok = bs && be && be > bs;
+        newHours[d].breakStart = ok ? bs : null; // null = pas de pause
+        newHours[d].breakEnd = ok ? be : null;
     });
 
     try {

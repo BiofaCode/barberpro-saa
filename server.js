@@ -622,6 +622,23 @@ function dayBreak(h) {
     if (!h || !HHMM.test(h.breakStart || '') || !HHMM.test(h.breakEnd || '')) return null;
     return timeToMinutes(h.breakEnd) > timeToMinutes(h.breakStart) ? { start: h.breakStart, end: h.breakEnd } : null;
 }
+// Saving hours: a day sent WITHOUT break keys keeps its current break (apps
+// installed before the break existed would otherwise wipe it on every save).
+// breakStart: null (or '') removes it; an invalid break is dropped.
+function mergeBreaks(incoming, current) {
+    const out = {};
+    for (const [day, h] of Object.entries(incoming)) {
+        if (!isPlainObject(h)) { out[day] = h; continue; }
+        const d = { ...h };
+        if (!('breakStart' in d) && !('breakEnd' in d) && current && current[day] && dayBreak(current[day])) {
+            d.breakStart = current[day].breakStart;
+            d.breakEnd = current[day].breakEnd;
+        }
+        if (!dayBreak(d)) { delete d.breakStart; delete d.breakEnd; }
+        out[day] = d;
+    }
+    return out;
+}
 // Hours that apply to a staff member: their own, else the salon's (null = none configured).
 function hoursFor(salon, staff) {
     return staff && hasHours(staff.hours) ? staff.hours : (hasHours(salon.hours) ? salon.hours : null);
@@ -1373,7 +1390,7 @@ route('PUT', '/api/pro/salon/:salonId', async (req, res, params) => {
     if (isPlainObject(body.branding)) updates.branding = cleanBrandingColors({ ...salon.branding, ...body.branding }, salon.branding || {});
     if (body.hours) {
         if (!isPlainObject(body.hours)) return json(res, 400, { success: false, error: 'Horaires invalides' });
-        updates.hours = body.hours;
+        updates.hours = mergeBreaks(body.hours, salon.hours);
     }
     if (body.closedDates !== undefined) {
         const closedDates = cleanClosedDates(body.closedDates);
@@ -4387,7 +4404,7 @@ async function start() {
 
 // Export for testing
 if (process.env.NODE_ENV === 'test') {
-    module.exports = { server, db, createToken, verifyToken, _test: { webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError } };
+    module.exports = { server, db, createToken, verifyToken, _test: { webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks } };
 } else {
     start();
 }

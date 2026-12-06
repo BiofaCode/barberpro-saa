@@ -267,9 +267,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               // Pause invalide (fin avant début) : on ne l'envoie pas.
                               for (final h in hours.values) {
                                 final bs = h['breakStart'] as String?, be = h['breakEnd'] as String?;
+                                // null = « pas de pause » (le serveur la supprime)
                                 if (bs == null || be == null || be.compareTo(bs) <= 0) {
-                                  h.remove('breakStart');
-                                  h.remove('breakEnd');
+                                  h['breakStart'] = null;
+                                  h['breakEnd'] = null;
                                 }
                               }
                               final ok = await ApiService.updateMySalon({'hours': hours});
@@ -327,14 +328,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 children: [
                                   Text('Pause (midi)', style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textSecondary)),
                                   Switch(
-                                    value: h['breakStart'] != null,
+                                    value: h['breakStart'] is String,
                                     onChanged: (v) => setModalState(() {
                                       if (v) {
                                         h['breakStart'] = '12:00';
                                         h['breakEnd'] = '13:00';
                                       } else {
-                                        h.remove('breakStart');
-                                        h.remove('breakEnd');
+                                        h['breakStart'] = null;
+                                        h['breakEnd'] = null;
                                       }
                                     }),
                                     activeThumbColor: Colors.white,
@@ -342,7 +343,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ),
                                 ],
                               ),
-                              if (h['breakStart'] != null)
+                              if (h['breakStart'] is String)
                                 Row(
                                   children: [
                                     Expanded(child: _buildTimeButton(ctx, 'Début pause', h['breakStart'] as String, (t) => setModalState(() => h['breakStart'] = t))),
