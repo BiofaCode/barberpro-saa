@@ -228,6 +228,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'open': h['open'] == true || (h['open'] is String && (h['open'] as String).isNotEmpty),
         'openTime': h['openTime'] ?? (h['open'] is String ? h['open'] as String : '09:00'),
         'closeTime': h['closeTime'] ?? (h['close'] is String ? h['close'] as String : '18:00'),
+        if (h['breakStart'] is String && h['breakEnd'] is String) ...{
+          'breakStart': h['breakStart'],
+          'breakEnd': h['breakEnd'],
+        },
       };
     }
 
@@ -260,6 +264,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ElevatedButton(
                             onPressed: saving ? null : () async {
                               setModalState(() => saving = true);
+                              // Pause invalide (fin avant début) : on ne l'envoie pas.
+                              for (final h in hours.values) {
+                                final bs = h['breakStart'] as String?, be = h['breakEnd'] as String?;
+                                if (bs == null || be == null || be.compareTo(bs) <= 0) {
+                                  h.remove('breakStart');
+                                  h.remove('breakEnd');
+                                }
+                              }
                               final ok = await ApiService.updateMySalon({'hours': hours});
                               if (ctx.mounted) Navigator.pop(ctx);
                               if (ok) {
@@ -309,6 +321,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   Expanded(child: _buildTimeButton(ctx, 'Fermeture', h['closeTime'] as String, (t) => setModalState(() => h['closeTime'] = t))),
                                 ],
                               ),
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text('Pause (midi)', style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textSecondary)),
+                                  Switch(
+                                    value: h['breakStart'] != null,
+                                    onChanged: (v) => setModalState(() {
+                                      if (v) {
+                                        h['breakStart'] = '12:00';
+                                        h['breakEnd'] = '13:00';
+                                      } else {
+                                        h.remove('breakStart');
+                                        h.remove('breakEnd');
+                                      }
+                                    }),
+                                    activeThumbColor: Colors.white,
+                                    activeTrackColor: AppTheme.primary,
+                                  ),
+                                ],
+                              ),
+                              if (h['breakStart'] != null)
+                                Row(
+                                  children: [
+                                    Expanded(child: _buildTimeButton(ctx, 'Début pause', h['breakStart'] as String, (t) => setModalState(() => h['breakStart'] = t))),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: _buildTimeButton(ctx, 'Fin pause', h['breakEnd'] as String, (t) => setModalState(() => h['breakEnd'] = t))),
+                                  ],
+                                ),
                             ],
                           ],
                         ),
@@ -763,7 +804,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           } else {
             final openTime = h['openTime'] ?? h['open'] ?? '';
             final closeTime = h['closeTime'] ?? h['close'] ?? '';
-            timeStr = '$openTime - $closeTime';
+            final bs = h['breakStart'], be = h['breakEnd'];
+            timeStr = bs is String && be is String
+                ? '$openTime - $bs · $be - $closeTime'
+                : '$openTime - $closeTime';
           }
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
