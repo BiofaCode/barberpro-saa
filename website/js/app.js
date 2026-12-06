@@ -9,7 +9,8 @@ let _salonDataResolve;
 // Only the booking modal is shown; closing it and payment redirects are
 // handed to the parent page.
 const KRENO_EMBED = new URLSearchParams(window.location.search).get('embed') === '1' && window.parent !== window;
-if (KRENO_EMBED) document.documentElement.classList.add('kreno-embed');
+const KRENO_EMBED_MY_BOOKINGS = KRENO_EMBED && new URLSearchParams(window.location.search).has('mes-rdv');
+if (KRENO_EMBED) document.documentElement.classList.add(KRENO_EMBED_MY_BOOKINGS ? 'kreno-embed-mb' : 'kreno-embed');
 function notifyParent(msg) {
   try { window.parent.postMessage(Object.assign({ source: 'kreno' }, msg), '*'); } catch (e) { /* ignore */ }
 }
@@ -36,7 +37,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   initScrollTopBtn();
   initGalleryLightbox();
 
-  if (KRENO_EMBED) {
+  if (KRENO_EMBED && KRENO_EMBED_MY_BOOKINGS) {
+    // Popup « Mes RDV » sur le site du salon (Kreno.openMyBookings)
+    openMyBookings();
+    notifyParent({ type: 'ready' });
+  } else if (KRENO_EMBED) {
     // ?service=<name> pre-selects a service (one button per service on the site)
     window._krenoPresetService = (new URLSearchParams(window.location.search).get('service') || '').trim().toLowerCase();
     await openBooking();
@@ -53,7 +58,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setTimeout(() => showPaymentCancelled(), 300);
   }
   // Lien « Mes RDV » direct (ex. ancienne page client du site du salon) : ?mes-rdv=1
-  if (urlP.has('mes-rdv') && document.getElementById('myBookingsModal')) {
+  if (!KRENO_EMBED && urlP.has('mes-rdv') && document.getElementById('myBookingsModal')) {
     setTimeout(() => openMyBookings(), 300);
   }
 });
@@ -1214,6 +1219,7 @@ function openMyBookings() {
 
 function closeMyBookings() {
   document.getElementById('myBookingsModal').classList.remove('active');
+  if (KRENO_EMBED) notifyParent({ type: 'close' });
 }
 
 function resetMyBookings() {

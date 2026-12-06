@@ -27,7 +27,7 @@
     } catch (e) { return null; }
   }
 
-  function open(slug, service) {
+  function open(slug, service, myBookings) {
     if (overlay) return;
     overlay = document.createElement('div');
     overlay.setAttribute('style', 'position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.6);' +
@@ -42,9 +42,10 @@
 
     frame = document.createElement('iframe');
     var src = ORIGIN + '/s/' + encodeURIComponent(slug) + '?embed=1' +
-      (service ? '&service=' + encodeURIComponent(service) : '');
+      (service ? '&service=' + encodeURIComponent(service) : '') +
+      (myBookings ? '&mes-rdv=1' : '');
     frame.src = src;
-    frame.title = 'Réservation en ligne';
+    frame.title = myBookings ? 'Mes rendez-vous' : 'Réservation en ligne';
     frame.setAttribute('allow', 'payment');
     frame.setAttribute('style', 'position:fixed;inset:0;width:100%;height:100%;border:0;background:transparent;' +
       'color-scheme:normal;z-index:2147483647;opacity:0;transition:opacity .2s');
@@ -92,5 +93,6 @@
 
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 
-  window.Kreno = { open: open, close: close };
+  // Kreno.openMyBookings(slug) : popup « Mes RDV » (retrouver / annuler ses rendez-vous).
+  window.Kreno = { open: open, close: close, openMyBookings: function (slug) { open(slug, '', true); } };
 })();
