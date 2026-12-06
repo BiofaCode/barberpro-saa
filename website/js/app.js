@@ -1288,8 +1288,8 @@ async function verifyMyBookingsOtp() {
   const code = document.getElementById('mbOtp').value.trim();
   const errEl = document.getElementById('mbOtpError');
 
-  if (code.length !== 4) {
-    errEl.textContent = 'Veuillez entrer le code à 4 chiffres.';
+  if (!/^\d{6}$/.test(code)) {
+    errEl.textContent = 'Veuillez entrer le code à 6 chiffres.';
     errEl.style.display = 'block';
     return;
   }

@@ -422,11 +422,11 @@
         <!-- Step 1.5: OTP Verification -->
         <div id="mbOtpView" style="display:none">
           <p style="color:var(--color-text-secondary); margin-bottom:var(--space-md)">
-            Nous avons envoyé un code de sécurité à <strong id="mbOtpEmailDisplay"></strong>. Entrez les 4 chiffres
+            Nous avons envoyé un code de sécurité à <strong id="mbOtpEmailDisplay"></strong>. Entrez les 6 chiffres
             ci-dessous.
           </p>
           <div class="bm-form-group">
-            <input type="text" id="mbOtp" placeholder="1234" class="bm-input" maxlength="4"
+            <input type="text" id="mbOtp" placeholder="123456" class="bm-input" maxlength="6" inputmode="numeric" autocomplete="one-time-code"
               style="font-size:1.5rem; letter-spacing:0.5rem; text-align:center"
               onkeydown="if(event.key==='Enter') verifyMyBookingsOtp()">
           </div>
