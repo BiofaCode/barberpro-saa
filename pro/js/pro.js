@@ -2575,6 +2575,10 @@ async function loadSettings() {
                     <input type="time" id="hours-${d}-open" value="${h?.openTime || (typeof h?.open === 'string' ? h.open : '09:00')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
                     <span style="color:var(--text-muted)">→</span>
                     <input type="time" id="hours-${d}-close" value="${h?.closeTime || (typeof h?.close === 'string' ? h.close : '19:00')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                    <span style="color:var(--text-muted);font-size:.8rem;margin-left:8px" title="Laisser vide = pas de pause">Pause</span>
+                    <input type="time" id="hours-${d}-break-start" value="${h?.breakStart || ''}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                    <span style="color:var(--text-muted)">→</span>
+                    <input type="time" id="hours-${d}-break-end" value="${h?.breakEnd || ''}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
                 </div>
             `;
         }).join('');
@@ -3180,13 +3184,13 @@ function toggleAdvancedSections() {
 }
 
 function toggleDay(day, checked) {
-    const open = document.getElementById(`hours-${day}-open`);
-    const close = document.getElementById(`hours-${day}-close`);
     const label = event.currentTarget.parentElement;
-    open.style.opacity = checked ? '1' : '.3';
-    open.style.pointerEvents = checked ? 'auto' : 'none';
-    close.style.opacity = checked ? '1' : '.3';
-    close.style.pointerEvents = checked ? 'auto' : 'none';
+    ['open', 'close', 'break-start', 'break-end'].forEach(k => {
+        const el = document.getElementById(`hours-${day}-${k}`);
+        if (!el) return;
+        el.style.opacity = checked ? '1' : '.3';
+        el.style.pointerEvents = checked ? 'auto' : 'none';
+    });
     label.querySelector('input').nextSibling.textContent = checked ? ' Ouvert' : ' Fermé';
 }
 
@@ -3201,6 +3205,10 @@ async function saveHours() {
             openTime: isOpen ? document.getElementById(`hours-${d}-open`).value : '09:00',
             closeTime: isOpen ? document.getElementById(`hours-${d}-close`).value : '19:00',
         };
+        // Pause (midi) : gardée seulement si début et fin sont remplis et dans le bon ordre
+        const bs = document.getElementById(`hours-${d}-break-start`)?.value || '';
+        const be = document.getElementById(`hours-${d}-break-end`)?.value || '';
+        if (bs && be && be > bs) { newHours[d].breakStart = bs; newHours[d].breakEnd = be; }
     });
 
     try {

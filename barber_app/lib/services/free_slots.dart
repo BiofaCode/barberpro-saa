@@ -43,6 +43,7 @@ class FreeSlots {
     final blocks = results[2] as List<Map<String, dynamic>>;
 
     int open = 7 * 60, close = 21 * 60; // repli si horaires inconnus
+    List<int>? pause; // pause de midi du jour (breakStart / breakEnd)
     if (salon != null && salon['hours'] is Map) {
       final h = (salon['hours'] as Map)[_days[day.weekday - 1]];
       final isOpen = h is Map &&
@@ -54,6 +55,8 @@ class FreeSlots {
         open = o;
         close = c;
       }
+      final ps = _toMin(h['breakStart']), pe = _toMin(h['breakEnd']);
+      if (ps >= 0 && pe > ps) pause = [ps, pe];
     }
 
     bool otherEmployee(String? other) =>
@@ -74,6 +77,8 @@ class FreeSlots {
       final s = _toMin(bl['startTime']), e = _toMin(bl['endTime']);
       if (s >= 0 && e > s) busy.add([s, e]);
     }
+
+    if (pause != null) busy.add(pause);
 
     final now = DateTime.now();
     final isToday = day.year == now.year && day.month == now.month && day.day == now.day;

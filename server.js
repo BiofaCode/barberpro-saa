@@ -616,16 +616,29 @@ function dayWindow(h) {
     if (typeof h.open === 'boolean') return h.open ? { open: h.openTime || '09:00', close: h.closeTime || '19:00' } : null;
     return h.open ? { open: h.open, close: h.close || '19:00' } : null;
 }
-// Public booking: 'closed' (day without hours), 'hours' (outside the window) or null.
+// Optional break inside a day (lunch): { breakStart: 'HH:MM', breakEnd: 'HH:MM' } on the day entry.
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+function dayBreak(h) {
+    if (!h || !HHMM.test(h.breakStart || '') || !HHMM.test(h.breakEnd || '')) return null;
+    return timeToMinutes(h.breakEnd) > timeToMinutes(h.breakStart) ? { start: h.breakStart, end: h.breakEnd } : null;
+}
+// Hours that apply to a staff member: their own, else the salon's (null = none configured).
+function hoursFor(salon, staff) {
+    return staff && hasHours(staff.hours) ? staff.hours : (hasHours(salon.hours) ? salon.hours : null);
+}
+// Public booking: 'closed' (day without hours), 'hours' (outside the window), 'break' (during the break) or null.
 // The staff member's own hours win, else the salon's. No hours configured at
 // all → nothing enforced (the page then offers 09:00-19:00 anyway).
 function openingHoursError(salon, staff, date, time, duration) {
-    const hours = staff && hasHours(staff.hours) ? staff.hours : (hasHours(salon.hours) ? salon.hours : null);
+    const hours = hoursFor(salon, staff);
     if (!hours) return null;
-    const w = dayWindow(hours[WEEKDAYS_FR[new Date(`${date}T12:00:00`).getDay()]]);
+    const day = hours[WEEKDAYS_FR[new Date(`${date}T12:00:00`).getDay()]];
+    const w = dayWindow(day);
     if (!w) return 'closed';
     const start = timeToMinutes(time);
     if (start < timeToMinutes(w.open) || start + duration > timeToMinutes(w.close)) return 'hours';
+    const b = dayBreak(day);
+    if (b && start < timeToMinutes(b.end) && start + duration > timeToMinutes(b.start)) return 'break';
     return null;
 }
 // Checks shared by the public booking routes, run once the service duration is
@@ -643,6 +656,7 @@ async function publicSlotError(salon, body, duration) {
     }
     const err = openingHoursError(salon, staff, body.date, body.time, duration);
     if (err === 'closed') return 'Le salon est fermé ce jour-là';
+    if (err === 'break') return 'Cet horaire tombe pendant la pause';
     if (err === 'hours') return 'Cet horaire est en dehors des heures d\'ouverture';
     return null;
 }
@@ -3446,6 +3460,13 @@ route('GET', '/api/salon/:slug/available-slots', async (req, res, params) => {
     const blocked = blocks
         .filter(bl => !bl.employeeId || (employeeId && String(bl.employeeId) === employeeId))
         .map(bl => ({ start: bl.startTime, duration: timeToMinutes(bl.endTime) - timeToMinutes(bl.startTime), reason: bl.reason || null }));
+
+    // Daily break (lunch) of the chosen staff member, else of the salon.
+    let staff = null;
+    if (employeeId) staff = (await bookableStaff(salon)).find(s => String(s._id) === employeeId) || null;
+    const hours = hoursFor(salon, staff);
+    const brk = hours && /^\d{4}-\d{2}-\d{2}$/.test(date) ? dayBreak(hours[WEEKDAYS_FR[new Date(`${date}T12:00:00`).getDay()]]) : null;
+    if (brk) blocked.push({ start: brk.start, duration: timeToMinutes(brk.end) - timeToMinutes(brk.start), reason: 'Pause' });
 
     json(res, 200, { success: true, data: { takenSlots: taken, blockedSlots: blocked } });
 });
