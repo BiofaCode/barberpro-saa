@@ -52,6 +52,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.history.replaceState({}, '', window.location.pathname);
     setTimeout(() => showPaymentCancelled(), 300);
   }
+  // Lien « Mes RDV » direct (ex. ancienne page client du site du salon) : ?mes-rdv=1
+  if (urlP.has('mes-rdv') && document.getElementById('myBookingsModal')) {
+    setTimeout(() => openMyBookings(), 300);
+  }
 });
 
 function showPaymentSuccess() {
