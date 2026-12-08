@@ -9,7 +9,8 @@ import 'api_service.dart';
 ///
 /// Même règle que le serveur (`hasConflict`) : pendant les horaires du salon,
 /// sans chevaucher un RDV actif ni un blocage, et pas dans le passé.
-/// Pas de 15 min + l'heure pile après chaque RDV pour pouvoir enchaîner.
+/// Pas du salon (`bookingSettings.slotInterval`, 15 min par défaut)
+/// + l'heure pile après chaque RDV pour pouvoir enchaîner.
 class FreeSlots {
   final List<TimeOfDay> slots;
   final bool closed;
@@ -84,8 +85,13 @@ class FreeSlots {
     final isToday = day.year == now.year && day.month == now.month && day.day == now.day;
     final nowMin = now.hour * 60 + now.minute;
     final dur = durationMin <= 0 ? 30 : durationMin;
+    // Même pas que le site (Réglages → Réservation en ligne), sinon 15 min.
+    final bs = salon?['bookingSettings'];
+    final rawStep = bs is Map ? bs['slotInterval'] : null;
+    final parsed = rawStep is num ? rawStep.toInt() : int.tryParse('${rawStep ?? ''}');
+    final step = (parsed != null && parsed >= 5 && parsed <= 120) ? parsed : 15;
     final starts = <int>{};
-    for (int t = open; t + dur <= close; t += 15) {
+    for (int t = open; t + dur <= close; t += step) {
       starts.add(t);
     }
     for (final b in busy) {
