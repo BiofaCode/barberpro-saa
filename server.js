@@ -678,6 +678,46 @@ async function publicSlotError(salon, body, duration) {
     return null;
 }
 
+// ---- Free start times of a day: ONE calculation for the public site and the app ----
+// Same rules as hasConflict + openingHoursError (bookings, blocks, break, hours,
+// closed days), then website/js/slots.js for the grid (salon's interval + minGap).
+// `slots`: the times to offer. `others`: remaining free times every 15 min that
+// break the "no small hole" rule — the app shows them apart, for exceptions.
+const { computeSlots } = require('./website/js/slots.js');
+async function daySlots(salon, { date, duration, employeeId = null, staff = null, excludeId = null, nowMin }) {
+    if (!YMD.test(date || '')) return { closed: true, slots: [], others: [] };
+    if ((salon.closedDates || []).some(cd => cd && date >= cd.start && date <= cd.end)) return { closed: true, slots: [], others: [] };
+    const hours = hoursFor(salon, staff);
+    const day = hours ? hours[WEEKDAYS_FR[new Date(`${date}T12:00:00`).getDay()]] : null;
+    const win = hours ? dayWindow(day) : { open: '09:00', close: '19:00' };
+    if (!win) return { closed: true, slots: [], others: [] };
+
+    const sameStaff = other => !employeeId || !other || String(other) === String(employeeId);
+    const [bookings, blocks] = await Promise.all([
+        db.findBookings({ salon: salon._id, date, status: { $in: ['confirmed', 'pending'] } }),
+        db.findBlocks({ salonId: salon._id, date }),
+    ]);
+    const busy = [
+        ...bookings.filter(b => String(b._id) !== String(excludeId) && sameStaff(b.employeeId))
+            .map(b => ({ start: b.time, duration: b.duration || 30 })),
+        ...blocks.filter(bl => sameStaff(bl.employeeId))
+            .map(bl => ({ start: bl.startTime, duration: timeToMinutes(bl.endTime) - timeToMinutes(bl.startTime) })),
+    ];
+    const brk = dayBreak(day);
+    if (brk) busy.push({ start: brk.start, duration: timeToMinutes(brk.end) - timeToMinutes(brk.start) });
+
+    if (nowMin === undefined) {
+        const now = new Date();
+        nowMin = date === localDateStr(now) ? now.getHours() * 60 + now.getMinutes() : null;
+    }
+    if (date < localDateStr()) return { closed: false, slots: [], others: [] };
+    const bs = bookingSettingsOf(salon);
+    const base = { open: win.open, close: win.close, duration: Math.max(5, Number(duration) || 30), busy, nowMin };
+    const slots = computeSlots({ ...base, interval: bs.slotInterval, minGap: bs.minGap });
+    const all = computeSlots({ ...base, interval: Math.min(15, bs.slotInterval), minGap: 0 });
+    return { closed: false, slots, others: all.filter(t => !slots.includes(t)) };
+}
+
 async function hasConflict(salonId, employeeId, date, time, duration, excludeId = null) {
     if (!date || !time) return false;
     const existing = await db.findBookings({ salon: salonId, date, status: { $in: ['confirmed', 'pending'] } });
@@ -3598,14 +3638,17 @@ route('GET', '/api/salon/:slug/available-slots', async (req, res, params) => {
     const employeeId = url.searchParams.get('employeeId') || null;
     if (!date) return json(res, 400, { success: false, error: 'date requis' });
 
+    // Same filter as hasConflict (what the server will accept when booking):
+    // no staff chosen → every booking counts; else that person's + unassigned ones.
+    const sameStaff = other => !employeeId || !other || String(other) === employeeId;
     const bookings = await db.findBookings({ salon: salon._id, date, status: { $in: ['confirmed', 'pending'] } });
     const taken = bookings
-        .filter(b => !b.employeeId || (employeeId && String(b.employeeId) === employeeId))
+        .filter(b => sameStaff(b.employeeId))
         .map(b => ({ start: b.time, duration: b.duration || 30 }));
 
     const blocks = await db.findBlocks({ salonId: salon._id, date });
     const blocked = blocks
-        .filter(bl => !bl.employeeId || (employeeId && String(bl.employeeId) === employeeId))
+        .filter(bl => sameStaff(bl.employeeId))
         .map(bl => ({ start: bl.startTime, duration: timeToMinutes(bl.endTime) - timeToMinutes(bl.startTime), reason: bl.reason || null }));
 
     // Daily break (lunch) of the chosen staff member, else of the salon.
@@ -3615,7 +3658,38 @@ route('GET', '/api/salon/:slug/available-slots', async (req, res, params) => {
     const brk = hours && /^\d{4}-\d{2}-\d{2}$/.test(date) ? dayBreak(hours[WEEKDAYS_FR[new Date(`${date}T12:00:00`).getDay()]]) : null;
     if (brk) blocked.push({ start: brk.start, duration: timeToMinutes(brk.end) - timeToMinutes(brk.start), reason: 'Pause' });
 
-    json(res, 200, { success: true, data: { takenSlots: taken, blockedSlots: blocked } });
+    const data = { takenSlots: taken, blockedSlots: blocked };
+    // With the service, the server also gives the ready-made list of start
+    // times (the page shows exactly these; same calculation as the app).
+    const serviceName = url.searchParams.get('service');
+    const service = serviceName ? (salon.services || []).find(s => s.name === serviceName && s.active !== false) : null;
+    const duration = service ? (service.duration ?? 30) : Number(url.searchParams.get('duration')) || null;
+    if (duration) {
+        const r = await daySlots(salon, { date, duration, employeeId, staff });
+        data.slots = r.slots;
+        data.closed = r.closed;
+    }
+    json(res, 200, { success: true, data });
+});
+
+// App (manual booking / reschedule): free start times for a day, same calculation as the site.
+route('GET', '/api/pro/salon/:salonId/free-slots', async (req, res, params) => {
+    const user = verifySalonAccess(req, params.salonId);
+    if (!user) return json(res, 401, { success: false, error: 'Non autorisé' });
+    const salon = await db.findSalonById(params.salonId);
+    if (!salon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
+    const url = new URL(req.url, 'http://localhost');
+    const date = url.searchParams.get('date');
+    if (!YMD.test(date || '')) return json(res, 400, { success: false, error: 'date requise (AAAA-MM-JJ)' });
+    let employeeId = url.searchParams.get('employeeId') || null;
+    if (user.role === 'employee' && !employeeId) employeeId = user.employeeId;
+    const staff = employeeId ? (await bookableStaff(salon)).find(s => String(s._id) === String(employeeId)) || null : null;
+    const r = await daySlots(salon, {
+        date, employeeId, staff,
+        duration: Number(url.searchParams.get('duration')) || 30,
+        excludeId: url.searchParams.get('excludeBookingId') || null,
+    });
+    json(res, 200, { success: true, data: r });
 });
 
 route('POST', '/api/salon/:slug/book', async (req, res, params) => {
@@ -4534,7 +4608,7 @@ async function start() {
 
 // Export for testing
 if (process.env.NODE_ENV === 'test') {
-    module.exports = { server, db, createToken, verifyToken, _test: { revenueReport, revenueRange, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks } };
+    module.exports = { server, db, createToken, verifyToken, _test: { revenueReport, revenueRange, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots } };
 } else {
     start();
 }
