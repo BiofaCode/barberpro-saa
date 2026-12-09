@@ -12,6 +12,7 @@ import 'employees_screen.dart';
 import 'services_screen.dart';
 import 'blocks_screen.dart';
 import 'reviews_screen.dart';
+import 'revenue_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -268,14 +269,17 @@ class DashboardScreenState extends State<DashboardScreen> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: StatCard(
-                            icon: Icons.euro_rounded,
-                            label: 'CA du jour',
-                            value: (_stats['todayRevenue'] == null || _stats['todayRevenue'] == 0)
-                                ? '—'
-                                : '${_stats['todayRevenue']} CHF',
-                            subtitle: 'chiffre d\'affaires',
-                            color: AppTheme.success,
+                          child: GestureDetector(
+                            onTap: () => _openRevenue('day'),
+                            child: StatCard(
+                              icon: Icons.euro_rounded,
+                              label: 'CA du jour',
+                              value: (_stats['todayRevenue'] == null || _stats['todayRevenue'] == 0)
+                                  ? '—'
+                                  : '${_stats['todayRevenue']} CHF',
+                              subtitle: 'voir par période ›',
+                              color: AppTheme.success,
+                            ),
                           ),
                         ),
                       ],
@@ -298,14 +302,17 @@ class DashboardScreenState extends State<DashboardScreen> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: StatCard(
-                            icon: Icons.trending_up_rounded,
-                            label: 'CA total',
-                            value: (_stats['totalRevenue'] == null || _stats['totalRevenue'] == 0)
-                                ? '—'
-                                : '${_stats['totalRevenue']} CHF',
-                            subtitle: 'revenus cumulés',
-                            color: AppTheme.warning,
+                          child: GestureDetector(
+                            onTap: () => _openRevenue('month'),
+                            child: StatCard(
+                              icon: Icons.trending_up_rounded,
+                              label: 'CA total',
+                              value: (_stats['totalRevenue'] == null || _stats['totalRevenue'] == 0)
+                                  ? '—'
+                                  : '${_stats['totalRevenue']} CHF',
+                              subtitle: 'voir par période ›',
+                              color: AppTheme.warning,
+                            ),
                           ),
                         ),
                       ],
@@ -464,6 +471,13 @@ class DashboardScreenState extends State<DashboardScreen> {
   // time order, and "next appointment" must be the earliest upcoming one.
   static List<BookingModel> _chronological(List<BookingModel> list) =>
       list..sort((a, b) => a.dateTime.compareTo(b.dateTime));
+
+  void _openRevenue(String period) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => RevenueScreen(initialPeriod: period)),
+    );
+  }
 
   Widget _buildNextAppointment() {
     final now = DateTime.now();

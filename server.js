@@ -1352,8 +1352,10 @@ route('GET', '/api/pro/salon/:salonId/bootstrap', async (req, res, params) => {
     const totalClients = isEmployee
         ? new Set(allBookings.map(b => b.client)).size
         : totalClientsCount;
-    const totalRevenue = allBookings.reduce((s, b) => s + (b.price || 0), 0);
-    const todayRevenue = todayBookings.reduce((s, b) => s + (b.price || 0), 0);
+    // Les RDV annulés ne rapportent rien : ils ne comptent pas dans le CA.
+    const paid = b => (b.status === 'cancelled' ? 0 : (b.price || 0));
+    const totalRevenue = allBookings.reduce((s, b) => s + paid(b), 0);
+    const todayRevenue = todayBookings.reduce((s, b) => s + paid(b), 0);
 
     json(res, 200, {
         success: true,
@@ -1585,8 +1587,10 @@ route('GET', '/api/pro/salon/:salonId/stats', async (req, res, params) => {
         totalClientsCount = await db.countClients({ salon: params.salonId });
     }
 
-    const totalRevenue = allBookings.reduce((s, b) => s + (b.price || 0), 0);
-    const todayRevenue = todayBookings.reduce((s, b) => s + (b.price || 0), 0);
+    // Les RDV annulés ne rapportent rien : ils ne comptent pas dans le CA.
+    const paid = b => (b.status === 'cancelled' ? 0 : (b.price || 0));
+    const totalRevenue = allBookings.reduce((s, b) => s + paid(b), 0);
+    const todayRevenue = todayBookings.reduce((s, b) => s + paid(b), 0);
 
     json(res, 200, { success: true, data: { todayBookings: todayBookings.length, todayRevenue, totalBookings: allBookings.length, totalClients: totalClientsCount, totalRevenue } });
 });
@@ -1613,7 +1617,7 @@ route('GET', '/api/pro/salon/:salonId/analytics', async (req, res, params) => {
             const [y, mo] = b.date.split('-');
             return y === year && mo === month;
         });
-        const revenue = monthBookings.reduce((s, b) => s + (b.price || 0), 0);
+        const revenue = monthBookings.reduce((s, b) => s + (b.status === 'cancelled' ? 0 : (b.price || 0)), 0);
         const completed = monthBookings.filter(b => b.status === 'completed' || b.status === 'confirmed').length;
         months.push({ label, bookings: monthBookings.length, completed, revenue });
     }
@@ -1621,7 +1625,7 @@ route('GET', '/api/pro/salon/:salonId/analytics', async (req, res, params) => {
     // Top services
     const svcMap = {};
     allBookings.forEach(b => {
-        if (!b.serviceName) return;
+        if (!b.serviceName || b.status === 'cancelled') return;
         if (!svcMap[b.serviceName]) svcMap[b.serviceName] = { name: b.serviceName, icon: b.serviceIcon || '✂️', count: 0, revenue: 0 };
         svcMap[b.serviceName].count++;
         svcMap[b.serviceName].revenue += b.price || 0;
@@ -1629,6 +1633,132 @@ route('GET', '/api/pro/salon/:salonId/analytics', async (req, res, params) => {
     const topServices = Object.values(svcMap).sort((a, b) => b.count - a.count).slice(0, 5);
 
     json(res, 200, { success: true, data: { months, topServices } });
+});
+
+// ---- Chiffre d'affaires par période (jour / semaine / mois / année) ----
+// Demandé par Da Cutzz (déc. 2026) : voir le CA de n'importe quelle date,
+// passée (réalisé) ou future (prévu, d'après les RDV déjà réservés).
+// Les RDV annulés ne comptent jamais.
+const REVENUE_PERIODS = ['day', 'week', 'month', 'year'];
+const MONTH_LABELS_FR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const DAY_LABELS_FR = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+
+function ymdToDate(ymd) {
+    const [y, m, d] = ymd.split('-').map(Number);
+    return new Date(y, m - 1, d, 12);
+}
+
+// Start/end (inclusive, 'YYYY-MM-DD') of the period containing `ymd`,
+// plus the same window for the previous period (for comparison).
+function revenueRange(period, ymd) {
+    const d = ymdToDate(ymd);
+    let start, end, prevStart, prevEnd;
+    if (period === 'day') {
+        start = end = new Date(d);
+        prevStart = prevEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12);
+    } else if (period === 'week') {
+        const offset = (d.getDay() + 6) % 7; // lundi = 0
+        start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - offset, 12);
+        end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6, 12);
+        prevStart = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7, 12);
+        prevEnd = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1, 12);
+    } else if (period === 'month') {
+        start = new Date(d.getFullYear(), d.getMonth(), 1, 12);
+        end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 12);
+        prevStart = new Date(d.getFullYear(), d.getMonth() - 1, 1, 12);
+        prevEnd = new Date(d.getFullYear(), d.getMonth(), 0, 12);
+    } else {
+        start = new Date(d.getFullYear(), 0, 1, 12);
+        end = new Date(d.getFullYear(), 11, 31, 12);
+        prevStart = new Date(d.getFullYear() - 1, 0, 1, 12);
+        prevEnd = new Date(d.getFullYear() - 1, 11, 31, 12);
+    }
+    return {
+        start: localDateStr(start), end: localDateStr(end),
+        prevStart: localDateStr(prevStart), prevEnd: localDateStr(prevEnd),
+    };
+}
+
+// Buckets shown as bars: hours for a day, days for a week/month, months for a year.
+function revenueBuckets(period, start, end) {
+    if (period === 'day') return [];
+    if (period === 'year') {
+        const y = start.slice(0, 4);
+        return MONTH_LABELS_FR.map((label, i) => ({ key: `${y}-${String(i + 1).padStart(2, '0')}`, label }));
+    }
+    const out = [];
+    const s = ymdToDate(start), e = ymdToDate(end);
+    for (let d = s; d <= e; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12)) {
+        const key = localDateStr(d);
+        out.push({ key, label: period === 'week' ? `${DAY_LABELS_FR[(d.getDay() + 6) % 7]} ${d.getDate()}` : String(d.getDate()) });
+    }
+    return out;
+}
+
+function revenueReport(bookings, period, ymd, today = localDateStr()) {
+    const { start, end, prevStart, prevEnd } = revenueRange(period, ymd);
+    const active = (bookings || []).filter(b => b && b.date && b.status !== 'cancelled');
+    const inRange = active.filter(b => b.date >= start && b.date <= end);
+    const prev = active.filter(b => b.date >= prevStart && b.date <= prevEnd);
+    const price = b => Number(b.price) || 0;
+    const sum = list => Math.round(list.reduce((s, b) => s + price(b), 0) * 100) / 100;
+
+    // Réalisé = RDV passés ou déjà terminés ; prévu = RDV à venir.
+    const isDone = b => b.date < today || b.status === 'completed';
+    const realized = inRange.filter(isDone);
+    const expected = inRange.filter(b => !isDone(b));
+
+    const buckets = revenueBuckets(period, start, end).map(bk => {
+        const list = inRange.filter(b => (period === 'year' ? b.date.slice(0, 7) : b.date) === bk.key);
+        return { ...bk, revenue: sum(list), bookings: list.length };
+    });
+
+    const byEmp = {};
+    inRange.forEach(b => {
+        const k = b.employeeId || '_none';
+        if (!byEmp[k]) byEmp[k] = { employeeId: b.employeeId || null, name: b.employeeName || 'Sans employé', revenue: 0, bookings: 0 };
+        byEmp[k].revenue += price(b);
+        byEmp[k].bookings++;
+    });
+    const bySvc = {};
+    inRange.forEach(b => {
+        const k = b.serviceName || 'Autre';
+        if (!bySvc[k]) bySvc[k] = { name: k, revenue: 0, bookings: 0 };
+        bySvc[k].revenue += price(b);
+        bySvc[k].bookings++;
+    });
+    const round = x => Math.round(x * 100) / 100;
+
+    const revenue = sum(inRange);
+    return {
+        period, date: ymd, start, end,
+        revenue,
+        realizedRevenue: sum(realized),
+        expectedRevenue: sum(expected),
+        bookings: inRange.length,
+        averageTicket: inRange.length ? round(revenue / inRange.length) : 0,
+        previousRevenue: sum(prev),
+        buckets,
+        byEmployee: Object.values(byEmp).map(x => ({ ...x, revenue: round(x.revenue) })).sort((a, b) => b.revenue - a.revenue),
+        byService: Object.values(bySvc).map(x => ({ ...x, revenue: round(x.revenue) })).sort((a, b) => b.revenue - a.revenue),
+    };
+}
+
+route('GET', '/api/pro/salon/:salonId/revenue', async (req, res, params) => {
+    const user = verifySalonAccess(req, params.salonId);
+    if (!user) return json(res, 401, { success: false, error: 'Non autorisé' });
+    const url = new URL(req.url, 'http://localhost');
+    const period = url.searchParams.get('period') || 'day';
+    const date = url.searchParams.get('date') || localDateStr();
+    if (!REVENUE_PERIODS.includes(period)) return json(res, 400, { success: false, error: 'Période invalide' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(ymdToDate(date))) return json(res, 400, { success: false, error: 'Date invalide' });
+
+    const { end, prevStart } = revenueRange(period, date);
+    const query = { salon: params.salonId, date: { $gte: prevStart, $lte: end } };
+    // Un employé ne voit que son propre CA.
+    if (user.role === 'employee') query.employeeId = user.employeeId;
+    const bookings = await db.findBookings(query);
+    json(res, 200, { success: true, data: revenueReport(bookings, period, date) });
 });
 
 // Services
@@ -4478,7 +4608,7 @@ async function start() {
 
 // Export for testing
 if (process.env.NODE_ENV === 'test') {
-    module.exports = { server, db, createToken, verifyToken, _test: { webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots } };
+    module.exports = { server, db, createToken, verifyToken, _test: { revenueReport, revenueRange, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots } };
 } else {
     start();
 }

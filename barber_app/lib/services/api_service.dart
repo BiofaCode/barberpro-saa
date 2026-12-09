@@ -409,6 +409,22 @@ class ApiService {
     return {};
   }
 
+  // ---- CA par période (day | week | month | year), date au format YYYY-MM-DD ----
+  // Retourne null en cas d'erreur (réseau, serveur), pour afficher « Réessayer ».
+  static Future<Map<String, dynamic>?> getRevenue(String period, String date) async {
+    if (_salonId == null) return null;
+    try {
+      final uri = Uri.parse('$_url/api/pro/salon/$_salonId/revenue')
+          .replace(queryParameters: {'period': period, 'date': date});
+      final res = await _get(uri, headers: _authHeaders);
+      final data = jsonDecode(res.body);
+      if (data['success'] == true) return Map<String, dynamic>.from(data['data']);
+    } catch (e) {
+      debugPrint('API Error (getRevenue): $e');
+    }
+    return null;
+  }
+
   // ---- Mes RDV ----
   static const _bookingsCacheKey = 'cachedBookings_';
 
