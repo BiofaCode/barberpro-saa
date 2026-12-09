@@ -1313,7 +1313,7 @@ route('GET', '/api/pro/salon/:salonId/bootstrap', async (req, res, params) => {
         ? new Set(allBookings.map(b => b.client)).size
         : totalClientsCount;
     // Les RDV annulés ne rapportent rien : ils ne comptent pas dans le CA.
-    const paid = b => (b.status === 'cancelled' ? 0 : (b.price || 0));
+    const paid = b => (earnsRevenue(b) ? (b.price || 0) : 0);
     const totalRevenue = allBookings.reduce((s, b) => s + paid(b), 0);
     const todayRevenue = todayBookings.reduce((s, b) => s + paid(b), 0);
 
@@ -1548,7 +1548,7 @@ route('GET', '/api/pro/salon/:salonId/stats', async (req, res, params) => {
     }
 
     // Les RDV annulés ne rapportent rien : ils ne comptent pas dans le CA.
-    const paid = b => (b.status === 'cancelled' ? 0 : (b.price || 0));
+    const paid = b => (earnsRevenue(b) ? (b.price || 0) : 0);
     const totalRevenue = allBookings.reduce((s, b) => s + paid(b), 0);
     const todayRevenue = todayBookings.reduce((s, b) => s + paid(b), 0);
 
@@ -1577,7 +1577,7 @@ route('GET', '/api/pro/salon/:salonId/analytics', async (req, res, params) => {
             const [y, mo] = b.date.split('-');
             return y === year && mo === month;
         });
-        const revenue = monthBookings.reduce((s, b) => s + (b.status === 'cancelled' ? 0 : (b.price || 0)), 0);
+        const revenue = monthBookings.reduce((s, b) => s + (earnsRevenue(b) ? (b.price || 0) : 0), 0);
         const completed = monthBookings.filter(b => b.status === 'completed' || b.status === 'confirmed').length;
         months.push({ label, bookings: monthBookings.length, completed, revenue });
     }
@@ -1585,7 +1585,7 @@ route('GET', '/api/pro/salon/:salonId/analytics', async (req, res, params) => {
     // Top services
     const svcMap = {};
     allBookings.forEach(b => {
-        if (!b.serviceName || b.status === 'cancelled') return;
+        if (!b.serviceName || !earnsRevenue(b)) return;
         if (!svcMap[b.serviceName]) svcMap[b.serviceName] = { name: b.serviceName, icon: b.serviceIcon || '✂️', count: 0, revenue: 0 };
         svcMap[b.serviceName].count++;
         svcMap[b.serviceName].revenue += b.price || 0;
@@ -1594,6 +1594,11 @@ route('GET', '/api/pro/salon/:salonId/analytics', async (req, res, params) => {
 
     json(res, 200, { success: true, data: { months, topServices } });
 });
+
+// Un RDV annulé ou où le client n'est pas venu (« Absent ») ne rapporte rien.
+function earnsRevenue(b) {
+    return !!b && b.status !== 'cancelled' && b.status !== 'no_show';
+}
 
 // ---- Chiffre d'affaires par période (jour / semaine / mois / année) ----
 // Demandé par Da Cutzz (déc. 2026) : voir le CA de n'importe quelle date,
@@ -1657,7 +1662,7 @@ function revenueBuckets(period, start, end) {
 
 function revenueReport(bookings, period, ymd, today = localDateStr()) {
     const { start, end, prevStart, prevEnd } = revenueRange(period, ymd);
-    const active = (bookings || []).filter(b => b && b.date && b.status !== 'cancelled');
+    const active = (bookings || []).filter(b => b && b.date && earnsRevenue(b));
     const inRange = active.filter(b => b.date >= start && b.date <= end);
     const prev = active.filter(b => b.date >= prevStart && b.date <= prevEnd);
     const price = b => Number(b.price) || 0;
@@ -2134,7 +2139,7 @@ route('PUT', '/api/pro/salon/:salonId/bookings/:bookingId', async (req, res, par
     const user = verifySalonAccess(req, params.salonId);
     if (!user) return json(res, 401, { success: false, error: 'Non autorisé' });
     const body = await parseBody(req);
-    const VALID_STATUSES = ['pending', 'confirmed', 'in_progress', 'completed', 'cancelled'];
+    const VALID_STATUSES = ['pending', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show'];
     if (body.status && !VALID_STATUSES.includes(body.status)) {
         return json(res, 400, { success: false, error: 'Statut invalide' });
     }
@@ -2151,6 +2156,8 @@ route('PUT', '/api/pro/salon/:salonId/bookings/:bookingId', async (req, res, par
     const updates = {};
     if (body.status) updates.status = body.status;
     if (body.notes !== undefined) updates.notes = body.notes;
+    // « En retard » : le client est venu mais en retard (sert aux clients à risque).
+    if (body.late !== undefined) updates.late = body.late === true;
     if (body.date) updates.date = body.date;
     if (body.time) updates.time = body.time;
 
@@ -2158,7 +2165,7 @@ route('PUT', '/api/pro/salon/:salonId/bookings/:bookingId', async (req, res, par
     // Without this, two bookings could land on the same employee/time slot.
     const isReschedule = (body.date && body.date !== existing.date) ||
                          (body.time && body.time !== existing.time);
-    const willBeActive = (updates.status || existing.status) !== 'cancelled';
+    const willBeActive = !['cancelled', 'no_show'].includes(updates.status || existing.status);
     if (isReschedule && willBeActive) {
         const newDate = body.date || existing.date;
         const newTime = body.time || existing.time;
@@ -2173,6 +2180,9 @@ route('PUT', '/api/pro/salon/:salonId/bookings/:bookingId', async (req, res, par
         // Imported bookings keep their flag (the old system sends their reminders).
         if (existing.reminderSent && existing.source !== 'import') updates.reminderSent = false;
     }
+
+    // Qui a annulé : seules les annulations du client comptent pour « client à risque ».
+    if (updates.status === 'cancelled' && existing.status !== 'cancelled') updates.cancelledBy = 'salon';
 
     const booking = await db.updateBooking(params.bookingId, updates);
     if (!booking) return json(res, 404, { success: false });
@@ -2314,14 +2324,87 @@ route('DELETE', '/api/pro/salon/:salonId/blocks/:blockId', async (req, res, para
     json(res, 200, { success: true });
 });
 
+// ---- Catégories de clients (demandé par Da Cutzz, déc. 2026) ----
+// Calculées à partir des RDV, à chaque chargement de la liste :
+//   new       : premier RDV il y a moins de 30 jours (au plus 1 visite)
+//   loyal     : au moins 5 visites sur les 12 derniers mois
+//   inactive  : déjà venu, aucun RDV à venir, dernière visite il y a 30 jours ou plus
+//               (inactiveDays permet de filtrer 30 / 60 / 90 jours)
+//   at_risk   : sur 12 mois, au moins 2 annulations par le client, ou 1 absence,
+//               ou 2 retards
+const SEGMENT_RULES = { newDays: 30, loyalVisits: 5, inactiveDays: 30, riskCancellations: 2, riskNoShows: 1, riskLates: 2 };
+
+function daysBetween(fromYmd, toYmd) {
+    return Math.round((ymdToDate(toYmd) - ymdToDate(fromYmd)) / 86400000);
+}
+
+function clientInsights(bookings, today = localDateStr()) {
+    const yearAgo = localDateStr(new Date(ymdToDate(today).getFullYear() - 1, ymdToDate(today).getMonth(), ymdToDate(today).getDate(), 12));
+    const visits = [], upcoming = [];
+    let firstBooking = null, cancellations = 0, noShows = 0, lates = 0, spent = 0;
+    for (const b of bookings || []) {
+        if (!b || !b.date) continue;
+        const recent = b.date >= yearAgo;
+        if (b.status === 'cancelled') {
+            if (b.cancelledBy === 'client' && recent) cancellations++;
+            continue;
+        }
+        if (!firstBooking || b.date < firstBooking) firstBooking = b.date;
+        if (b.status === 'no_show') { if (recent) noShows++; continue; }
+        if (b.late && recent) lates++;
+        if (b.date < today || b.status === 'completed') { visits.push(b.date); spent += Number(b.price) || 0; }
+        else upcoming.push(b.date);
+    }
+    visits.sort();
+    upcoming.sort();
+    const lastVisit = visits.length ? visits[visits.length - 1] : null;
+    const nextBooking = upcoming.length ? upcoming[0] : null;
+    const visitsLastYear = visits.filter(d => d >= yearAgo).length;
+    const inactiveDays = lastVisit && !nextBooking ? daysBetween(lastVisit, today) : 0;
+
+    const segments = [];
+    const riskReasons = [];
+    if (firstBooking && daysBetween(firstBooking, today) < SEGMENT_RULES.newDays && visits.length <= 1) segments.push('new');
+    if (visitsLastYear >= SEGMENT_RULES.loyalVisits) segments.push('loyal');
+    if (inactiveDays >= SEGMENT_RULES.inactiveDays) segments.push('inactive');
+    if (cancellations >= SEGMENT_RULES.riskCancellations) riskReasons.push(`${cancellations} annulations`);
+    if (noShows >= SEGMENT_RULES.riskNoShows) riskReasons.push(`${noShows} absence${noShows > 1 ? 's' : ''}`);
+    if (lates >= SEGMENT_RULES.riskLates) riskReasons.push(`${lates} retards`);
+    if (riskReasons.length) segments.push('at_risk');
+
+    return {
+        visits: visits.length, visitsLastYear, lastVisit, nextBooking, firstBooking,
+        inactiveDays, cancellations, noShows, lates,
+        spent: Math.round(spent * 100) / 100,
+        segments, riskReasons,
+    };
+}
+
+function groupBookingsByClient(bookings) {
+    const map = new Map();
+    for (const b of bookings || []) {
+        if (!b || !b.client) continue;
+        const k = String(b.client);
+        if (!map.has(k)) map.set(k, []);
+        map.get(k).push(b);
+    }
+    return map;
+}
+
 // Clients
 route('GET', '/api/pro/salon/:salonId/clients', async (req, res, params) => {
     const user = verifySalonAccess(req, params.salonId);
     if (!user) return json(res, 403, { success: false, error: 'Accès refusé' });
-    const clients = await db.findClients({ salon: params.salonId });
+    const [clients, bookings] = await Promise.all([
+        db.findClients({ salon: params.salonId }),
+        db.findBookings({ salon: params.salonId }),
+    ]);
+    const byClient = groupBookingsByClient(bookings);
+    const today = localDateStr();
+    const data = clients.map(c => ({ ...c, insights: clientInsights(byClient.get(String(c._id)), today) }));
     // Alphabetical (accents/case ignored) so a long imported list is easy to browse.
-    clients.sort((x, y) => (x.name || '').localeCompare(y.name || '', 'fr', { sensitivity: 'base' }));
-    json(res, 200, { success: true, data: clients });
+    data.sort((x, y) => (x.name || '').localeCompare(y.name || '', 'fr', { sensitivity: 'base' }));
+    json(res, 200, { success: true, data });
 });
 
 // Client search autocomplete (must be before /:clientId route)
@@ -2347,7 +2430,7 @@ route('GET', '/api/pro/salon/:salonId/clients/:clientId', async (req, res, param
     const client = await db.findClientById(params.clientId);
     if (!client || String(client.salon) !== String(params.salonId)) return json(res, 404, { success: false });
     const bookings = await db.findBookings({ salon: params.salonId, client: params.clientId });
-    json(res, 200, { success: true, data: { ...client, recentBookings: bookings.slice(0, 15) } });
+    json(res, 200, { success: true, data: { ...client, insights: clientInsights(bookings), recentBookings: bookings.slice(0, 15) } });
 });
 
 // Update client notes
@@ -3925,7 +4008,7 @@ route('PUT', '/api/salon/:slug/bookings/:bookingId/cancel', async (req, res, par
         return json(res, 400, { success: false, error: 'Ce RDV est déjà terminé' });
     }
 
-    const updated = await db.updateBooking(params.bookingId, { status: 'cancelled' });
+    const updated = await db.updateBooking(params.bookingId, { status: 'cancelled', cancelledBy: 'client', cancelledAt: new Date().toISOString() });
     console.log(`  ❌ RDV annulé par client: ${booking.clientName} - ${booking.serviceName} @ ${booking.date}`);
     json(res, 200, { success: true, data: updated });
 
@@ -4039,7 +4122,7 @@ route('POST', '/api/cancel-token/:token', async (req, res, params) => {
         return json(res, 400, { success: false, error: 'Ce rendez-vous est déjà passé' });
     }
 
-    await db.updateBooking(booking._id, { status: 'cancelled' });
+    await db.updateBooking(booking._id, { status: 'cancelled', cancelledBy: 'client', cancelledAt: new Date().toISOString() });
     console.log(`  ❌ RDV annulé via lien email: ${booking.clientName} - ${booking.serviceName} @ ${booking.date}`);
 
     const salon = await db.findSalonById(booking.salon);
@@ -4534,7 +4617,7 @@ async function start() {
 
 // Export for testing
 if (process.env.NODE_ENV === 'test') {
-    module.exports = { server, db, createToken, verifyToken, _test: { revenueReport, revenueRange, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks } };
+    module.exports = { server, db, createToken, verifyToken, _test: { revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks } };
 } else {
     start();
 }
