@@ -67,4 +67,12 @@ describe('computeSlots', () => {
     const s = computeSlots({ open: '09:00', close: '19:00', duration: 45, interval: 15, minGap: 30, nowMin: 10 * 60 + 7 });
     expect(s[0]).toBe('10:15');
   });
+
+  test('after a booking or the break, the grid restarts from its end (no hole)', () => {
+    // RDV 09:00-10:45 puis libre : 10:45, 11:30 (pas 11:15 sur la grille du matin)
+    const busy = [{ start: '09:00', duration: 105 }];
+    const s = computeSlots({ open: '09:00', close: '13:00', duration: 45, interval: 45, busy });
+    expect(s.slice(0, 3)).toEqual(['10:45', '11:30', '12:15']);
+    expect(s).not.toContain('11:15');
+  });
 });
