@@ -79,7 +79,7 @@ workflows:
 
 
   # ─────────────────────────────────────────────
-  #  iOS — TestFlight
+  #  iOS — TestFlight (testeurs internes uniquement)
   # ─────────────────────────────────────────────
   ios-testflight:
     name: iOS TestFlight
@@ -138,6 +138,12 @@ workflows:
         api_key: $APP_STORE_CONNECT_PRIVATE_KEY
         key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
         issuer_id: $APP_STORE_CONNECT_ISSUER_ID
-        submit_to_testflight: true
-        beta_groups:
-          - Beta Testers
+        # Internal testers only (for now): the build is uploaded to App Store
+        # Connect but NOT submitted to Beta App Review and NOT assigned to the
+        # external group. Internal testers get it automatically through a TestFlight
+        # internal group with "Automatic distribution" enabled (set up in App Store
+        # Connect > TestFlight > Internal Testing).
+        # To ship to external testers again, set submit_to_testflight: true and
+        # list the external group (e.g. "Beta Testers") under beta_groups, or add
+        # the build to that group by hand in App Store Connect.
+        submit_to_testflight: false
