@@ -324,6 +324,95 @@ function closeSidebar() {
     document.body.style.overflow = '';
 }
 
+// ---- CA par période (jour / semaine / mois / année, n'importe quelle date) ----
+let revPeriod = 'month';
+let revDate = null;
+let _revReq = 0;
+
+function setRevenuePeriod(p) { revPeriod = p; loadRevenue(); }
+
+function shiftRevenue(step) {
+    const [y, m, d] = (revDate || localYMD()).split('-').map(Number);
+    let nd;
+    if (revPeriod === 'day') nd = new Date(y, m - 1, d + step);
+    else if (revPeriod === 'week') nd = new Date(y, m - 1, d + 7 * step);
+    else if (revPeriod === 'month') nd = new Date(y, m - 1 + step, 1);
+    else nd = new Date(y + step, 0, 1);
+    revDate = localYMD(nd);
+    loadRevenue();
+}
+
+function fmtChf(v) {
+    const n = Number(v) || 0;
+    return n.toLocaleString('fr-CH', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + ' CHF';
+}
+
+async function loadRevenue() {
+    const el = document.getElementById('revenueReport');
+    if (!el || !salonId) return;
+    if (!revDate) revDate = localYMD();
+    const input = document.getElementById('revDate');
+    if (input) input.value = revDate;
+    document.querySelectorAll('#revPeriods [data-period]').forEach(b => {
+        b.classList.toggle('btn-primary', b.dataset.period === revPeriod);
+        b.classList.toggle('btn-ghost', b.dataset.period !== revPeriod);
+    });
+    const id = ++_revReq;
+    el.style.opacity = '.5';
+    try {
+        const r = await apiFetch(`${API}/api/pro/salon/${salonId}/revenue?period=${revPeriod}&date=${revDate}`).then(r => r.json());
+        if (id !== _revReq) return;
+        if (!r.success) throw new Error(r.error || 'Erreur');
+        renderRevenueReport(r.data);
+    } catch (e) {
+        if (id !== _revReq) return;
+        el.innerHTML = `<div class="empty-state" style="min-height:100px"><div class="empty-state-text">Impossible de charger le chiffre d'affaires</div><button class="btn btn-ghost btn-sm" onclick="loadRevenue()">Réessayer</button></div>`;
+    } finally {
+        if (id === _revReq) el.style.opacity = '';
+    }
+}
+
+function renderRevenueReport(d) {
+    const el = document.getElementById('revenueReport');
+    if (!el) return;
+    const prevLabel = { day: 'la veille', week: 'la semaine d\'avant', month: 'le mois d\'avant', year: 'l\'année d\'avant' }[d.period];
+    let trend = '';
+    if (d.previousRevenue > 0) {
+        const pct = Math.round((d.revenue - d.previousRevenue) / d.previousRevenue * 100);
+        trend = `<div style="font-size:12px;font-weight:600;color:${pct >= 0 ? 'var(--success, #00C48C)' : 'var(--danger, #EF4444)'}">${pct >= 0 ? '+' : ''}${pct} % par rapport à ${prevLabel} (${fmtChf(d.previousRevenue)})</div>`;
+    }
+    const today = localYMD();
+    const maxRev = Math.max(...(d.buckets || []).map(b => b.revenue), 1);
+    const dense = (d.buckets || []).length > 12;
+    const bars = (d.buckets || []).map((b, i) => {
+        const future = b.key.length === 10 ? b.key > today : b.key > today.slice(0, 7);
+        const pct = Math.round(b.revenue / maxRev * 100);
+        const showLabel = !dense || i === 0 || (i + 1) % 5 === 0;
+        return `<div title="${esc(b.label)} : ${fmtChf(b.revenue)} · ${b.bookings} RDV" style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:0">
+            <div style="width:100%;height:100px;display:flex;align-items:flex-end">
+                <div style="width:100%;border-radius:4px;height:${b.revenue > 0 ? Math.max(pct, 3) : 0}%;background:var(--primary);opacity:${future ? .4 : 1}"></div>
+            </div>
+            <div style="font-size:10px;color:var(--text-muted);white-space:nowrap;height:12px">${showLabel ? esc(b.label) : ''}</div>
+        </div>`;
+    }).join('');
+    const list = (title, items) => items.length < 1 ? '' : `
+        <div style="margin-top:14px"><div style="font-size:12px;font-weight:700;margin-bottom:6px">${title}</div>
+        ${items.slice(0, 8).map(it => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0"><span>${esc(it.name)}</span><span style="color:var(--text-muted)">${it.bookings} RDV · ${fmtChf(it.revenue)}</span></div>`).join('')}</div>`;
+    el.innerHTML = `
+        <div style="font-size:28px;font-weight:800">${fmtChf(d.revenue)}</div>
+        ${trend}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:12px;font-size:12px">
+            <div><div style="color:var(--text-muted)">Réalisé</div><b>${fmtChf(d.realizedRevenue)}</b></div>
+            <div><div style="color:var(--text-muted)">Prévu</div><b>${fmtChf(d.expectedRevenue)}</b></div>
+            <div><div style="color:var(--text-muted)">Rendez-vous</div><b>${d.bookings}</b></div>
+            <div><div style="color:var(--text-muted)">Ticket moyen</div><b>${fmtChf(d.averageTicket)}</b></div>
+        </div>
+        ${bars ? `<div style="display:flex;gap:${dense ? 1 : 6}px;align-items:flex-end;margin-top:16px">${bars}</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Barres claires = prévu (RDV réservés à venir). Les RDV annulés ne sont pas comptés.</div>` : ''}
+        ${(d.byEmployee || []).length > 1 ? list('Par employé', d.byEmployee) : ''}
+        ${list('Par prestation', d.byService || [])}`;
+}
+
 // ---- Analytics Charts ----
 function renderRevenueChart(months) {
     const el = document.getElementById('chartRevenue');
@@ -543,6 +632,7 @@ async function loadDashboard(_retry = 0) {
             </div>
         `;
 
+        loadRevenue();
         // Analytics charts
         renderRevenueChart(analyticsData.months || []);
         renderTopServices(analyticsData.topServices || []);

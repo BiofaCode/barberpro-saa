@@ -157,6 +157,25 @@
 
                 <div style="margin-top:16px;display:grid;gap:14px" id="dashCharts">
                     <div class="card">
+                        <div class="card-header" style="flex-wrap:wrap;gap:8px">
+                            <h3>💰 Chiffre d'affaires</h3>
+                            <div style="display:flex;gap:4px;flex-wrap:wrap" id="revPeriods">
+                                <button class="btn btn-ghost btn-sm" data-period="day" onclick="setRevenuePeriod('day')">Jour</button>
+                                <button class="btn btn-ghost btn-sm" data-period="week" onclick="setRevenuePeriod('week')">Semaine</button>
+                                <button class="btn btn-ghost btn-sm" data-period="month" onclick="setRevenuePeriod('month')">Mois</button>
+                                <button class="btn btn-ghost btn-sm" data-period="year" onclick="setRevenuePeriod('year')">Année</button>
+                            </div>
+                        </div>
+                        <div class="card-body" style="padding:14px">
+                            <div style="display:flex;align-items:center;gap:8px;justify-content:center;margin-bottom:12px">
+                                <button class="btn btn-ghost btn-sm" onclick="shiftRevenue(-1)" aria-label="Période précédente">‹</button>
+                                <input type="date" id="revDate" class="form-input" style="max-width:170px" onchange="revDate=this.value;loadRevenue()">
+                                <button class="btn btn-ghost btn-sm" onclick="shiftRevenue(1)" aria-label="Période suivante">›</button>
+                            </div>
+                            <div id="revenueReport"><div class="empty-state" style="min-height:100px"><div class="empty-state-text">Chargement...</div></div></div>
+                        </div>
+                    </div>
+                    <div class="card">
                         <div class="card-header"><h3>📈 CA mensuel (6 mois)</h3></div>
                         <div class="card-body" id="chartRevenue" style="padding:14px 10px 10px">
                             <div class="empty-state" style="min-height:100px">
@@ -397,6 +416,6 @@
     </div>
 </div>
 
-<script src="/pro/js/pro.js?v=sec3"></script>
+<script src="/pro/js/pro.js?v=rev1"></script>
 </body>
 </html>
