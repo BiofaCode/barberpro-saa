@@ -1019,7 +1019,12 @@ function showBookingDetail(b) {
                     <option value="completed" ${b.status==='completed'?'selected':''}>Terminé</option>
                     <option value="pending" ${b.status==='pending'?'selected':''}>En attente</option>
                     <option value="cancelled" ${b.status==='cancelled'?'selected':''}>Annulé</option>
+                    <option value="no_show" ${b.status==='no_show'?'selected':''}>Absent (pas venu)</option>
                 </select>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:.9rem;padding:8px 0">
+                <span style="color:var(--text-muted)">Arrivé en retard</span>
+                <input type="checkbox" ${b.late ? 'checked' : ''} onchange="setBookingLate('${b._id}', this.checked)">
             </div>
             ${b.reviewRating ? `<div style="padding:8px 0;font-size:.9rem"><span style="color:var(--text-muted)">Avis client : </span><span class="review-stars">${'★'.repeat(b.reviewRating)}${'☆'.repeat(5-b.reviewRating)}</span>${b.reviewComment ? ' · ' + b.reviewComment : ''}</div>` : ''}
         </div>
@@ -1041,6 +1046,18 @@ async function updateBookingStatus(bookingId, status) {
         });
         showToast('Statut mis à jour ✅');
         loadBookings();
+    } catch (e) { showToast('Erreur', 'error'); }
+}
+
+async function setBookingLate(bookingId, late) {
+    try {
+        const r = await apiFetch(`${API}/api/pro/salon/${salonId}/bookings/${bookingId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ late })
+        }).then(r => r.json());
+        if (!r.success) throw new Error();
+        showToast(late ? 'Retard noté ✅' : 'Retard retiré ✅');
     } catch (e) { showToast('Erreur', 'error'); }
 }
 
@@ -1204,7 +1221,7 @@ function renderCalendarMonth(bookings) {
                 const iso   = `${yr}-${String(mo+1).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`;
                 const bkgs  = byDate[iso] || [];
                 const isToday = iso === todayISO;
-                const statusColors = { confirmed:'#6366F1', completed:'#22c55e', cancelled:'#ef4444', pending:'#f59e0b' };
+                const statusColors = { confirmed:'#6366F1', completed:'#22c55e', cancelled:'#ef4444', no_show:'#ef4444', pending:'#f59e0b' };
 
                 // Affiche jusqu'à 3 événements, puis "+X"
                 const maxShow = 3;
@@ -1381,7 +1398,7 @@ function renderAdvancedStats(bookings) {
     const el = document.getElementById('advancedStats');
     if (!el) return;
 
-    const active = bookings.filter(b => b.status !== 'cancelled');
+    const active = bookings.filter(b => b.status !== 'cancelled' && b.status !== 'no_show');
     const cancelled = bookings.filter(b => b.status === 'cancelled');
     const cancelRate = bookings.length > 0 ? Math.round((cancelled.length / bookings.length) * 100) : 0;
 
@@ -1716,26 +1733,67 @@ async function addManualBooking() {
 // ---- Clients ----
 let _allClientsCache = [];
 
+// Catégories calculées par le serveur (c.insights) : nouveau, fidèle, inactif, à risque.
+let _clientSegment = 'all';
+const CLIENT_SEGMENTS = [
+    ['all', 'Tous'], ['new', 'Nouveaux'], ['loyal', 'Fidèles'],
+    ['inactive30', 'Inactifs 30 j'], ['inactive60', 'Inactifs 60 j'], ['inactive90', 'Inactifs 90 j'],
+    ['at_risk', 'À risque'],
+];
+
+function clientInSegment(c, seg) {
+    if (seg === 'all') return true;
+    const i = c.insights || {};
+    if (seg.startsWith('inactive')) return (i.inactiveDays || 0) >= Number(seg.slice(8));
+    return (i.segments || []).includes(seg);
+}
+
+function clientBadge(c) {
+    const i = c.insights || {};
+    const segs = i.segments || [];
+    if (segs.includes('at_risk')) return `<span class="badge badge-cancelled" title="${esc((i.riskReasons || []).join(', '))}">⚠️ À risque</span>`;
+    if (segs.includes('inactive')) return `<span class="badge badge-pending">💤 Inactif ${i.inactiveDays} j</span>`;
+    if (segs.includes('loyal')) return '<span class="badge badge-confirmed">⭐ Fidèle</span>';
+    if (segs.includes('new')) return '<span class="badge badge-completed">🆕 Nouveau</span>';
+    return '';
+}
+
+function renderClientSegments() {
+    const el = document.getElementById('clientSegments');
+    if (!el) return;
+    el.innerHTML = CLIENT_SEGMENTS.map(([key, label]) => {
+        const n = _allClientsCache.filter(c => clientInSegment(c, key)).length;
+        const active = key === _clientSegment;
+        return `<button class="btn btn-sm ${active ? 'btn-primary' : 'btn-ghost'}" onclick="setClientSegment('${key}')">${label} (${n})</button>`;
+    }).join('');
+}
+
+function setClientSegment(key) {
+    _clientSegment = key;
+    renderClientSegments();
+    filterClients();
+}
+
 function _renderClientsList(clients) {
     const container = document.getElementById('clientsList');
     if (!container) return;
     if (clients.length === 0) {
-        container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">👥</div><div class="empty-state-text">Aucun client trouvé</div></div>';
+        const empty = _allClientsCache.length ? 'Aucun client trouvé' : 'Aucun client pour le moment';
+        container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">👥</div><div class="empty-state-text">${empty}</div></div>`;
         return;
     }
     container.innerHTML = '<div class="data-grid">' + clients.map(c => {
-        const visits = c.totalBookings ?? 0;
-        const loyalty = visits >= 20 ? '🥇' : visits >= 10 ? '🥈' : visits >= 5 ? '🥉' : '';
+        const visits = c.insights ? c.insights.visits : (c.totalBookings ?? 0);
         return `
-        <div class="data-card" style="cursor:pointer" onclick="showClientProfile('${c._id}')">
-            <div class="data-card-icon" style="background:linear-gradient(135deg,var(--primary),var(--primary-mid));color:#fff;font-weight:700;font-size:16px">${(c.name || '?')[0].toUpperCase()}</div>
+        <div class="data-card" style="cursor:pointer" onclick="showClientProfile('${esc(c._id)}')">
+            <div class="data-card-icon" style="background:linear-gradient(135deg,var(--primary),var(--primary-mid));color:#fff;font-weight:700;font-size:16px">${esc((c.name || '?')[0].toUpperCase())}</div>
             <div class="data-card-info">
-                <div class="data-card-name">${esc(c.name)} ${loyalty}</div>
+                <div class="data-card-name">${esc(c.name)} ${clientBadge(c)}</div>
                 <div class="data-card-sub">${esc(c.email || '')} ${c.phone ? '· ' + esc(c.phone) : ''}</div>
             </div>
             <div class="data-card-right">
                 <div class="data-card-value">${visits}</div>
-                <div class="data-card-label">visites</div>
+                <div class="data-card-label">visite${visits === 1 ? '' : 's'}</div>
             </div>
         </div>`;
     }).join('') + '</div>';
@@ -1743,12 +1801,10 @@ function _renderClientsList(clients) {
 
 function filterClients() {
     const q = (document.getElementById('clientSearch')?.value || '').toLowerCase().trim();
-    if (!q) { _renderClientsList(_allClientsCache); return; }
-    const filtered = _allClientsCache.filter(c =>
+    const filtered = _allClientsCache.filter(c => clientInSegment(c, _clientSegment) && (!q ||
         (c.name || '').toLowerCase().includes(q) ||
         (c.email || '').toLowerCase().includes(q) ||
-        (c.phone || '').includes(q)
-    );
+        (c.phone || '').includes(q)));
     _renderClientsList(filtered);
 }
 
@@ -1756,30 +1812,9 @@ async function loadClients() {
     try {
         const res = await apiFetch(`${API}/api/pro/salon/${salonId}/clients`);
         const data = await res.json();
-        const clients = data.data || [];
-        _allClientsCache = clients;
-
-        const container = document.getElementById('clientsList');
-        if (clients.length === 0) {
-            container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">👥</div><div class="empty-state-text">Aucun client pour le moment</div></div>';
-        } else {
-            container.innerHTML = '<div class="data-grid">' + clients.map(c => {
-                const visits = c.totalBookings ?? 0;
-                const loyalty = visits >= 20 ? '🥇' : visits >= 10 ? '🥈' : visits >= 5 ? '🥉' : '';
-                return `
-                <div class="data-card" style="cursor:pointer" onclick="showClientProfile('${c._id}')">
-                    <div class="data-card-icon" style="background:linear-gradient(135deg,var(--primary),var(--primary-mid));color:#fff;font-weight:700;font-size:16px">${(c.name || '?')[0].toUpperCase()}</div>
-                    <div class="data-card-info">
-                        <div class="data-card-name">${esc(c.name)} ${loyalty}</div>
-                        <div class="data-card-sub">${esc(c.email || '')} ${c.phone ? '· ' + esc(c.phone) : ''}</div>
-                    </div>
-                    <div class="data-card-right">
-                        <div class="data-card-value">${visits}</div>
-                        <div class="data-card-label">visites</div>
-                    </div>
-                </div>`;
-            }).join('') + '</div>';
-        }
+        _allClientsCache = data.data || [];
+        renderClientSegments();
+        filterClients();
     } catch (e) { console.error(e); }
 }
 
@@ -1795,8 +1830,13 @@ async function showClientProfile(clientId) {
         const data = await res.json();
         if (!data.success) { showToast('Client introuvable', 'error'); closeModal(); return; }
         const c = data.data;
-        const visits = c.totalBookings || 0;
-        const loyaltyLabel = visits >= 20 ? '🥇 Gold' : visits >= 10 ? '🥈 Silver' : visits >= 5 ? '🥉 Bronze' : '🌱 Nouveau';
+        const ins = c.insights || {};
+        const visits = c.insights ? ins.visits : (c.totalBookings || 0);
+        const loyaltyLabel = clientBadge(c) || '—';
+        const insightLines = [];
+        if ((ins.segments || []).includes('at_risk')) insightLines.push(`⚠️ À risque : ${esc((ins.riskReasons || []).join(', '))} sur 12 mois`);
+        if ((ins.segments || []).includes('inactive')) insightLines.push(`💤 Pas venu depuis ${ins.inactiveDays} jours, aucun RDV prévu`);
+        if ((ins.segments || []).includes('loyal')) insightLines.push(`⭐ ${ins.visitsLastYear} visites sur 12 mois`);
 
         document.getElementById('modalTitle').textContent = `👤 ${c.name}`;
         document.getElementById('modalBody').innerHTML = `
@@ -1810,14 +1850,15 @@ async function showClientProfile(clientId) {
                     <div style="font-size:11px;color:var(--text-muted)">CHF dépensé</div>
                 </div>
                 <div style="background:var(--bg-surface);border-radius:10px;padding:12px;text-align:center">
-                    <div style="font-size:15px;font-weight:700">${loyaltyLabel}</div>
-                    <div style="font-size:11px;color:var(--text-muted)">Fidélité</div>
+                    <div style="font-size:13px;font-weight:700">${loyaltyLabel}</div>
+                    <div style="font-size:11px;color:var(--text-muted)">Catégorie</div>
                 </div>
             </div>
             <div style="font-size:.85rem;margin-bottom:14px;color:var(--text-muted)">
                 ${esc(c.email || '—')} ${c.phone ? '· ' + esc(c.phone) : ''}
-                ${c.lastVisit ? ' · Dernière visite : ' + c.lastVisit.split('T')[0] : ''}
+                ${ins.lastVisit ? ' · Dernière visite : ' + ins.lastVisit : (c.lastVisit ? ' · Dernière visite : ' + c.lastVisit.split('T')[0] : '')}
             </div>
+            ${insightLines.length ? `<div style="background:var(--bg-surface);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:.85rem;line-height:1.6">${insightLines.join('<br>')}</div>` : ''}
             <div class="form-group">
                 <label class="form-label">Notes internes</label>
                 <textarea class="form-input form-input-full" id="clientNotesField" rows="3" placeholder="Allergies, préférences, notes…">${esc(c.notes || '')}</textarea>
@@ -3612,7 +3653,7 @@ function todayStr() {
 }
 
 function statusLabel(status) {
-    const map = { confirmed: 'Confirmé', pending: 'En attente', cancelled: 'Annulé', completed: 'Terminé' };
+    const map = { confirmed: 'Confirmé', pending: 'En attente', cancelled: 'Annulé', completed: 'Terminé', no_show: 'Absent' };
     return map[status] || status || 'Confirmé';
 }
 

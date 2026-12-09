@@ -12,6 +12,8 @@ class BookingModel {
   final BookingStatus status;
   final DateTime createdAt;
   final String? employeeId;
+  /// Le client est arrivé en retard (sert aux « clients à risque »).
+  final bool late;
 
   const BookingModel({
     required this.id,
@@ -27,10 +29,12 @@ class BookingModel {
     this.status = BookingStatus.confirmed,
     required this.createdAt,
     this.employeeId,
+    this.late = false,
   });
 
   BookingModel copyWith({
     BookingStatus? status,
+    bool? late,
   }) {
     return BookingModel(
       id: id,
@@ -46,6 +50,7 @@ class BookingModel {
       status: status ?? this.status,
       createdAt: createdAt,
       employeeId: employeeId,
+      late: late ?? this.late,
     );
   }
 
@@ -89,6 +94,7 @@ class BookingModel {
       status: _parseStatus(json['status']),
       createdAt: DateTime.tryParse(json['createdAt'] ?? '') ?? DateTime.now(),
       employeeId: json['employeeId']?.toString(),
+      late: json['late'] == true,
     );
   }
 
@@ -104,6 +110,8 @@ class BookingModel {
         return BookingStatus.completed;
       case 'cancelled':
         return BookingStatus.cancelled;
+      case 'no_show':
+        return BookingStatus.noShow;
       default:
         return BookingStatus.confirmed;
     }
@@ -121,6 +129,8 @@ class BookingModel {
         return 'completed';
       case BookingStatus.cancelled:
         return 'cancelled';
+      case BookingStatus.noShow:
+        return 'no_show';
     }
   }
 }
@@ -130,7 +140,9 @@ enum BookingStatus {
   confirmed,
   inProgress,
   completed,
-  cancelled;
+  cancelled,
+  /// Le client n'est pas venu (« Absent »).
+  noShow;
 
   String get label {
     switch (this) {
@@ -144,6 +156,8 @@ enum BookingStatus {
         return 'Terminé';
       case BookingStatus.cancelled:
         return 'Annulé';
+      case BookingStatus.noShow:
+        return 'Absent';
     }
   }
 
@@ -159,6 +173,8 @@ enum BookingStatus {
         return '✨';
       case BookingStatus.cancelled:
         return '❌';
+      case BookingStatus.noShow:
+        return '🚫';
     }
   }
 }

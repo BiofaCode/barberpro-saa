@@ -485,7 +485,8 @@ class DashboardScreenState extends State<DashboardScreen> {
         .where((b) =>
             b.dateTime.isAfter(now) &&
             b.status != BookingStatus.completed &&
-            b.status != BookingStatus.cancelled)
+            b.status != BookingStatus.cancelled &&
+            b.status != BookingStatus.noShow)
         .toList();
 
     if (upcoming.isEmpty) return const SizedBox.shrink();

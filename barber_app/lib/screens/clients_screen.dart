@@ -19,6 +19,34 @@ class _ClientsScreenState extends State<ClientsScreen> {
   bool _loading = true;
   bool _hasError = false;
   bool _offline = false;
+  String _segment = 'all';
+
+  // Catégories calculées par le serveur (insights.segments / inactiveDays).
+  static const _segments = <String, String>{
+    'all': 'Tous',
+    'new': 'Nouveaux',
+    'loyal': 'Fidèles',
+    'inactive30': 'Inactifs 30 j',
+    'inactive60': 'Inactifs 60 j',
+    'inactive90': 'Inactifs 90 j',
+    'at_risk': 'À risque',
+  };
+
+  static Map<String, dynamic> _insights(Map<String, dynamic> c) =>
+      c['insights'] is Map ? Map<String, dynamic>.from(c['insights']) : const {};
+
+  static bool _inSegment(Map<String, dynamic> c, String segment) {
+    if (segment == 'all') return true;
+    final i = _insights(c);
+    final segs = (i['segments'] as List?)?.cast<String>() ?? const [];
+    if (segment.startsWith('inactive')) {
+      final days = int.parse(segment.substring(8));
+      return (i['inactiveDays'] as num? ?? 0) >= days;
+    }
+    return segs.contains(segment);
+  }
+
+  int _countFor(String segment) => _clients.where((c) => _inSegment(c, segment)).length;
 
   @override
   void initState() {
@@ -71,9 +99,10 @@ class _ClientsScreenState extends State<ClientsScreen> {
   }
 
   List<Map<String, dynamic>> get _filteredClients {
-    if (_searchQuery.isEmpty) return _clients;
+    final inSegment = _clients.where((c) => _inSegment(c, _segment)).toList();
+    if (_searchQuery.isEmpty) return inSegment;
     final q = _searchQuery.toLowerCase();
-    return _clients
+    return inSegment
         .where((c) =>
             (c['name'] as String? ?? '').toLowerCase().contains(q) ||
             (c['phone'] as String? ?? '').toLowerCase().contains(q))
@@ -196,6 +225,38 @@ class _ClientsScreenState extends State<ClientsScreen> {
               ),
             ),
 
+            // Catégories
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                children: _segments.entries.map((e) {
+                  final selected = _segment == e.key;
+                  final count = e.key == 'all' ? _clients.length : _countFor(e.key);
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text('${e.value} ($count)'),
+                      selected: selected,
+                      onSelected: (_) => setState(() => _segment = e.key),
+                      labelStyle: GoogleFonts.dmSans(
+                        fontSize: 12,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected ? Colors.white : AppTheme.textSecondary,
+                      ),
+                      selectedColor: e.key == 'at_risk' ? AppTheme.error : AppTheme.primary,
+                      backgroundColor: AppTheme.bgCard,
+                      showCheckmark: false,
+                      side: BorderSide(color: selected ? Colors.transparent : AppTheme.border),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 4),
+
             // Client list
             Expanded(
               child: _loading
@@ -254,7 +315,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                                                   TextStyle(fontSize: 48)),
                                           const SizedBox(height: 12),
                                           Text(
-                                            _searchQuery.isNotEmpty
+                                            _searchQuery.isNotEmpty || _segment != 'all'
                                                 ? 'Aucun client trouvé'
                                                 : 'Aucun client pour l\'instant',
                                             style: GoogleFonts.dmSans(
@@ -262,7 +323,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                                               color: AppTheme.textMuted,
                                             ),
                                           ),
-                                          if (_searchQuery.isEmpty) ...[
+                                          if (_searchQuery.isEmpty && _segment == 'all') ...[
                                             const SizedBox(height: 8),
                                             Text(
                                               'Les clients ajoutés depuis l\'admin\nou le site apparaîtront ici',
@@ -301,7 +362,9 @@ class _ClientsScreenState extends State<ClientsScreen> {
   Widget _buildClientCard(Map<String, dynamic> client) {
     final name = client['name'] as String? ?? 'Client';
     final phone = client['phone'] as String? ?? '';
-    final visits = (client['totalBookings'] ?? client['visits'] ?? 0) as int;
+    final insights = _insights(client);
+    final visits = ((insights['visits'] ?? client['totalBookings'] ?? client['visits'] ?? 0) as num).toInt();
+    final badge = clientBadge(client);
 
     final initials = name
         .split(' ')
@@ -387,10 +450,11 @@ class _ClientsScreenState extends State<ClientsScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      visits >= 10 ? 'Client fidèle' : 'Client',
+                      badge.$1,
                       style: GoogleFonts.dmSans(
                         fontSize: 11,
-                        color: visits >= 10 ? AppTheme.success : AppTheme.textMuted,
+                        fontWeight: badge.$2 == AppTheme.textMuted ? FontWeight.w400 : FontWeight.w600,
+                        color: badge.$2,
                       ),
                     ),
                   ],
@@ -536,6 +600,20 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
               ],
             ),
           ),
+          if (_infoLine(widget.client) != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: clientBadge(widget.client).$2.withAlpha(20),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(_infoLine(widget.client)!,
+                    style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: clientBadge(widget.client).$2)),
+              ),
+            ),
           const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -567,7 +645,7 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
                           final b = _bookings[i];
                           final color = b.status == BookingStatus.completed
                               ? AppTheme.success
-                              : b.status == BookingStatus.cancelled
+                              : b.status == BookingStatus.cancelled || b.status == BookingStatus.noShow
                                   ? AppTheme.error
                                   : AppTheme.primary;
                           return Container(
@@ -590,7 +668,12 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
                                       Text(b.serviceName,
                                           style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                                       Text(
-                                        DateFormat("d MMM yyyy 'à' HH:mm", 'fr_FR').format(b.dateTime),
+                                        DateFormat("d MMM yyyy 'à' HH:mm", 'fr_FR').format(b.dateTime) +
+                                            (b.status == BookingStatus.noShow
+                                                ? ' · Absent'
+                                                : b.status == BookingStatus.cancelled
+                                                    ? ' · Annulé'
+                                                    : b.late ? ' · En retard' : ''),
                                         style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
                                       ),
                                     ],
@@ -638,4 +721,38 @@ class _StatChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Libellé + couleur affichés sur la fiche d'un client, par ordre d'importance.
+(String, Color) clientBadge(Map<String, dynamic> client) {
+  final i = client['insights'] is Map ? Map<String, dynamic>.from(client['insights']) : const <String, dynamic>{};
+  final segs = (i['segments'] as List?)?.cast<String>() ?? const <String>[];
+  if (segs.contains('at_risk')) return ('À risque', AppTheme.error);
+  final inactive = (i['inactiveDays'] as num? ?? 0).toInt();
+  if (segs.contains('inactive')) return ('Inactif · $inactive j', AppTheme.warning);
+  if (segs.contains('loyal')) return ('Client fidèle', AppTheme.success);
+  if (segs.contains('new')) return ('Nouveau client', const Color(0xFF2563EB));
+  if (i.isEmpty) {
+    // Ancienne donnée en cache (avant les catégories)
+    final visits = ((client['totalBookings'] ?? 0) as num).toInt();
+    if (visits >= 10) return ('Client fidèle', AppTheme.success);
+  }
+  return ('Client', AppTheme.textMuted);
+}
+
+/// Explication affichée en haut de l'historique (à risque / inactif).
+String? _infoLine(Map<String, dynamic> client) {
+  final i = client['insights'] is Map ? Map<String, dynamic>.from(client['insights']) : const <String, dynamic>{};
+  final segs = (i['segments'] as List?)?.cast<String>() ?? const <String>[];
+  final parts = <String>[];
+  if (segs.contains('at_risk')) {
+    final reasons = (i['riskReasons'] as List?)?.cast<String>() ?? const <String>[];
+    parts.add('⚠️ À risque : ${reasons.join(', ')} sur 12 mois');
+  }
+  if (segs.contains('inactive')) {
+    parts.add('💤 Pas venu depuis ${i['inactiveDays']} jours, aucun RDV prévu');
+  }
+  if (segs.contains('loyal')) parts.add('⭐ Client fidèle : ${i['visitsLastYear']} visites sur 12 mois');
+  if (segs.contains('new')) parts.add('🆕 Nouveau client');
+  return parts.isEmpty ? null : parts.join('\n');
 }

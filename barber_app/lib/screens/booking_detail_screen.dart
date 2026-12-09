@@ -31,12 +31,27 @@ class BookingDetailSheet extends StatefulWidget {
 
 class _BookingDetailSheetState extends State<BookingDetailSheet> {
   late BookingStatus _currentStatus;
+  late bool _late;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     _currentStatus = widget.booking.status;
+    _late = widget.booking.late;
+  }
+
+  Future<void> _toggleLate() async {
+    HapticFeedback.mediumImpact();
+    setState(() => _saving = true);
+    final ok = await ApiService.setBookingLate(widget.booking.id, !_late);
+    if (!mounted) return;
+    setState(() { if (ok) _late = !_late; _saving = false; });
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur, réessayez', style: GoogleFonts.dmSans()), backgroundColor: AppTheme.error),
+      );
+    }
   }
 
   Future<void> _changeStatus(BookingStatus newStatus) async {
@@ -174,6 +189,7 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
       case BookingStatus.inProgress: return AppTheme.success;
       case BookingStatus.completed:  return const Color(0xFF2563EB);
       case BookingStatus.cancelled:  return AppTheme.error;
+      case BookingStatus.noShow:     return AppTheme.error;
     }
   }
 
@@ -187,8 +203,13 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
     final isPast = b.endTime.isBefore(DateTime.now());
     final canStart     = (_currentStatus == BookingStatus.confirmed || _currentStatus == BookingStatus.pending) && !isPast;
     final canComplete  = _currentStatus == BookingStatus.inProgress || (_currentStatus == BookingStatus.confirmed && !isPast);
-    final canCancel    = _currentStatus != BookingStatus.cancelled && _currentStatus != BookingStatus.completed;
-    final canReschedule = _currentStatus != BookingStatus.cancelled && _currentStatus != BookingStatus.completed;
+    final isGone = _currentStatus == BookingStatus.cancelled || _currentStatus == BookingStatus.noShow;
+    final canCancel    = !isGone && _currentStatus != BookingStatus.completed;
+    final canReschedule = !isGone && _currentStatus != BookingStatus.completed;
+    // Absent / en retard : possible dès l'heure du RDV (même s'il est déjà passé en « Terminé »).
+    final hasStarted = !b.dateTime.isAfter(DateTime.now());
+    final canNoShow = hasStarted && !isGone;
+    final canLate = hasStarted && !isGone;
 
     return DraggableScrollableSheet(
       expand: false,
@@ -244,6 +265,9 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                         if (val == 'confirm')  _changeStatus(BookingStatus.confirmed);
                         if (val == 'cancel')   _showCancelDialog();
                         if (val == 'reschedule') _reschedule();
+                        if (val == 'no_show')  _changeStatus(BookingStatus.noShow);
+                        if (val == 'present')  _changeStatus(BookingStatus.completed);
+                        if (val == 'late')     _toggleLate();
                       },
                       itemBuilder: (_) => [
                         if (_currentStatus == BookingStatus.pending)
@@ -254,6 +278,12 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                           _menuItem('complete',  Icons.task_alt_rounded, 'Terminer', const Color(0xFF2563EB)),
                         if (canReschedule)
                           _menuItem('reschedule', Icons.edit_calendar_rounded, 'Reprogrammer', AppTheme.warning),
+                        if (canLate)
+                          _menuItem('late', Icons.schedule_rounded, _late ? 'Pas en retard finalement' : 'Arrivé en retard', AppTheme.warning),
+                        if (canNoShow)
+                          _menuItem('no_show', Icons.person_off_rounded, 'Client absent', AppTheme.error),
+                        if (_currentStatus == BookingStatus.noShow)
+                          _menuItem('present', Icons.undo_rounded, 'Finalement venu', AppTheme.success),
                         if (canCancel)
                           _menuItem('cancel',    Icons.cancel_outlined, 'Annuler le RDV', AppTheme.error),
                       ],
@@ -347,7 +377,7 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                '${_currentStatus.emoji} ${_currentStatus.label}',
+                                '${_currentStatus.emoji} ${_currentStatus.label}${_late ? ' · En retard' : ''}',
                                 style: GoogleFonts.dmSans(
                                   fontSize: 11, fontWeight: FontWeight.w700,
                                   color: _statusColor,

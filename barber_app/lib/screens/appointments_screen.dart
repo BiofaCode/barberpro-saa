@@ -107,7 +107,7 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
     final graceCutoff = now.subtract(const Duration(minutes: 2));
     final autoCompletedIds = <String>{};
     for (final b in bookings) {
-      if (b.status != BookingStatus.completed && b.status != BookingStatus.cancelled) {
+      if (b.status != BookingStatus.completed && b.status != BookingStatus.cancelled && b.status != BookingStatus.noShow) {
         final endTime = b.dateTime.add(Duration(minutes: b.durationMinutes));
         if (endTime.isBefore(graceCutoff)) {
           ApiService.updateBookingStatus(b.id, 'completed'); // fire & forget
@@ -143,7 +143,7 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
 
   List<BookingModel> get _upcomingBookings =>
       _bookingsForDate(_selectedDate)
-          .where((b) => b.status != BookingStatus.completed && b.status != BookingStatus.cancelled)
+          .where((b) => b.status != BookingStatus.completed && b.status != BookingStatus.cancelled && b.status != BookingStatus.noShow)
           .toList()
         ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
 
@@ -155,7 +155,7 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
 
   List<BookingModel> get _cancelledBookings =>
       _bookingsForDate(_selectedDate)
-          .where((b) => b.status == BookingStatus.cancelled)
+          .where((b) => b.status == BookingStatus.cancelled || b.status == BookingStatus.noShow)
           .toList()
         ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
 
@@ -263,7 +263,7 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
                 tabs: [
                   Tab(text: 'À venir (${_upcomingBookings.length})'),
                   Tab(text: 'Terminés (${_completedBookings.length})'),
-                  Tab(text: 'Annulés (${_cancelledBookings.length})'),
+                  Tab(text: 'Annulés / absents (${_cancelledBookings.length})'),
                 ],
               ),
 
@@ -778,6 +778,7 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
     switch (status) {
       case BookingStatus.completed:  return const Color(0xFF2563EB);
       case BookingStatus.cancelled:  return AppTheme.error;
+      case BookingStatus.noShow:     return AppTheme.error;
       case BookingStatus.inProgress: return AppTheme.success;
       default:                       return AppTheme.primary;
     }
