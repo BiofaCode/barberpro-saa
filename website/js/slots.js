@@ -6,8 +6,10 @@
    - interval : « tous les combien » on propose un horaire (5 à 60 min, défaut 30)
    - minGap   : trou minimum accepté entre deux RDV (0 = pas de règle).
                 Ex. 30 → pas de coupe à 10h si la précédente finit à 9h45 (15 min perdues).
-   En plus de la grille, on propose toujours l'horaire qui suit pile la fin d'un RDV
-   (et celui qui finit pile au début du suivant) pour que les RDV s'enchaînent.
+   La grille repart de chaque plage libre (ouverture, fin d'un RDV, fin de la pause)
+   et on propose aussi l'horaire qui finit pile au début du RDV suivant, pour que
+   les RDV s'enchaînent sans trou.
+   Même calcul côté serveur (server.js daySlots) pour le site ET l'app mobile.
    ============================================ */
 (function (root) {
   function toMin(t) {
@@ -40,11 +42,27 @@
       .map(b => ({ s: toMin(b.start), e: toMin(b.start) + (Number(b.duration) || 30) }))
       .filter(b => b.e > b.s);
 
+    // Plages libres de la journée (entre l'ouverture, les RDV/pauses et la fermeture).
+    // La grille repart du début de CHAQUE plage libre : après un RDV qui finit
+    // à 10:45, on propose 10:45, 11:30… (pas 11:00, 11:15 qui laissent un trou).
+    const merged = busy.slice().sort((a, b) => a.s - b.s).reduce((acc, b) => {
+      const last = acc[acc.length - 1];
+      if (last && b.s <= last.e) last.e = Math.max(last.e, b.e);
+      else acc.push({ s: b.s, e: b.e });
+      return acc;
+    }, []);
+    const windows = [];
+    let cursor = open;
+    for (const b of merged) {
+      if (b.s > cursor) windows.push({ s: cursor, e: Math.min(b.s, close) });
+      cursor = Math.max(cursor, b.e);
+    }
+    if (cursor < close) windows.push({ s: cursor, e: close });
+
     const cand = new Set();
-    for (let t = open; t + duration <= close; t += interval) cand.add(t);
-    for (const b of busy) {
-      cand.add(b.e);            // juste après un RDV
-      cand.add(b.s - duration); // finit pile quand le suivant commence
+    for (const w of windows) {
+      for (let t = w.s; t + duration <= w.e; t += interval) cand.add(t);
+      cand.add(w.e - duration); // finit pile quand le RDV suivant (ou la pause) commence
     }
 
     const out = [];

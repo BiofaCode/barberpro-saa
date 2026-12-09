@@ -680,11 +680,6 @@ class _RescheduleTimeSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final isToday = selectedDate.year == now.year &&
-        selectedDate.month == now.month &&
-        selectedDate.day == now.day;
-
     return Container(
       decoration: const BoxDecoration(
         color: AppTheme.bgCard,
@@ -718,55 +713,16 @@ class _RescheduleTimeSheet extends StatelessWidget {
                   child: Center(child: CircularProgressIndicator()),
                 );
               }
-              final slots = snap.data!.slots;
-              if (slots.isEmpty) return NoSlotsNotice(closed: snap.data!.closed);
-              return ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.55),
-            child: GridView.builder(
-            shrinkWrap: true,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 2.2,
-            ),
-            itemCount: slots.length,
-            itemBuilder: (ctx, i) {
-              final slot = slots[i];
-              final isSelected = slot.hour == current.hour && slot.minute == current.minute;
-              final isPast = isToday &&
-                  DateTime(now.year, now.month, now.day, slot.hour, slot.minute).isBefore(now);
-
-              return GestureDetector(
-                onTap: isPast ? null : () => Navigator.pop(context, slot),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  decoration: BoxDecoration(
-                    color: isSelected ? AppTheme.primary : AppTheme.bgSurface,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isSelected ? AppTheme.primary : AppTheme.border,
-                    ),
-                  ),
-                  child: Center(
-                    child: Text(
-                      '${slot.hour.toString().padLeft(2, '0')}:${slot.minute.toString().padLeft(2, '0')}',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 13,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected
-                            ? Colors.white
-                            : isPast
-                                ? AppTheme.textMuted
-                                : AppTheme.textPrimary,
-                      ),
-                    ),
-                  ),
-                ),
+              final data = snap.data!;
+              if (data.slots.isEmpty && data.others.isEmpty) {
+                return NoSlotsNotice(closed: data.closed);
+              }
+              return FreeSlotsGrid(
+                data: data,
+                current: current,
+                selectedDate: selectedDate,
+                maxHeight: MediaQuery.of(context).size.height * 0.55,
               );
-            },
-          ),
-          );
             },
           ),
         ],

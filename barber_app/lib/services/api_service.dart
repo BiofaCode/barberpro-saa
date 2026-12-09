@@ -909,6 +909,36 @@ class ApiService {
   }
 
   // ---- Blocs (indisponibilités) ----
+  /// Heures libres d'un jour, calculées par le serveur (même calcul que le site).
+  /// `null` si le serveur ne répond pas (l'app calcule alors elle-même).
+  static Future<Map<String, dynamic>?> getFreeSlots({
+    required String date,
+    required int duration,
+    String? employeeId,
+    String? excludeBookingId,
+  }) async {
+    if (_salonId == null) return null;
+    try {
+      final params = <String, String>{
+        'date': date,
+        'duration': '$duration',
+        'employeeId': ?employeeId,
+        'excludeBookingId': ?excludeBookingId,
+      };
+      final uri = Uri.parse('$_url/api/pro/salon/$_salonId/free-slots')
+          .replace(queryParameters: params);
+      final res = await _get(uri, headers: _authHeaders);
+      if (res.statusCode != 200) return null;
+      final data = jsonDecode(res.body);
+      if (data['success'] == true && data['data'] is Map) {
+        return Map<String, dynamic>.from(data['data']);
+      }
+    } catch (e) {
+      debugPrint('API Error (getFreeSlots): $e');
+    }
+    return null;
+  }
+
   static Future<List<Map<String, dynamic>>> getBlocks({String? from, String? to}) async {
     if (_salonId == null) return [];
     try {

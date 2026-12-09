@@ -1326,7 +1326,7 @@ class _DrawerItem extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Sélecteur de créneaux horaires (toutes les 30 min)
+// Sélecteur d'heure (mêmes heures que le site + autres heures libres à part)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _TimeSlotSheet extends StatelessWidget {
@@ -1391,73 +1391,22 @@ class _TimeSlotSheet extends StatelessWidget {
                 return const SizedBox(
                     height: 200, child: Center(child: CircularProgressIndicator()));
               }
-              final slots = snap.data!.slots;
-              if (slots.isEmpty) {
+              final data = snap.data!;
+              if (data.slots.isEmpty && data.others.isEmpty) {
                 return Padding(
                   padding: const EdgeInsets.all(16),
-                  child: NoSlotsNotice(closed: snap.data!.closed),
+                  child: NoSlotsNotice(closed: data.closed),
                 );
               }
-              return SizedBox(
-            height: 320,
-            child: GridView.builder(
-              padding: const EdgeInsets.all(16),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 2.2,
-              ),
-              itemCount: slots.length,
-              itemBuilder: (ctx, i) {
-                final slot = slots[i];
-                final isSelected = slot.hour == current.hour && slot.minute == current.minute;
-                final now = DateTime.now();
-                final isToday = selectedDate.year == now.year &&
-                    selectedDate.month == now.month &&
-                    selectedDate.day == now.day;
-                final isPast = isToday &&
-                    DateTime(now.year, now.month, now.day, slot.hour, slot.minute)
-                        .isBefore(now);
-
-                return GestureDetector(
-                  onTap: isPast ? null : () => Navigator.pop(context, slot),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppTheme.primary
-                          : isPast
-                              ? AppTheme.bgSurface
-                              : AppTheme.bgSurface,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: isSelected
-                            ? AppTheme.primary
-                            : isPast
-                                ? AppTheme.border
-                                : AppTheme.border,
-                      ),
-                    ),
-                    child: Center(
-                      child: Text(
-                        '${slot.hour.toString().padLeft(2, '0')}:${slot.minute.toString().padLeft(2, '0')}',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 13,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                          color: isSelected
-                              ? Colors.white
-                              : isPast
-                                  ? AppTheme.textMuted
-                                  : AppTheme.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          );
+              return Padding(
+                padding: const EdgeInsets.all(16),
+                child: FreeSlotsGrid(
+                  data: data,
+                  current: current,
+                  selectedDate: selectedDate,
+                  maxHeight: MediaQuery.of(context).size.height * 0.5,
+                ),
+              );
             },
           ),
 
