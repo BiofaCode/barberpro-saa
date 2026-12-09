@@ -103,7 +103,7 @@ class FreeSlots {
     final busy = <List<int>>[];
     for (final b in bookings) {
       if (b.id == excludeBookingId) continue;
-      if (b.status == BookingStatus.cancelled) continue;
+      if (b.status == BookingStatus.cancelled || b.status == BookingStatus.noShow) continue;
       if (b.dateTime.year != day.year || b.dateTime.month != day.month || b.dateTime.day != day.day) continue;
       if (otherEmployee(b.employeeId)) continue;
       final s = b.dateTime.hour * 60 + b.dateTime.minute;

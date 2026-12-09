@@ -505,6 +505,23 @@ class ApiService {
     return false;
   }
 
+  /// Marque (ou retire) « Arrivé en retard » sur un RDV.
+  static Future<bool> setBookingLate(String bookingId, bool late) async {
+    if (_salonId == null) return false;
+    try {
+      final res = await _put(
+        Uri.parse('$_url/api/pro/salon/$_salonId/bookings/$bookingId'),
+        headers: _authHeaders,
+        body: jsonEncode({'late': late}),
+      );
+      final data = jsonDecode(res.body);
+      return data['success'] == true;
+    } catch (e) {
+      debugPrint('API Error (setBookingLate): $e');
+    }
+    return false;
+  }
+
   static Future<bool> rescheduleBooking(String bookingId, String date, String time) async {
     if (_salonId == null) return false;
     try {

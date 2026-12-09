@@ -202,6 +202,7 @@ class BookingCard extends StatelessWidget {
       case BookingStatus.completed:
         return AppTheme.success;
       case BookingStatus.cancelled:
+      case BookingStatus.noShow:
         return AppTheme.error;
     }
   }
