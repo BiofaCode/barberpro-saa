@@ -11,6 +11,18 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
 `claude/beautiful-edison-u9lm2z`, en PR à fusionner. Tests : **230 Jest + 9 Flutter**, verts en CI (GitHub Actions,
 `.github/workflows/tests.yml`, sur chaque PR et push sur `main`).
 
+### Fait le 9 décembre 2026 (branche `claude/project-thread-6oemor`) — créneaux site = app
+- Retour de Divio (Da Cutzz) : l'app proposait des heures toutes les 15 min que le site ne
+  proposait pas. Cause : le site applique « pas » + « trou minimum » (Da Cutzz : 45 / 45),
+  l'app non. Maintenant **un seul calcul côté serveur** (`daySlots` dans `server.js`, grille de
+  `website/js/slots.js`) : `GET /api/salon/:slug/available-slots?service=…` renvoie `slots`
+  (le site les affiche) et `GET /api/pro/salon/:salonId/free-slots` pour l'app.
+- La grille repart de la fin de chaque RDV / de la pause (plus de 11:00/11:15 après un RDV
+  fini à 10:45). L'app montre à part, en gris, les « autres heures libres » (qui laissent un
+  trou) pour les exceptions.
+- Sans employé choisi sur le site, tous les RDV comptent (comme `hasConflict` à la réservation).
+- Nécessite une nouvelle version de l'app (TestFlight) pour la partie app.
+
 ### Fait le 11 novembre 2026 (branche `claude/beautiful-edison-u9lm2z`, PR à fusionner)
 - **Nom du salon comme expéditeur des SMS** (`sms.js` `smsSenderName` / `senderFor`) :
   activé par `TWILIO_ALPHA_SENDER=true` dans Render (désactivé par défaut = rien ne change).

@@ -949,15 +949,18 @@ async function renderBmTimeSlots() {
   ).join('');
 
   // Fetch taken + blocked slots from server
-  let takenSlots = [], blockedSlots = [];
+  let takenSlots = [], blockedSlots = [], serverSlots = null;
   try {
     const dateStr = localDateStr(bmState.date);
     const empId = bmState.employee?.id || '';
-    const r = await fetch(`/api/salon/${SALON_DATA.slug}/available-slots?date=${dateStr}&employeeId=${encodeURIComponent(empId)}`);
+    const svc = bmState.service?.name || '';
+    const r = await fetch(`/api/salon/${SALON_DATA.slug}/available-slots?date=${dateStr}&employeeId=${encodeURIComponent(empId)}&service=${encodeURIComponent(svc)}`);
     if (r.ok) {
       const d = await r.json();
       takenSlots = d.data?.takenSlots || [];
       blockedSlots = d.data?.blockedSlots || [];
+      // Liste calculée par le serveur (même calcul que l'app du salon).
+      if (Array.isArray(d.data?.slots)) serverSlots = d.data.slots;
     }
   } catch (e) { /* fallback: show all slots */ }
 
@@ -971,7 +974,7 @@ async function renderBmTimeSlots() {
   const serviceDuration = bmState.service?.duration || 30;
 
   const bs = SALON_DATA?.bookingSettings || {};
-  const slots = window.KrenoSlots.computeSlots({
+  const slots = serverSlots || window.KrenoSlots.computeSlots({
     open: hours.open, close: hours.close,
     duration: serviceDuration,
     interval: bs.slotInterval || 30,

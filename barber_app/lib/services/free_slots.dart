@@ -7,14 +7,26 @@ import 'api_service.dart';
 
 /// Heures libres d'un jour, pour la création manuelle et la reprogrammation.
 ///
-/// Même règle que le serveur (`hasConflict`) : pendant les horaires du salon,
-/// sans chevaucher un RDV actif ni un blocage, et pas dans le passé.
-/// Pas du salon (`bookingSettings.slotInterval`, 15 min par défaut)
-/// + l'heure pile après chaque RDV pour pouvoir enchaîner.
+/// Calculées par le serveur (`GET /free-slots`) avec EXACTEMENT les mêmes
+/// règles que la réservation en ligne : horaires, pause, RDV, blocages,
+/// pas du salon et « trou minimum » (Réglages → Réservation en ligne).
+/// - [slots]  : les heures proposées aussi aux clients sur le site ;
+/// - [others] : les autres heures libres (toutes les 15 min) qui laisseraient
+///   un petit trou — affichées à part, pour les exceptions.
+/// Si le serveur ne répond pas, calcul local de secours (sans trou minimum).
 class FreeSlots {
   final List<TimeOfDay> slots;
+  final List<TimeOfDay> others;
   final bool closed;
-  const FreeSlots(this.slots, {this.closed = false});
+  const FreeSlots(this.slots, {this.closed = false, this.others = const []});
+
+  static List<TimeOfDay> _parseTimes(Object? raw) => raw is List
+      ? raw
+          .map(_toMin)
+          .where((m) => m >= 0)
+          .map((m) => TimeOfDay(hour: m ~/ 60, minute: m % 60))
+          .toList()
+      : <TimeOfDay>[];
 
   static const _days = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
@@ -25,6 +37,31 @@ class FreeSlots {
   }
 
   static Future<FreeSlots> load({
+    required DateTime day,
+    required int durationMin,
+    String? employeeId,
+    String? excludeBookingId,
+  }) async {
+    final dateStr = DateFormat('yyyy-MM-dd').format(day);
+    final server = await ApiService.getFreeSlots(
+      date: dateStr,
+      duration: durationMin <= 0 ? 30 : durationMin,
+      employeeId: employeeId,
+      excludeBookingId: excludeBookingId,
+    );
+    if (server != null && server['slots'] is List) {
+      return FreeSlots(
+        _parseTimes(server['slots']),
+        others: _parseTimes(server['others']),
+        closed: server['closed'] == true,
+      );
+    }
+    return _loadLocal(
+        day: day, durationMin: durationMin, employeeId: employeeId, excludeBookingId: excludeBookingId);
+  }
+
+  /// Secours hors ligne / ancien serveur.
+  static Future<FreeSlots> _loadLocal({
     required DateTime day,
     required int durationMin,
     String? employeeId,
@@ -85,11 +122,11 @@ class FreeSlots {
     final isToday = day.year == now.year && day.month == now.month && day.day == now.day;
     final nowMin = now.hour * 60 + now.minute;
     final dur = durationMin <= 0 ? 30 : durationMin;
-    // Même pas que le site (Réglages → Réservation en ligne), sinon 15 min.
+    // Même pas que le site (Réglages → Réservation en ligne), sinon 30 min.
     final bs = salon?['bookingSettings'];
     final rawStep = bs is Map ? bs['slotInterval'] : null;
     final parsed = rawStep is num ? rawStep.toInt() : int.tryParse('${rawStep ?? ''}');
-    final step = (parsed != null && parsed >= 5 && parsed <= 120) ? parsed : 15;
+    final step = (parsed != null && parsed >= 5 && parsed <= 120) ? parsed : 30;
     final starts = <int>{};
     for (int t = open; t + dur <= close; t += step) {
       starts.add(t);
@@ -138,6 +175,108 @@ class NoSlotsNotice extends StatelessWidget {
             textAlign: TextAlign.center,
             style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textSecondary)),
       ]),
+    );
+  }
+}
+
+/// Grille des heures libres : d'abord celles du site, puis (à part, en gris)
+/// les autres heures libres qui laisseraient un petit trou dans le planning.
+class FreeSlotsGrid extends StatelessWidget {
+  final FreeSlots data;
+  final TimeOfDay current;
+  final DateTime selectedDate;
+  final double maxHeight;
+  const FreeSlotsGrid({
+    super.key,
+    required this.data,
+    required this.current,
+    required this.selectedDate,
+    required this.maxHeight,
+  });
+
+  Widget _grid(BuildContext context, List<TimeOfDay> times, {required bool muted}) {
+    final now = DateTime.now();
+    final isToday = selectedDate.year == now.year &&
+        selectedDate.month == now.month &&
+        selectedDate.day == now.day;
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 2.2,
+      ),
+      itemCount: times.length,
+      itemBuilder: (ctx, i) {
+        final slot = times[i];
+        final isSelected = slot.hour == current.hour && slot.minute == current.minute;
+        final isPast = isToday &&
+            DateTime(now.year, now.month, now.day, slot.hour, slot.minute).isBefore(now);
+        return GestureDetector(
+          onTap: isPast ? null : () => Navigator.pop(context, slot),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? AppTheme.primary
+                  : muted
+                      ? Colors.transparent
+                      : AppTheme.bgSurface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: isSelected ? AppTheme.primary : AppTheme.border),
+            ),
+            child: Center(
+              child: Text(
+                '${slot.hour.toString().padLeft(2, '0')}:${slot.minute.toString().padLeft(2, '0')}',
+                style: GoogleFonts.dmSans(
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected
+                      ? Colors.white
+                      : (isPast || muted)
+                          ? AppTheme.textMuted
+                          : AppTheme.textPrimary,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasMain = data.slots.isNotEmpty;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (hasMain) _grid(context, data.slots, muted: false),
+            if (!hasMain)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('Aucune heure sans trou ce jour-là.',
+                    style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textSecondary)),
+              ),
+            if (data.others.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text('Autres heures libres',
+                  style: GoogleFonts.dmSans(
+                      fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+              const SizedBox(height: 2),
+              Text('Pas proposées aux clients : elles laisseraient un petit trou.',
+                  style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+              const SizedBox(height: 10),
+              _grid(context, data.others, muted: true),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
