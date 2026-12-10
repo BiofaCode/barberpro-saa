@@ -329,6 +329,14 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
 
   void _onClientSearchChanged(String value) {
     _searchTimer?.cancel();
+    // Le nom a été modifié après avoir choisi un client : ce n'est plus lui.
+    // On oublie son téléphone / e-mail, sinon le RDV serait rattaché à
+    // l'ancien client (le serveur reconnaît un client par son téléphone).
+    if (_selectedClient != null && value.trim() != (_selectedClient!['name'] ?? '')) {
+      _selectedClient = null;
+      _phoneCtrl.clear();
+      _emailCtrl.clear();
+    }
     if (value.length < 2) {
       setState(() {
         _clientResults = [];
@@ -348,6 +356,10 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
       });
     });
   }
+
+  /// Nom tapé qui ne correspond à aucun client choisi dans la liste.
+  bool get _isNewClient =>
+      _selectedClient == null && _clientSearchCtrl.text.trim().length >= 2 && !_searchingClients;
 
   void _selectClient(Map<String, dynamic> client) {
     setState(() {
@@ -651,6 +663,21 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                             const SizedBox(height: 4),
                             _buildClientResultsList(),
                           ],
+                          if (_isNewClient) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Icon(Icons.person_add_alt_1_rounded, size: 16, color: AppTheme.primary),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Nouveau client : il sera créé avec le rendez-vous.',
+                                    style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.primary),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 12),
                           _buildTextField(
                             controller: _phoneCtrl,
@@ -704,7 +731,7 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
         onChanged: _onClientSearchChanged,
         style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textPrimary),
         decoration: InputDecoration(
-          hintText: 'Rechercher un client…',
+          hintText: 'Nom du client (existant ou nouveau)',
           hintStyle: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted),
           prefixIcon: Icon(Icons.search_rounded, size: 20, color: AppTheme.textMuted),
           suffixIcon: _searchingClients
