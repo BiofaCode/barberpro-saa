@@ -1,288 +1,127 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr-CH">
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Prenez rendez-vous en ligne. Réservation rapide, disponible 24h/24.">
   <meta name="author" content="Kreno">
+  <meta name="theme-color" content="#0a0a0f">
   <title>Réservation en ligne</title>
-  <link rel="canonical" href="https://kreno.ch/book">
-  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css?v=6">
+  <link rel="stylesheet" href="css/site.css?v=1">
   <link rel="icon" id="faviconLink" href="/saas/img/favicon.svg" type="image/svg+xml">
 </head>
 
 <body>
-  <!-- Navigation -->
-  <nav class="navbar" id="navbar">
-    <div class="nav-logo">
-      <div class="nav-logo-icon">✂️</div>
-      <div class="nav-logo-text">Salon<span>Pro</span></div>
-    </div>
-    <div class="nav-links" id="navLinks">
-      <a href="#services">Services</a>
-      <a href="#gallery">Galerie</a>
+  <a class="skip-link" href="#services">Aller aux prestations</a>
+
+  <!-- Barre du haut -->
+  <header class="navbar" id="navbar">
+    <a class="nav-logo" href="#top" aria-label="Haut de la page">
+      <span class="nav-logo-icon" aria-hidden="true"></span>
+      <span class="nav-logo-text"></span>
+    </a>
+    <nav class="nav-links" id="navLinks" aria-label="Sections">
+      <a href="#services">Tarifs</a>
+      <a href="#team">Équipe</a>
       <a href="#testimonials">Avis</a>
-      <a href="#contact">Contact</a>
+      <a href="#contact">Accès &amp; horaires</a>
       <a href="javascript:void(0)" onclick="openMyBookings()">Mes RDV</a>
-      <a href="javascript:void(0)" class="btn btn-primary nav-cta" onclick="openBooking()">Prendre RDV</a>
-    </div>
-    <div class="nav-hamburger" id="navHamburger">
-      <span></span>
-      <span></span>
-      <span></span>
-    </div>
-  </nav>
+    </nav>
+    <button type="button" class="btn btn-primary nav-cta" onclick="openBooking()">Réserver</button>
+    <button type="button" class="nav-hamburger" id="navHamburger" aria-label="Menu" aria-controls="navLinks">
+      <span></span><span></span><span></span>
+    </button>
+  </header>
 
-  <!-- Hero Section -->
-  <section class="hero" id="hero">
-    <div class="hero-bg">
-      <div class="hero-bg-overlay"></div>
-      <div class="hero-particles" id="heroParticles"></div>
-    </div>
-    <div class="hero-content hero-grid">
-      <div class="hero-text">
-        <div class="hero-badge" id="heroBadge">
-          <span class="pulse"></span>
-          Prêt à vous accueillir
-        </div>
-        <h1>L'Art du <span class="highlight">Style</span> & de la Beauté</h1>
-        <p class="hero-description">
-          Découvrez une expérience unique. Des soins sur-mesure,
-          des prestations premium et un service d'exception dans un cadre moderne et raffiné.
-        </p>
-        <div class="hero-actions">
-          <a href="javascript:void(0)" class="btn btn-primary" onclick="openBooking()">
-            📅 Réserver Maintenant
-          </a>
-          <a href="#services" class="btn btn-outline">
-            Nos Services →
-          </a>
-        </div>
-        <div class="hero-stats" id="heroStatsBlock" style="display:none">
-          <div class="hero-stat">
-            <div class="hero-stat-number" id="heroStat1Value" data-count="2500">0</div>
-            <div class="hero-stat-label" id="heroStat1Label">Clients satisfaits</div>
+  <main id="top">
+    <!-- En-tête du salon -->
+    <section class="hero" id="hero">
+      <div class="hero-content">
+        <div class="hero-text">
+          <p class="hero-eyebrow" id="heroEyebrow"></p>
+          <h1 id="heroName">Réservation en ligne</h1>
+          <p class="hero-description"></p>
+          <p class="hero-badge" id="heroBadge" aria-live="polite"></p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-primary btn-lg" onclick="openBooking()">Réserver en ligne</button>
+            <a class="btn btn-outline btn-lg" id="heroCall" href="#" hidden>Appeler</a>
           </div>
-          <div class="hero-stat">
-            <div class="hero-stat-number" id="heroStat2Value" data-count="8">0</div>
-            <div class="hero-stat-label" id="heroStat2Label">Années d'expérience</div>
-          </div>
-          <div class="hero-stat">
-            <div class="hero-stat-number" id="heroStat3Value" data-count="15">0</div>
-            <div class="hero-stat-label" id="heroStat3Label">Services uniques</div>
+          <ul class="hero-facts" id="heroFacts"></ul>
+          <div class="hero-stats" id="heroStatsBlock" style="display:none">
+            <div class="hero-stat"><span class="hero-stat-number" id="heroStat1Value" data-count="0">0</span> <span class="hero-stat-label" id="heroStat1Label"></span></div>
+            <div class="hero-stat"><span class="hero-stat-number" id="heroStat2Value" data-count="0">0</span> <span class="hero-stat-label" id="heroStat2Label"></span></div>
+            <div class="hero-stat"><span class="hero-stat-number" id="heroStat3Value" data-count="0">0</span> <span class="hero-stat-label" id="heroStat3Label"></span></div>
           </div>
         </div>
+        <figure class="hero-media" id="heroMedia" hidden>
+          <img class="hero-media-image" id="heroBgImage" src="" alt="" fetchpriority="high" decoding="async">
+        </figure>
       </div>
-      <div class="hero-media" id="heroMedia">
-        <img class="hero-media-image" id="heroBgImage" src="" alt="" style="display:none">
-        <div class="hero-media-fallback" id="heroMediaFallback">
-          <span class="hero-media-icon" id="heroMediaIcon">✨</span>
-        </div>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Services Section -->
-  <section class="services" id="services">
-    <div class="reveal">
-      <span class="section-badge">Nos prestations</span>
-      <h2 class="section-title">Des Services d'Exception</h2>
-      <p class="section-subtitle">Chaque coupe est une œuvre d'art. Nous offrons une gamme complète de services pour
-        révéler le meilleur de vous-même.</p>
-    </div>
-    <div class="services-grid">
-      <div class="service-card reveal">
-        <div class="service-icon">✂️</div>
-        <h3>Coupe Classique</h3>
-        <p>Une coupe précise et élégante, adaptée à la forme de votre visage et à votre style personnel.</p>
-        <div class="service-meta">
-          <span class="service-price">25 CHF</span>
-          <span class="service-duration">⏱ 30 min</span>
-        </div>
-        <button class="service-book-btn" onclick="openBooking()" type="button">Réserver →</button>
+    <!-- Prestations & tarifs -->
+    <section class="section services" id="services" aria-labelledby="servicesTitle">
+      <div class="section-head">
+        <h2 class="section-title" id="servicesTitle">Prestations &amp; tarifs</h2>
+        <p class="section-note" id="servicesNote">Touchez une prestation pour réserver.</p>
       </div>
-      <div class="service-card reveal">
-        <div class="service-icon">🪒</div>
-        <h3>Taille de Barbe</h3>
-        <p>Sculpture et entretien de votre barbe avec des produits haut de gamme pour un résultat impeccable.</p>
-        <div class="service-meta">
-          <span class="service-price">15 CHF</span>
-          <span class="service-duration">⏱ 20 min</span>
-        </div>
-        <button class="service-book-btn" onclick="openBooking()" type="button">Réserver →</button>
-      </div>
-      <div class="service-card reveal">
-        <div class="service-icon">💎</div>
-        <h3>Pack Premium</h3>
-        <p>Coupe + taille de barbe + soin du visage. L'expérience complète pour les hommes exigeants.</p>
-        <div class="service-meta">
-          <span class="service-price">55 CHF</span>
-          <span class="service-duration">⏱ 60 min</span>
-        </div>
-        <button class="service-book-btn" onclick="openBooking()" type="button">Réserver →</button>
-      </div>
-      <div class="service-card reveal">
-        <div class="service-icon">🎨</div>
-        <h3>Coloration</h3>
-        <p>Transformez votre look avec une coloration professionnelle, naturelle ou audacieuse selon vos envies.</p>
-        <div class="service-meta">
-          <span class="service-price">40 CHF</span>
-          <span class="service-duration">⏱ 45 min</span>
-        </div>
-        <button class="service-book-btn" onclick="openBooking()" type="button">Réserver →</button>
-      </div>
-      <div class="service-card reveal">
-        <div class="service-icon">🧴</div>
-        <h3>Soin Capillaire</h3>
-        <p>Traitement profond pour revitaliser vos cheveux. Hydratation, nutrition et brillance retrouvées.</p>
-        <div class="service-meta">
-          <span class="service-price">30 CHF</span>
-          <span class="service-duration">⏱ 35 min</span>
-        </div>
-        <button class="service-book-btn" onclick="openBooking()" type="button">Réserver →</button>
-      </div>
-      <div class="service-card reveal">
-        <div class="service-icon">👶</div>
-        <h3>Coupe Enfant</h3>
-        <p>Une coupe adaptée aux plus jeunes dans une ambiance détendue et ludique. Moins de 12 ans.</p>
-        <div class="service-meta">
-          <span class="service-price">18 CHF</span>
-          <span class="service-duration">⏱ 25 min</span>
-        </div>
-        <button class="service-book-btn" onclick="openBooking()" type="button">Réserver →</button>
-      </div>
-    </div>
-  </section>
+      <ul class="price-list services-grid" id="priceList"></ul>
+    </section>
 
-  <!-- Gallery Section -->
-  <section class="gallery" id="gallery" style="display:none">
-    <div class="reveal">
-      <span class="section-badge">Notre travail</span>
-      <h2 class="section-title">La Galerie</h2>
-      <p class="section-subtitle">Découvrez nos réalisations et laissez-vous inspirer par notre savoir-faire.</p>
-    </div>
-    <div class="gallery-grid reveal">
-      <div class="gallery-item" id="gallery-1">
-        <div
-          style="width:100%;height:100%;background:linear-gradient(135deg,#2a2015,#1a1510);display:flex;align-items:center;justify-content:center;font-size:3rem">
-          ✂️</div>
-        <div class="gallery-item-overlay"><span>Coupe Fade</span></div>
+    <!-- Équipe -->
+    <section class="section team" id="team" aria-labelledby="teamTitle" hidden>
+      <div class="section-head">
+        <h2 class="section-title" id="teamTitle">L'équipe</h2>
+        <p class="section-note">Choisissez avec qui prendre rendez-vous.</p>
       </div>
-      <div class="gallery-item" id="gallery-2">
-        <div
-          style="width:100%;height:100%;background:linear-gradient(135deg,#1a1510,#0d0d0d);display:flex;align-items:center;justify-content:center;font-size:3rem">
-          🪒</div>
-        <div class="gallery-item-overlay"><span>Barbe Sculptée</span></div>
-      </div>
-      <div class="gallery-item" id="gallery-3">
-        <div
-          style="width:100%;height:100%;background:linear-gradient(135deg,#15201a,#0d0d0d);display:flex;align-items:center;justify-content:center;font-size:3rem">
-          💈</div>
-        <div class="gallery-item-overlay"><span>Style Classique</span></div>
-      </div>
-      <div class="gallery-item" id="gallery-4">
-        <div
-          style="width:100%;height:100%;background:linear-gradient(135deg,#201a15,#0d0d0d);display:flex;align-items:center;justify-content:center;font-size:3rem">
-          💎</div>
-        <div class="gallery-item-overlay"><span>Pack Premium</span></div>
-      </div>
-      <div class="gallery-item" id="gallery-5">
-        <div
-          style="width:100%;height:100%;background:linear-gradient(135deg,#151a20,#0d0d0d);display:flex;align-items:center;justify-content:center;font-size:3rem">
-          🎨</div>
-        <div class="gallery-item-overlay"><span>Coloration</span></div>
-      </div>
-    </div>
-  </section>
+      <ul class="team-grid" id="teamGrid"></ul>
+    </section>
 
-
-  <!-- Booking CTA Section (replaces inline booking) -->
-  <section class="booking-cta-section" id="booking">
-    <div class="reveal">
-      <div style="text-align:center;margin-bottom:var(--space-xl)">
-        <span class="section-badge">Réservation</span>
-        <h2 class="section-title">Réservez Votre Rendez-Vous</h2>
-        <p class="section-subtitle">Simple, rapide et confirmé instantanément. Votre professionnel vous attend.</p>
+    <!-- Galerie -->
+    <section class="section gallery" id="gallery" aria-labelledby="galleryTitle" style="display:none">
+      <div class="section-head">
+        <h2 class="section-title" id="galleryTitle">Réalisations</h2>
       </div>
-    </div>
-    <div class="booking-cta-card reveal" onclick="openBooking()">
-      <div class="bcc-top">
-        <div class="bcc-icon">📅</div>
-        <div class="bcc-badge">Disponible 24h/24</div>
-      </div>
-      <h3>Prendre Rendez-Vous</h3>
-      <p>Choisissez votre prestation, la date et l'heure qui vous conviennent. Confirmation instantanée par email.</p>
-      <button class="btn btn-primary bcc-btn" type="button">✂️ Réserver Maintenant</button>
-    </div>
-  </section>
+      <div class="gallery-grid"></div>
+    </section>
 
-  <!-- Testimonials Section -->
-  <section class="testimonials" id="testimonials" style="display:none">
-    <div class="reveal">
-      <span class="section-badge">Témoignages</span>
-      <h2 class="section-title">Ce Que Disent Nos Clients</h2>
-      <p class="section-subtitle">La satisfaction de nos clients est notre plus grande fierté.</p>
-    </div>
-    <div class="testimonials-grid">
-      <!-- Populated dynamically by app.js from approvedReviews + salon.testimonials -->
-    </div>
-    <div class="testimonials-dots" id="testimonialsDots"></div>
-  </section>
-
-
-
-
-  <!-- Footer -->
-  <footer class="footer" id="contact">
-    <div class="footer-grid">
-      <div class="footer-brand">
-        <div class="nav-logo" style="margin-bottom:var(--space-md)">
-          <div class="nav-logo-icon">✂️</div>
-          <div class="nav-logo-text">Salon<span>Pro</span></div>
-        </div>
-        <p>Votre salon premium. Excellence et savoir-faire depuis 2018. Réservez en ligne et profitez d'un
-          service d'exception.</p>
-        <div class="footer-social">
-          <a href="#" aria-label="Instagram">📸</a>
-          <a href="#" aria-label="Facebook">👥</a>
-          <a href="#" aria-label="Twitter">🐦</a>
-          <a href="#" aria-label="TikTok">🎵</a>
-        </div>
+    <!-- Avis -->
+    <section class="section testimonials" id="testimonials" aria-labelledby="testimonialsTitle" style="display:none">
+      <div class="section-head">
+        <h2 class="section-title" id="testimonialsTitle">Avis clients</h2>
+        <p class="section-note" id="reviewsNote"></p>
       </div>
-      <div class="footer-column" id="footerServices">
-        <h4>Services</h4>
-        <ul>
-          <li><a href="#services">Coupe Classique</a></li>
-          <li><a href="#services">Taille de Barbe</a></li>
-          <li><a href="#services">Pack Premium</a></li>
-          <li><a href="#services">Coloration</a></li>
-          <li><a href="#services">Soin Capillaire</a></li>
-        </ul>
+      <div class="testimonials-grid"></div>
+      <div class="testimonials-dots" id="testimonialsDots"></div>
+    </section>
+
+    <!-- Accès, horaires, contact -->
+    <section class="section infos" id="contact" aria-labelledby="infosTitle">
+      <div class="section-head">
+        <h2 class="section-title" id="infosTitle">Accès &amp; horaires</h2>
       </div>
-      <div class="footer-column" id="footerHours">
-        <h4>Horaires</h4>
-        <ul>
-          <li><a href="#">Lun - Ven : 9h - 19h</a></li>
-          <li><a href="#">Samedi : 9h - 18h</a></li>
-          <li><a href="#">Dimanche : Fermé</a></li>
-        </ul>
+      <div class="infos-grid">
+        <div class="infos-block" id="infosAddress" hidden></div>
+        <div class="infos-block" id="infosHours" hidden></div>
+        <div class="infos-block" id="infosContact" hidden></div>
       </div>
-      <div class="footer-column" id="footerContact">
-        <h4>Contact</h4>
-        <ul>
-          <li><a href="tel:+33612345678">📞 06 12 34 56 78</a></li>
-          <li><a href="mailto:contact@kreno.ch">✉️ contact@kreno.ch</a></li>
-          <li><a href="#">📍 12 Rue du Style, Paris</a></li>
-        </ul>
-      </div>
-    </div>
+      <p class="infos-closed" id="infosClosed" hidden></p>
+    </section>
+  </main>
+
+  <footer class="footer">
     <div class="footer-bottom">
-      <p id="footerSalonName">© 2026 Salon. Tous droits réservés.</p>
-      <p id="poweredByKreno">
-        <a href="https://kreno.ch/privacy" target="_blank" rel="noopener" class="footer-powered">Confidentialité</a>
-        &nbsp;·&nbsp;
-        <a href="https://kreno.ch" target="_blank" rel="noopener" class="footer-powered">Propulsé par Kreno</a>
+      <p id="footerSalonName"></p>
+      <p class="footer-social" style="display:none"></p>
+      <p class="footer-links">
+        <a href="javascript:void(0)" onclick="openMyBookings()">Mes rendez-vous</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://kreno.ch/privacy" target="_blank" rel="noopener">Confidentialité</a>
+        <span id="poweredByKreno"><span aria-hidden="true">·</span>
+          <a href="https://kreno.ch" target="_blank" rel="noopener" class="footer-powered">Réservation par Kreno</a></span>
       </p>
     </div>
   </footer>
@@ -291,14 +130,12 @@
        BOOKING MODAL (Popup)
        ============================================ -->
   <div class="booking-modal-overlay" id="bookingModal">
-    <div class="booking-modal">
+    <div class="booking-modal" role="dialog" aria-modal="true" aria-labelledby="bmTitle">
       <div class="booking-modal-header">
-        <h3>📅 Réserver un rendez-vous</h3>
-        <button class="booking-modal-close" onclick="closeBooking()">✕</button>
+        <h3 id="bmTitle">Réserver un rendez-vous</h3>
+        <button type="button" class="booking-modal-close" onclick="closeBooking()" aria-label="Fermer">✕</button>
       </div>
-
       <div class="booking-modal-steps" id="bmStepsBar"></div>
-
       <div class="booking-modal-body" id="bookingModalBody">
         <!-- Step: Employee (dynamic, only shown if team > 1) -->
         <div class="bm-section" data-section="employee" style="display:none">
@@ -317,9 +154,9 @@
           <h4>Choisissez la date et l'heure</h4>
           <div class="bm-calendar">
             <div class="bm-cal-header">
-              <button class="bm-cal-nav" id="bmCalPrev">◀</button>
-              <span id="bmCalMonth"></span>
-              <button class="bm-cal-nav" id="bmCalNext">▶</button>
+              <button type="button" class="bm-cal-nav" id="bmCalPrev" aria-label="Mois précédent">◀</button>
+              <span id="bmCalMonth" aria-live="polite"></span>
+              <button type="button" class="bm-cal-nav" id="bmCalNext" aria-label="Mois suivant">▶</button>
             </div>
             <div class="bm-cal-grid" id="bmCalGrid">
               <div class="bm-cal-dayname">Lu</div>
@@ -332,52 +169,54 @@
             </div>
           </div>
           <div class="bm-timeslots" id="bmTimeSlots" style="display:none">
-            <h4>Créneaux disponibles</h4>
+            <h4>Heures disponibles</h4>
             <div class="bm-timeslots-grid" id="bmTimeSlotsGrid"></div>
           </div>
         </div>
 
         <!-- Step: Info -->
         <div class="bm-section" data-section="info">
-          <h4>Vos informations</h4>
+          <h4>Vos coordonnées</h4>
           <div class="bm-form-row">
             <div class="bm-form-group">
-              <label>Prénom *</label>
-              <input type="text" id="bmFirstName" placeholder="Votre prénom" class="bm-input" autocomplete="given-name" autocapitalize="words">
+              <label for="bmFirstName">Prénom *</label>
+              <input type="text" id="bmFirstName" placeholder="Votre prénom" class="bm-input" autocomplete="given-name" autocapitalize="words" required>
             </div>
             <div class="bm-form-group">
-              <label>Nom *</label>
-              <input type="text" id="bmLastName" placeholder="Votre nom" class="bm-input" autocomplete="family-name" autocapitalize="words">
+              <label for="bmLastName">Nom *</label>
+              <input type="text" id="bmLastName" placeholder="Votre nom" class="bm-input" autocomplete="family-name" autocapitalize="words" required>
             </div>
           </div>
           <div class="bm-form-row">
             <div class="bm-form-group">
-              <label>Email *</label>
-              <input type="email" id="bmEmail" placeholder="votre@email.com" class="bm-input" autocomplete="email" autocapitalize="off">
+              <label for="bmEmail">Email *</label>
+              <input type="email" id="bmEmail" placeholder="votre@email.com" class="bm-input" autocomplete="email" autocapitalize="off" inputmode="email" required>
             </div>
             <div class="bm-form-group">
-              <label>Téléphone *</label>
-              <input type="tel" id="bmPhone" placeholder="079 123 45 67" class="bm-input" autocomplete="tel" inputmode="tel">
+              <label for="bmPhone">Téléphone *</label>
+              <input type="tel" id="bmPhone" placeholder="079 123 45 67" class="bm-input" autocomplete="tel" inputmode="tel" required>
             </div>
           </div>
           <div class="bm-form-group">
-            <label>Notes (optionnel)</label>
-            <textarea id="bmNotes" rows="3" placeholder="Des préférences particulières..." class="bm-input"></textarea>
+            <label for="bmNotes">Remarque (facultatif)</label>
+            <textarea id="bmNotes" rows="3" placeholder="Une précision pour le salon ?" class="bm-input"></textarea>
           </div>
+          <p class="bm-privacy">Vos coordonnées servent uniquement à confirmer et rappeler ce rendez-vous.
+            <a href="https://kreno.ch/privacy" target="_blank" rel="noopener">Confidentialité</a></p>
         </div>
 
         <!-- Step: Confirmation -->
         <div class="bm-section" data-section="confirm">
           <h4>Récapitulatif</h4>
           <div class="bm-recap">
-            <div class="bm-recap-row"><span>Service</span><strong id="bmConfService">-</strong></div>
+            <div class="bm-recap-row"><span>Prestation</span><strong id="bmConfService">-</strong></div>
             <div class="bm-recap-row"><span>Date</span><strong id="bmConfDate">-</strong></div>
             <div class="bm-recap-row"><span>Heure</span><strong id="bmConfTime">-</strong></div>
             <div class="bm-recap-row"><span>Durée</span><strong id="bmConfDuration">-</strong></div>
-            <div class="bm-recap-row"><span>Client</span><strong id="bmConfName">-</strong></div>
+            <div class="bm-recap-row"><span>Nom</span><strong id="bmConfName">-</strong></div>
             <div class="bm-recap-row"><span>Email</span><strong id="bmConfEmail">-</strong></div>
             <div class="bm-recap-row"><span>Téléphone</span><strong id="bmConfPhone">-</strong></div>
-            <div class="bm-recap-row bm-recap-total"><span>Total</span><strong id="bmConfTotal">-</strong></div>
+            <div class="bm-recap-row bm-recap-total"><span>Prix</span><strong id="bmConfTotal">-</strong></div>
           </div>
         </div>
       </div>
@@ -386,9 +225,9 @@
       <div id="bmSuccessView" style="display:none;flex:1;align-items:center;justify-content:center;overflow-y:auto;-webkit-overflow-scrolling:touch"></div>
 
       <div class="booking-modal-footer">
-        <button class="btn btn-ghost" id="bmPrev" style="display:none" onclick="bmPrevStep()">← Retour</button>
+        <button type="button" class="btn btn-ghost" id="bmPrev" style="display:none" onclick="bmPrevStep()">← Retour</button>
         <div></div>
-        <button class="btn btn-primary" id="bmNext" onclick="bmNextStep()">Suivant →</button>
+        <button type="button" class="btn btn-primary" id="bmNext" onclick="bmNextStep()">Suivant →</button>
       </div>
     </div>
   </div>
@@ -397,48 +236,50 @@
        MY BOOKINGS MODAL (Popup)
        ============================================ -->
   <div class="booking-modal-overlay" id="myBookingsModal">
-    <div class="booking-modal" style="max-height:80vh; overflow-y:auto;">
+    <div class="booking-modal" role="dialog" aria-modal="true" aria-labelledby="mbTitle" style="max-height:80vh; overflow-y:auto;">
       <div class="booking-modal-header">
-        <h3 style="margin:0; font-family:var(--font-heading); font-size:1.5rem">Mes Rendez-vous</h3>
-        <button class="booking-modal-close" onclick="closeMyBookings()">✕</button>
+        <h3 id="mbTitle">Mes rendez-vous</h3>
+        <button type="button" class="booking-modal-close" onclick="closeMyBookings()" aria-label="Fermer">✕</button>
       </div>
 
       <div class="booking-modal-body" style="padding:var(--space-xl)">
         <!-- Step 1: Email Lookup -->
         <div id="mbLookupView">
           <p style="color:var(--color-text-secondary); margin-bottom:var(--space-md)">
-            Entrez l'adresse email utilisée lors de votre réservation pour recevoir un code d'accès sécurisé.
+            Entrez l'adresse email utilisée lors de votre réservation pour recevoir un code d'accès.
           </p>
           <div class="bm-form-group">
-            <input type="email" id="mbEmail" placeholder="votre@email.com" class="bm-input"
+            <label for="mbEmail" class="visually-hidden">Email</label>
+            <input type="email" id="mbEmail" placeholder="votre@email.com" class="bm-input" autocomplete="email" inputmode="email"
               onkeydown="if(event.key==='Enter') requestMyBookingsOtp()">
           </div>
-          <button class="btn btn-primary" style="width:100%" onclick="requestMyBookingsOtp()" id="mbLookupBtn">Recevoir
+          <button type="button" class="btn btn-primary" style="width:100%" onclick="requestMyBookingsOtp()" id="mbLookupBtn">Recevoir
             mon code</button>
-          <div id="mbError"
+          <div id="mbError" role="alert"
             style="color:var(--color-error); margin-top:var(--space-sm); font-size:0.9rem; display:none"></div>
         </div>
 
         <!-- Step 1.5: OTP Verification -->
         <div id="mbOtpView" style="display:none">
           <p style="color:var(--color-text-secondary); margin-bottom:var(--space-md)">
-            Nous avons envoyé un code de sécurité à <strong id="mbOtpEmailDisplay"></strong>. Entrez les 6 chiffres
+            Nous avons envoyé un code à <strong id="mbOtpEmailDisplay"></strong>. Entrez les 6 chiffres
             ci-dessous.
           </p>
           <div class="bm-form-group">
+            <label for="mbOtp" class="visually-hidden">Code reçu par email</label>
             <input type="text" id="mbOtp" placeholder="123456" class="bm-input" maxlength="6" inputmode="numeric" autocomplete="one-time-code"
               style="font-size:1.5rem; letter-spacing:0.5rem; text-align:center"
               onkeydown="if(event.key==='Enter') verifyMyBookingsOtp()">
           </div>
-          <button class="btn btn-primary" style="width:100%" onclick="verifyMyBookingsOtp()" id="mbVerifyBtn">Vérifier
+          <button type="button" class="btn btn-primary" style="width:100%" onclick="verifyMyBookingsOtp()" id="mbVerifyBtn">Vérifier
             et accéder</button>
           <div
             style="font-size:0.85rem; color:var(--color-text-secondary); margin-top:var(--space-md); text-align:center">
-            (Pour vos tests, le code s'affichera dans une notification 🔔)
+            Le code arrive en quelques secondes. Pensez à regarder dans les spams.
           </div>
-          <button class="btn btn-ghost" style="width:100%; margin-top:var(--space-sm)" onclick="resetMyBookings()">←
+          <button type="button" class="btn btn-ghost" style="width:100%; margin-top:var(--space-sm)" onclick="resetMyBookings()">←
             Revenir en arrière</button>
-          <div id="mbOtpError"
+          <div id="mbOtpError" role="alert"
             style="color:var(--color-error); margin-top:var(--space-sm); font-size:0.9rem; display:none; text-align:center">
           </div>
         </div>
@@ -449,25 +290,27 @@
           <div id="mbListContainer" style="display:flex; flex-direction:column; gap:var(--space-md)">
             <!-- Bookings will be loaded here -->
           </div>
-          <button class="btn btn-ghost" style="margin-top:var(--space-xl); width:100%" onclick="resetMyBookings()">←
+          <button type="button" class="btn btn-ghost" style="margin-top:var(--space-xl); width:100%" onclick="resetMyBookings()">←
             Autre recherche</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Mobile sticky CTA (hidden on desktop) -->
+  <!-- Barre mobile : réserver / appeler (cachée sur ordinateur) -->
   <div class="mobile-sticky-cta" id="mobileStickyBtn">
-    <button class="btn btn-primary mobile-sticky-btn" onclick="openBooking()">
-      📅 Réserver maintenant
-    </button>
+    <button type="button" class="btn btn-primary mobile-sticky-btn" onclick="openBooking()">Réserver</button>
+    <a class="btn btn-outline mobile-sticky-call" id="stickyCall" href="#" hidden aria-label="Appeler le salon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
+    </a>
   </div>
 
   <!-- Scroll to top button -->
-  <button id="scrollTopBtn" aria-label="Retour en haut" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+  <button type="button" id="scrollTopBtn" aria-label="Retour en haut" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
 
   <script src="js/slots.js?v=2"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="js/site.js?v=1"></script>
+  <script src="js/app.js?v=7"></script>
 </body>
 
 </html>

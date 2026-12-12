@@ -19,6 +19,7 @@ const { sendSMSConfirmation, sendSMSReminder, sendSMSCancellation, sendSMSResche
 const { sendToSalon: sendFcmToSalon, init: initFcm } = require('./push');
 initFcm(); // eager init so the log appears at startup
 const { getCORSHeaders, SECURITY_HEADERS, getClientIP } = require('./lib/security');
+const { salonSeoHead } = require('./lib/salon-seo');
 
 // Configure Web Push (VAPID)
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
@@ -3694,6 +3695,7 @@ route('GET', '/api/salon/:slug', async (req, res, params) => {
         success: true,
         data: {
             name: salon.name, slug: salon.slug, description: salon.description,
+            category: salon.category || '', sector: salon.sector || '',
             address: salon.address, phone: salon.phone, email: salon.email,
             logo: salon.logo || '',
             branding: salon.branding,
@@ -4572,63 +4574,14 @@ tr+tr td{border-top:1px solid #f0f0f0}
         } else {
             if (salonSlug && ext === '.html') {
                 let html = content.toString();
-                html = html.replace(/href="(css\/[^"]+)"/g, `href="/s/${salonSlug}/$1"`);
+                html = html.replace(/href="((?:css|fonts)\/[^"]+)"/g, `href="/s/${salonSlug}/$1"`);
                 html = html.replace(/src="(js\/[^"]+)"/g, `src="/s/${salonSlug}/$1"`);
 
                 // Async: fetch salon for server-side SEO injection
                 db.findSalonBySlug(salonSlug).then(salon => {
                     if (salon) {
-                        const name = salon.name || 'Kreno';
-                        const city = salon.city || (salon.address ? salon.address.split(',')[0] : '');
-                        const desc = `Prenez rendez-vous en ligne chez ${name}${city ? ' à ' + city : ''}. Réservation rapide, disponible 24h/24. Confirmez votre RDV en quelques clics.`;
-                        const safeDesc = desc.replace(/"/g, '&quot;');
-                        const safeName = name.replace(/"/g, '&quot;');
-                        const baseUrl = SITE_URL;
-                        const pageUrl = `${baseUrl}/s/${salonSlug}`;
-                        const img = salon.logo || '';
-
-                        const dayMap = { lundi:'Monday', mardi:'Tuesday', mercredi:'Wednesday', jeudi:'Thursday', vendredi:'Friday', samedi:'Saturday', dimanche:'Sunday' };
-                        const openingHoursSpec = salon.hours
-                            ? Object.entries(salon.hours).filter(([,h]) => h && h.open && h.close).map(([day, h]) => ({ '@type':'OpeningHoursSpecification', dayOfWeek:`https://schema.org/${dayMap[day]||day}`, opens:h.open, closes:h.close }))
-                            : null;
-                        const activeSvcs = (salon.services || []).filter(s => s.active !== false);
-                        const prices = activeSvcs.map(s => s.price).filter(Boolean);
-                        const priceRange = prices.length ? `CHF ${Math.min(...prices)}–${Math.max(...prices)}` : null;
-                        const aggregateRating = (salon.rating && salon.reviewCount)
-                            ? { '@type':'AggregateRating', ratingValue: salon.rating, reviewCount: salon.reviewCount, bestRating: 5 }
-                            : null;
-                        const hasOfferCatalog = activeSvcs.length ? {
-                            '@type':'OfferCatalog', name:'Services',
-                            itemListElement: activeSvcs.map(s => ({ '@type':'Offer', itemOffered:{ '@type':'Service', name:s.name, ...(s.description && { description:s.description }) }, price:s.price, priceCurrency:'CHF' })),
-                        } : null;
-
-                        const seoHead = [
-                            // Salons de démo prospect (scripts/seed-*.js) et salons en préparation
-                            // (hideFromSearch, avant la bascule) : jamais indexés.
-                            (salon.demoSeed || salon.hideFromSearch) ? '<meta name="robots" content="noindex, nofollow">' : '',
-                            `<title>${safeName} | Réservation en ligne</title>`,
-                            `<meta name="description" content="${safeDesc}">`,
-                            `<meta property="og:title" content="${safeName} | Réservation en ligne">`,
-                            `<meta property="og:description" content="${safeDesc}">`,
-                            `<meta property="og:type" content="local.business">`,
-                            `<meta property="og:url" content="${pageUrl}">`,
-                            img ? `<meta property="og:image" content="${img}">` : '',
-                            `<link rel="canonical" href="${pageUrl}">`,
-                            `<script type="application/ld+json">${JSON.stringify({
-                                '@context': 'https://schema.org',
-                                '@type': 'LocalBusiness',
-                                name,
-                                description: desc,
-                                url: pageUrl,
-                                ...(img && { image: img }),
-                                ...(salon.phone && { telephone: salon.phone }),
-                                ...(salon.address && { address: { '@type':'PostalAddress', streetAddress:salon.address, addressCountry:'CH' } }),
-                                ...(openingHoursSpec?.length && { openingHoursSpecification: openingHoursSpec }),
-                                ...(aggregateRating && { aggregateRating }),
-                                ...(priceRange && { priceRange }),
-                                ...(hasOfferCatalog && { hasOfferCatalog }),
-                            })}</script>`,
-                        ].filter(Boolean).join('\n  ');
+                        const seoHead = salonSeoHead(salon, { slug: salonSlug, baseUrl: SITE_URL });
+                        const img = /^https:\/\/[^\s"'<>]+$/i.test(salon.logo || '') ? salon.logo : '';
 
                         // Remove generic placeholder tags
                         html = html.replace(/<title>[^<]*<\/title>/i, '');
@@ -4636,12 +4589,15 @@ tr+tr td{border-top:1px solid #f0f0f0}
                         html = html.replace(/<meta name="keywords"[^>]*>/i, '');
                         // Replace favicon with salon logo if available, otherwise ✂️
                         if (img) {
-                            html = html.replace(/<link rel="icon"[^>]*>/i, `<link rel="icon" href="${img}" type="image/png">`);
+                            html = html.replace(/<link rel="icon"[^>]*>/i, `<link rel="icon" href="${img.replace(/&/g, '&amp;')}" type="image/png">`);
                         } else {
                             html = html.replace("font-size='90'>💈</text>", "font-size='90'>✂️</text>");
                         }
                         // Inject SEO tags
-                        html = html.replace('<head>', `<head>\n  ${seoHead}`);
+                        // Après <meta charset> (qui doit rester dans les premiers octets)
+                        html = html.includes('<meta charset="UTF-8">')
+                            ? html.replace('<meta charset="UTF-8">', `<meta charset="UTF-8">\n  ${seoHead}`)
+                            : html.replace('<head>', `<head>\n  ${seoHead}`);
                     }
                     html = html.replace('</head>', `<script>window.SALON_SLUG="${salonSlug}";</script>\n</head>`);
                     res.writeHead(200, { 'Content-Type': contentType, ...pageHeaders });

@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   } else if (KRENO_EMBED) {
     // ?service=<name> pre-selects a service (one button per service on the site)
     window._krenoPresetService = (new URLSearchParams(window.location.search).get('service') || '').trim().toLowerCase();
-    await openBooking();
+    await openBooking(true);
     notifyParent({ type: 'ready' });
   }
 
@@ -121,7 +121,7 @@ function updateMetaTags(salon) {
   };
   const desc = salon.description || `Prenez rendez-vous en ligne chez ${salon.name}. Réservation rapide, disponible 24h/24.`;
   const img = salon.branding?.heroImage || salon.logo || '';
-  const url = window.location.href;
+  const url = window.location.origin + window.location.pathname;
 
   // Standard meta
   setMeta('description', desc);
@@ -140,9 +140,11 @@ function updateMetaTags(salon) {
   if (img) setMeta('twitter:image', img);
 
   // Canonical
-  let canonical = document.querySelector('link[rel="canonical"]');
-  if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical); }
-  canonical.href = url;
+  // Canonical : celui du serveur (sans ?paramètres) fait foi.
+  if (!document.querySelector('link[rel="canonical"]')) {
+    const canonical = document.createElement('link'); canonical.rel = 'canonical';
+    canonical.href = location.origin + location.pathname; document.head.appendChild(canonical);
+  }
 }
 
 /* ============================================
@@ -227,37 +229,6 @@ function applySalonBranding(salon) {
     return (r*299 + g*587 + b*114) / 1000 > 150;
   }
 
-  // Hero media card: show the salon photo if set, otherwise a gradient fallback
-  const heroBgImg = document.getElementById('heroBgImage');
-  const heroFallback = document.getElementById('heroMediaFallback');
-  const heroImg = salon.branding?.heroImage;
-  if (heroBgImg && heroImg) {
-    heroBgImg.src = heroImg;
-    heroBgImg.style.display = 'block';
-    if (heroFallback) heroFallback.style.display = 'none';
-  } else {
-    if (heroBgImg) heroBgImg.style.display = 'none';
-    if (heroFallback) heroFallback.style.display = 'flex';
-    const heroIcon = document.getElementById('heroMediaIcon');
-    if (heroIcon) {
-      // No hero photo → show the salon logo if uploaded, else the sector emoji icon.
-      // Build via DOM APIs (not innerHTML) so salon-controlled name/logo can't
-      // inject markup, and only allow http(s)/data:image logo URLs.
-      const logo = (salon.logo || '').trim();
-      const logoOk = /^(https?:\/\/|data:image\/)/i.test(logo);
-      if (logoOk) {
-        heroIcon.textContent = '';
-        const img = document.createElement('img');
-        img.src = logo;
-        img.alt = salon.name || '';
-        img.style.cssText = 'width:140px;height:140px;max-width:55%;object-fit:contain;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.35)';
-        heroIcon.appendChild(img);
-      } else {
-        heroIcon.textContent = salon.branding?.icon || '✨';
-      }
-    }
-  }
-
   const logoEl = document.querySelector('.nav-logo-text');
   const salonIcon = salon.branding?.icon || '✨';
   document.querySelectorAll('.nav-logo-icon').forEach(el => {
@@ -269,7 +240,8 @@ function applySalonBranding(salon) {
       img.style.cssText = 'width:36px;height:36px;object-fit:cover;border-radius:8px';
       el.appendChild(img);
     } else {
-      el.textContent = salonIcon;
+      // Pas de logo : le nom du salon suffit (pas d'emoji générique)
+      el.style.display = 'none';
     }
   });
   if (logoEl) _renderSalonName(logoEl, salon.name);
@@ -286,10 +258,6 @@ function applySalonBranding(salon) {
       : `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E${encodeURIComponent(salonIcon)}%3C/text%3E%3C/svg%3E`;
   }
 
-  const heroTitle = document.querySelector('.hero h1');
-  const heroSub = document.querySelector('.hero-description');
-  if (heroTitle && salon.branding?.heroTitle) heroTitle.innerHTML = salon.branding.heroTitle;
-  if (heroSub && salon.branding?.heroSubtitle) heroSub.textContent = salon.branding.heroSubtitle;
 
   const stats = salon.branding?.heroStats;
   const statsBlock = document.getElementById('heroStatsBlock');
@@ -327,32 +295,8 @@ function applySalonBranding(salon) {
     poweredEl.style.display = 'none';
   }
 
-  if (salon.services?.length > 0) {
-    const servicesGrid = document.querySelector('.services-grid');
-    if (servicesGrid) {
-      const MAX_VISIBLE = 6;
-      const makeCard = (s, hidden, svcIdx) => `
-        <div class="service-card reveal active${hidden ? ' service-card-hidden' : ''}" style="${hidden ? 'display:none' : ''}">
-          <div class="service-icon">${_esc(s.icon || '✂️')}</div>
-          <h3>${_esc(s.name)}</h3>
-          <p>${_esc(s.description || '')}</p>
-          <div class="service-meta">
-            <span class="service-price">${_esc(s.price)} CHF</span>
-            <span class="service-duration">⏱ ${_esc(s.duration)} min</span>
-          </div>
-          <button class="btn btn-outline service-book-btn" onclick="openBookingWithService(${svcIdx})">Réserver →</button>
-        </div>`;
-      const extra = salon.services.length - MAX_VISIBLE;
-      servicesGrid.innerHTML =
-        salon.services.map((s, i) => makeCard(s, i >= MAX_VISIBLE, i)).join('') +
-        (extra > 0 ? `
-          <div class="service-card-toggle" style="grid-column:1/-1;text-align:center;margin-top:8px">
-            <button id="svcToggleBtn" class="btn btn-outline" onclick="toggleServices(${extra})">
-              Voir les ${extra} autres prestations ▾
-            </button>
-          </div>` : '');
-    }
-  }
+  // En-tête, tarifs, accès & horaires (website/js/site.js)
+  if (window.KrenoSite) window.KrenoSite.render(salon);
 
   // Dynamic Gallery
   const gallerySection = document.getElementById('gallery');
@@ -367,7 +311,7 @@ function applySalonBranding(salon) {
       if (galleryGrid) {
         galleryGrid.innerHTML = salon.gallery.map(p => `
           <div class="gallery-item">
-            <img src="${_isSafeImgUrl(p.url) ? _esc(p.url) : ''}" alt="${_esc(p.title || 'Photo')}" style="width:100%;height:100%;object-fit:cover">
+            <img src="${_isSafeImgUrl(p.url) ? _esc(p.url) : ''}" alt="${_esc(p.title || ('Réalisation ' + (salon.name || '')))}" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover">
             <div class="gallery-item-overlay"><span>${_esc(p.title || '')}</span></div>
           </div>
         `).join('');
@@ -406,7 +350,7 @@ function applySalonBranding(salon) {
           testimonialsSection.style.display = '';
           testimonialsGrid.innerHTML = allCards.map(t => `
             <div class="testimonial-card reveal active">
-              <div class="testimonial-stars">${stars(t.stars)}</div>
+              <div class="testimonial-stars" role="img" aria-label="${Math.max(0, Math.min(5, t.stars || 5))} sur 5">${stars(t.stars)}</div>
               <p class="testimonial-text">"${_esc(t.text)}"</p>
               <div class="testimonial-author">
                 <div class="testimonial-avatar" style="background:linear-gradient(135deg,var(--color-primary),var(--color-primary-dark));display:flex;align-items:center;justify-content:center;font-size:1.2rem;color:var(--color-bg-dark);">
@@ -500,60 +444,8 @@ function updateDots(activeIndex) {
   });
 }
 
-function updateFooter(salon) {
-  const footerLogo = document.querySelector('.footer-brand .nav-logo-text');
-  if (footerLogo) _renderSalonName(footerLogo, salon.name);
-  const footerDesc = document.querySelector('.footer-brand > p');
-  if (footerDesc) footerDesc.textContent = salon.description || `${salon.name} — Votre salon premium.`;
-
-  // Dynamic social media icons
-  const footerSocial = document.querySelector('.footer-social');
-  if (footerSocial && salon.branding) {
-    const b = salon.branding;
-    const socials = [];
-    if (b.instagram) socials.push(`<a href="${b.instagram}" target="_blank" rel="noopener" aria-label="Instagram"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg></a>`);
-    if (b.facebook) socials.push(`<a href="${b.facebook}" target="_blank" rel="noopener" aria-label="Facebook"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg></a>`);
-    if (b.tiktok) socials.push(`<a href="${b.tiktok}" target="_blank" rel="noopener" aria-label="TikTok"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></a>`);
-    if (b.youtube) socials.push(`<a href="${b.youtube}" target="_blank" rel="noopener" aria-label="YouTube"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 00-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 00.502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 002.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 002.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a>`);
-
-    if (socials.length > 0) {
-      footerSocial.innerHTML = socials.join('');
-      footerSocial.style.display = 'flex';
-    } else {
-      footerSocial.style.display = 'none';
-    }
-  }
-
-  const footerSvc = document.getElementById('footerServices');
-  if (footerSvc && salon.services) footerSvc.innerHTML = `<h4>Services</h4><ul>${salon.services.map(s => `<li><a href="#services">${_esc(s.name)}</a></li>`).join('')}</ul>`;
-
-  const footerHours = document.getElementById('footerHours');
-  if (footerHours && salon.hours) {
-    const dayLabels = { lundi: 'Lun', mardi: 'Mar', mercredi: 'Mer', jeudi: 'Jeu', vendredi: 'Ven', samedi: 'Sam', dimanche: 'Dim' };
-    const days = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-    const lines = []; let i = 0;
-    while (i < days.length) {
-      const d = days[i], h = salon.hours[d];
-      if (!h || !h.open) { lines.push(`<li><a href="#">${dayLabels[d]} : Fermé</a></li>`); i++; }
-      else {
-        let j = i + 1;
-        while (j < days.length && salon.hours[days[j]]?.open === h.open && salon.hours[days[j]]?.close === h.close) j++;
-        const label = j - i > 1 ? `${dayLabels[days[i]]} - ${dayLabels[days[j - 1]]}` : dayLabels[d];
-        lines.push(`<li><a href="#">${label} : ${h.open} - ${h.close}</a></li>`); i = j;
-      }
-    }
-    footerHours.innerHTML = `<h4>Horaires</h4><ul>${lines.join('')}</ul>`;
-  }
-
-  const footerContact = document.getElementById('footerContact');
-  if (footerContact) {
-    const items = [];
-    if (salon.phone) items.push(`<li><a href="tel:${salon.phone.replace(/\s/g, '')}">📞 ${salon.phone}</a></li>`);
-    if (salon.email) items.push(`<li><a href="mailto:${salon.email}">✉️ ${salon.email}</a></li>`);
-    if (salon.address) items.push(`<li><a href="#">📍 ${salon.address}</a></li>`);
-    if (items.length) footerContact.innerHTML = `<h4>Contact</h4><ul>${items.join('')}</ul>`;
-  }
-}
+// Contact, horaires et réseaux sont dans « Accès & horaires » (site.js).
+function updateFooter(salon) { /* conservé pour compatibilité */ }
 
 /* ============================================
    NAVIGATION
@@ -647,7 +539,9 @@ function renderStepsBar() {
   ).join('');
 }
 
-async function openBooking() {
+async function openBooking(keepPreset) {
+  // Bouton « Réserver » général : aucune prestation présélectionnée.
+  if (keepPreset !== true) { window._krenoPresetService = ''; window._krenoPresetAdvance = false; }
   document.getElementById('navHamburger')?.classList.remove('active');
   document.getElementById('navLinks')?.classList.remove('open');
   await salonDataReady;
@@ -693,19 +587,21 @@ function populateEmployees() {
     return;
   }
 
-  grid.innerHTML = emps.map(e => `
-    <div class="bm-service-card" onclick="selectEmployee('${e._id.replace(/'/g,"\\'")}','${(e.name||'').replace(/'/g,"\\'")}',this)">
-      <div class="bm-service-icon" style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--color-primary),var(--color-primary-dark));display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;color:var(--color-bg-dark);font-weight:700">${_esc((e.name || '?')[0].toUpperCase())}</div>
-      <div class="bm-service-name">${_esc(e.name)}</div>
-      <div class="bm-service-dur">${_esc((e.specialties || []).join(', ') || 'Tous services')}</div>
-    </div>
+  grid.innerHTML = emps.map((e, i) => `
+    <button type="button" class="bm-service-card${bmState.employee?.id === e._id ? ' selected' : ''}" onclick="selectEmployee(getEmployees()[${i}]._id, getEmployees()[${i}].name, this, true)">
+      <span class="bm-emp-avatar" aria-hidden="true">${_esc((e.name || '?')[0].toUpperCase())}</span>
+      <span class="bm-service-name">${_esc(e.name)}</span>
+      <span class="bm-service-dur">${_esc((e.specialties || []).join(', ') || 'Toutes prestations')}</span>
+    </button>
   `).join('');
 }
 
-function selectEmployee(id, name, el) {
+function selectEmployee(id, name, el, byTap) {
   document.querySelectorAll('#bmEmployeeGrid .bm-service-card').forEach(c => c.classList.remove('selected'));
   el.classList.add('selected');
   bmState.employee = { id, name };
+  // Un choix = une étape : on passe directement à la suite.
+  if (byTap) setTimeout(() => { if (currentStepId() === 'employee') bmNextStep(); }, 180);
 }
 
 function populateServices() {
@@ -731,35 +627,43 @@ function populateServices() {
       ? `<div style="font-size:.7rem;color:var(--color-primary);margin-top:3px;font-weight:500">💳 Paiement en ligne</div>`
       : '';
     return `
-    <div class="bm-service-card" onclick="selectService(${idx},this)">
-      <div class="bm-service-icon">${_esc(s.icon || '✂️')}</div>
-      <div class="bm-service-name">${_esc(s.name)}</div>
-      <div class="bm-service-price">${_esc(s.price)} CHF</div>
-      <div class="bm-service-dur">${_esc(s.duration)} min</div>
+    <button type="button" class="bm-service-card bm-service-row" onclick="selectService(${idx},this,true)">
+      <span class="bm-service-name">${_esc(s.name)}</span>
+      <span class="bm-service-dur">${_esc(s.duration)} min</span>
+      <span class="bm-service-price">${_esc(s.price)} CHF</span>
       ${payBadge}
-    </div>
+    </button>
   `}).join('');
   // Embed ?service=<name>: pre-select it whenever the service step is rendered
   const preset = window._krenoPresetService;
   if (preset && !bmState.service) {
     const idx = services.findIndex(s => (s.name || '').toLowerCase() === preset);
-    if (idx >= 0) selectService(idx, grid.children[idx]);
+    if (idx >= 0) {
+      selectService(idx, grid.children[idx]);
+      // Venu de la liste des tarifs : on saute l'étape déjà faite.
+      if (window._krenoPresetAdvance) {
+        window._krenoPresetAdvance = false;
+        setTimeout(() => { if (currentStepId() === 'service' && bmState.service) bmNextStep(); }, 0);
+      }
+    }
   }
 }
 
-function selectService(idx, el) {
+function selectService(idx, el, byTap) {
   document.querySelectorAll('#bmServiceGrid .bm-service-card').forEach(c => c.classList.remove('selected'));
   el.classList.add('selected');
   bmState.service = window._bmServices[idx];
+  if (byTap) setTimeout(() => { if (currentStepId() === 'service') bmNextStep(); }, 180);
 }
 
-// Pre-select a service and open booking modal (used by quick-book buttons)
-function openBookingWithService(idx) {
-  openBooking();
-  setTimeout(() => {
-    const card = document.querySelector(`#bmServiceGrid .bm-service-card:nth-child(${idx + 1})`);
-    if (card) selectService(idx, card);
-  }, 50);
+// Réserver depuis la liste des tarifs : la prestation est déjà choisie.
+// Salon à une personne → on va directement au calendrier ; sinon on choisit
+// d'abord avec qui (la prestation reste présélectionnée à l'étape suivante).
+async function openBookingWithService(idx) {
+  const svc = (SALON_DATA?.services || [])[idx];
+  window._krenoPresetService = svc ? String(svc.name || '').trim().toLowerCase() : '';
+  window._krenoPresetAdvance = !!svc;
+  await openBooking(true);
 }
 
 function initBookingModal() {
@@ -991,7 +895,7 @@ async function renderBmTimeSlots() {
       const g = document.createElement('div'); g.className = 'bm-slot-group'; g.textContent = group;
       grid.appendChild(g); lastGroup = group;
     }
-    const el = document.createElement('div'); el.classList.add('bm-timeslot'); el.textContent = t;
+    const el = document.createElement('button'); el.type = 'button'; el.classList.add('bm-timeslot'); el.textContent = t;
     el.addEventListener('click', () => {
       grid.querySelectorAll('.bm-timeslot').forEach(s => s.classList.remove('selected'));
       el.classList.add('selected'); bmState.time = t;
@@ -1402,12 +1306,13 @@ async function cancelBooking(id) {
    TEAM SECTION
    ============================================ */
 function renderTeamSection(salon) {
-  const employees = salon.employees;
-  const teamSection = document.getElementById('teamSection');
+  const employees = salon.employees || [];
+  const teamSection = document.getElementById('team');
   if (!teamSection) return;
 
-  if (!employees || employees.length === 0) {
-    teamSection.style.display = 'none';
+  // Une seule personne : la section n'apporte rien (pas de choix à faire).
+  if (employees.length < 2) {
+    teamSection.hidden = true;
     document.querySelectorAll('a[href="#team"]').forEach(el => el.style.display = 'none');
     return;
   }
@@ -1415,104 +1320,42 @@ function renderTeamSection(salon) {
   const grid = document.getElementById('teamGrid');
   if (!grid) return;
 
-  grid.innerHTML = employees.map(emp => {
-    const initials = _esc((emp.name || '?')[0].toUpperCase());
+  grid.innerHTML = employees.map((emp, i) => {
+    const initial = _esc((emp.name || '?')[0].toUpperCase());
     const avatarHtml = emp.photo && _isSafeImgUrl(emp.photo)
-      ? `<img src="${_esc(emp.photo)}" alt="${_esc(emp.name)}" loading="lazy">`
-      : initials;
-    const specialtiesHtml = (emp.specialties || []).length > 0
-      ? emp.specialties.map(s => `<span class="team-specialty-tag">${_esc(s)}</span>`).join('')
-      : '<span class="team-specialties">Tous services</span>';
-
+      ? `<img src="${_esc(emp.photo)}" alt="" loading="lazy">`
+      : initial;
+    const specialties = (emp.specialties || []).filter(Boolean).map(_esc).join(' · ');
     return `
-      <div class="team-card reveal active">
-        <div class="team-avatar">${avatarHtml}</div>
-        <div class="team-name">${_esc(emp.name || 'Professionnel')}</div>
-        <div class="team-specialties">${specialtiesHtml}</div>
-      </div>
+      <li class="team-card">
+        <span class="team-avatar" aria-hidden="true">${avatarHtml}</span>
+        <span class="team-text">
+          <span class="team-name">${_esc(emp.name || 'Professionnel')}</span>
+          ${specialties ? `<span class="team-specialties">${specialties}</span>` : ''}
+        </span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openBookingWithEmployee(${i})">Réserver</button>
+      </li>
     `;
   }).join('');
+  teamSection.hidden = false;
 }
 
-/* ============================================
-   GOOGLE MAPS EMBED
-   ============================================ */
-function renderMapSection(salon) {
-  const mapSection = document.getElementById('mapSection');
-  if (!mapSection || !salon.address) {
-    if (mapSection) mapSection.style.display = 'none';
-    return;
-  }
-
-  const encoded = encodeURIComponent(salon.address);
-  const mapContainer = document.getElementById('mapEmbed');
-  if (mapContainer) {
-    mapContainer.innerHTML = `<iframe
-      src="https://www.openstreetmap.org/export/embed.html?bbox=&layer=mapnik&marker=0,0&query=${encoded}"
-      allowfullscreen
-      loading="lazy"
-      title="Localisation de ${salon.name || 'notre salon'}"
-      style="border:0"
-    ></iframe>`;
-    // Use Nominatim to geocode and get real bbox
-    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encoded}&limit=1`)
-      .then(r => r.json())
-      .then(results => {
-        if (!results || !results.length) return;
-        const { lat, lon, boundingbox } = results[0];
-        const latF = parseFloat(lat), lonF = parseFloat(lon);
-        const delta = 0.005;
-        const bbox = `${lonF - delta},${latF - delta},${lonF + delta},${latF + delta}`;
-        const iframe = mapContainer.querySelector('iframe');
-        if (iframe) {
-          iframe.src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${latF},${lonF}`;
-        }
-      })
-      .catch(() => {});
-  }
+// Réserver directement avec une personne de l'équipe (étape « Pro » déjà remplie).
+async function openBookingWithEmployee(i) {
+  const emp = getEmployees()[i];
+  await openBooking();
+  if (!emp || !needsEmployeeStep()) return;
+  bmState.employee = { id: emp._id, name: emp.name };
+  bmState.service = null;
+  goToStep(bmSteps.findIndex(s => s.id === 'service'));
 }
 
 /* ============================================
    BADGE "DISPONIBLE AUJOURD'HUI"
    ============================================ */
-function updateAvailabilityBadge(salon) {
-  const badge = document.getElementById('heroBadge');
-  if (!badge) return;
-
-  const today = new Date();
-  const dayName = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][today.getDay()];
-  const hours = salon.hours?.[dayName];
-
-  // Check if today is a closed date
-  const todayStr = localDateStr(today);
-  const isClosed = (salon.closedDates || []).some(cd => todayStr >= cd.start && todayStr <= cd.end);
-
-  if (isClosed || !hours?.open) {
-    badge.innerHTML = `<span class="pulse" style="background:var(--color-error)"></span> Fermé aujourd'hui`;
-    badge.style.borderColor = 'rgba(248, 113, 113, 0.2)';
-    badge.style.color = 'var(--color-error)';
-    return;
-  }
-
-  // Check if currently open
-  const now = today.getHours() * 60 + today.getMinutes();
-  const [openH, openM] = hours.open.split(':').map(Number);
-  const [closeH, closeM] = hours.close.split(':').map(Number);
-  const openMin = openH * 60 + openM;
-  const closeMin = closeH * 60 + closeM;
-
-  if (now >= openMin && now < closeMin) {
-    badge.innerHTML = `<span class="pulse"></span> Disponible aujourd'hui — ouvert jusqu'à ${hours.close}`;
-    badge.style.borderColor = 'rgba(74, 222, 128, 0.25)';
-    badge.style.color = 'var(--color-success)';
-  } else if (now < openMin) {
-    badge.innerHTML = `<span class="pulse"></span> Ouvre aujourd'hui à ${hours.open}`;
-  } else {
-    badge.innerHTML = `<span class="pulse" style="background:var(--color-warning)"></span> Fermé — rouvre demain`;
-    badge.style.borderColor = 'rgba(251, 191, 36, 0.2)';
-    badge.style.color = 'var(--color-warning)';
-  }
-}
+// Statut « ouvert / fermé » : affiché par site.js (todayStatus), qui gère
+// les deux formats d'horaires et les fermetures exceptionnelles.
+function updateAvailabilityBadge(salon) { /* conservé pour compatibilité */ }
 
 /* ============================================
    MOBILE STICKY BTN — hide when modal open

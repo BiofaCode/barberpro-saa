@@ -1,0 +1,8 @@
+Polices hébergées pour les pages des salons (website/css/site.css) :
+
+- Archivo — Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+- Newsreader — Copyright 2020 The Newsreader Project Authors (https://github.com/productiontype/Newsreader)
+
+Les deux sont distribuées sous licence SIL Open Font License 1.1 :
+https://openfontlicense.org/open-font-license-official-text/
+(sous-ensemble « latin » des fichiers servis par Google Fonts)
