@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
@@ -448,6 +449,13 @@ class _ClientsScreenState extends State<ClientsScreen> {
                         color: AppTheme.primary,
                       ),
                     ),
+                    if (loyaltyLabel(client) != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        loyaltyLabel(client)!.$1,
+                        style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w600, color: loyaltyLabel(client)!.$2),
+                      ),
+                    ],
                     const SizedBox(height: 4),
                     Text(
                       badge.$1,
@@ -477,7 +485,10 @@ class _ClientsScreenState extends State<ClientsScreen> {
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => _ClientHistorySheet(client: client),
-    );
+    ).whenComplete(() {
+      // La carte de fidélité a pu changer dans la fiche.
+      if (mounted) setState(() {});
+    });
   }
 }
 
@@ -516,6 +527,41 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
       _bookings = filtered;
       _loading = false;
     });
+  }
+
+  bool _loyaltyBusy = false;
+
+  Future<void> _loyalty(String action, {int? delta}) async {
+    final id = widget.client['_id']?.toString();
+    if (id == null || _loyaltyBusy) return;
+    if (action == 'redeem') {
+      final reward = (widget.client['loyalty'] as Map?)?['reward'] ?? 'la récompense';
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Récompense offerte ?'),
+          content: Text('Confirmez que « $reward » a été offert. Une nouvelle carte commence.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmer')),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    setState(() => _loyaltyBusy = true);
+    final (card, error) = await ApiService.loyaltyAction(id, action, delta: delta);
+    if (!mounted) return;
+    setState(() {
+      _loyaltyBusy = false;
+      if (card != null) {
+        final prevUrl = (widget.client['loyalty'] as Map?)?['url'];
+        widget.client['loyalty'] = {...card, if (prevUrl != null) 'url': prevUrl};
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(error ?? (action == 'redeem' ? 'Récompense offerte, nouvelle carte ✅' : 'Carte mise à jour ✅')),
+    ));
   }
 
   @override
@@ -612,6 +658,17 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
                 ),
                 child: Text(_infoLine(widget.client)!,
                     style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: clientBadge(widget.client).$2)),
+              ),
+            ),
+          if (widget.client['loyalty'] is Map)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: LoyaltyCardView(
+                card: Map<String, dynamic>.from(widget.client['loyalty']),
+                clientName: name,
+                busy: _loyaltyBusy,
+                onRedeem: () => _loyalty('redeem'),
+                onAdjust: (d) => _loyalty('adjust', delta: d),
               ),
             ),
           const SizedBox(height: 16),
@@ -755,4 +812,108 @@ String? _infoLine(Map<String, dynamic> client) {
   if (segs.contains('loyal')) parts.add('⭐ Client fidèle : ${i['visitsLastYear']} visites sur 12 mois');
   if (segs.contains('new')) parts.add('🆕 Nouveau client');
   return parts.isEmpty ? null : parts.join('\n');
+}
+
+/// Petit libellé « carte de fidélité » sur la liste (null si la carte n'est pas activée).
+(String, Color)? loyaltyLabel(Map<String, dynamic> client) {
+  final l = client['loyalty'];
+  if (l is! Map) return null;
+  if (((l['rewardsAvailable'] ?? 0) as num) > 0) return ('🎁 Récompense à offrir', AppTheme.success);
+  return ('🎟️ ${l['stamps']}/${l['stampsRequired']}', AppTheme.textSecondary);
+}
+
+/// Carte de fidélité, même look que la page client (tampons ciseaux, étoile à la fin).
+class LoyaltyCardView extends StatelessWidget {
+  final Map<String, dynamic> card;
+  final String clientName;
+  final bool busy;
+  final VoidCallback onRedeem;
+  final void Function(int delta) onAdjust;
+
+  const LoyaltyCardView({super.key, required this.card, required this.clientName, required this.busy, required this.onRedeem, required this.onAdjust});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = ((card['stampsRequired'] ?? 10) as num).toInt();
+    final stamps = ((card['stamps'] ?? 0) as num).toInt();
+    final remaining = ((card['remaining'] ?? 0) as num).toInt();
+    final full = ((card['rewardsAvailable'] ?? 0) as num) > 0;
+    final reward = (card['reward'] as String?) ?? '';
+    final url = card['url'] as String?;
+    final label = GoogleFonts.dmSans(fontSize: 9, letterSpacing: .8, color: Colors.white70);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF2448E0), Color(0xFF1A2FA8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('CARTE DE FIDÉLITÉ', style: label),
+              const Spacer(),
+              Text('$stamps/$n', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: List.generate(n, (i) {
+              final on = i < stamps;
+              return Container(
+                width: 34, height: 34,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: on ? Colors.white : Colors.white.withAlpha(20),
+                  border: on ? null : Border.all(color: Colors.white.withAlpha(110), width: 2),
+                ),
+                child: Icon(on ? Icons.content_cut_rounded : (i == n - 1 ? Icons.star_rounded : null),
+                    size: 16, color: on ? const Color(0xFF2448E0) : Colors.white70),
+              );
+            }),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            full ? 'Carte pleine : $reward' : (remaining == 1 ? 'Plus qu\'un tampon avant : $reward' : 'Encore $remaining visites avant : $reward'),
+            style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              if (full)
+                ElevatedButton(
+                  onPressed: busy ? null : onRedeem,
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF1A2FA8)),
+                  child: const Text('Récompense offerte'),
+                ),
+              const Spacer(),
+              if (url != null)
+                IconButton(
+                  tooltip: 'Copier le lien de sa carte',
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: url));
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lien de la carte copié ✅')));
+                  },
+                  icon: const Icon(Icons.link_rounded, color: Colors.white),
+                ),
+              IconButton(
+                tooltip: 'Retirer un tampon',
+                onPressed: busy || stamps == 0 ? null : () => onAdjust(-1),
+                icon: const Icon(Icons.remove_circle_outline_rounded, color: Colors.white),
+              ),
+              IconButton(
+                tooltip: 'Ajouter un tampon',
+                onPressed: busy ? null : () => onAdjust(1),
+                icon: const Icon(Icons.add_circle_outline_rounded, color: Colors.white),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

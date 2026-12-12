@@ -293,7 +293,10 @@
             <div class="page" id="page-clients">
                 <div class="page-header">
                     <h2>👥 Mes Clients</h2>
-                    <button class="btn btn-ghost btn-sm" onclick="exportClientsCSV()" title="Export CSV">⬇️ CSV</button>
+                    <div style="display:flex;gap:6px">
+                        <button class="btn btn-ghost btn-sm" id="loyaltySettingsBtn" onclick="showLoyaltySettings()" title="Carte de fidélité">🎁 Carte de fidélité</button>
+                        <button class="btn btn-ghost btn-sm" onclick="exportClientsCSV()" title="Export CSV">⬇️ CSV</button>
+                    </div>
                 </div>
                 <div style="margin-bottom:16px;position:relative">
                     <input

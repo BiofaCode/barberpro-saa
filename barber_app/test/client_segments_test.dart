@@ -23,4 +23,10 @@ void main() {
     // ancien cache sans catégories
     expect(clientBadge({'totalBookings': 12}).$1, 'Client fidèle');
   });
+
+  test('carte de fidélité : rien si non activée, tampons ou récompense sinon', () {
+    expect(loyaltyLabel({'name': 'Ali'}), isNull);
+    expect(loyaltyLabel({'loyalty': {'stamps': 6, 'stampsRequired': 10, 'rewardsAvailable': 0}})!.$1, '🎟️ 6/10');
+    expect(loyaltyLabel({'loyalty': {'stamps': 10, 'stampsRequired': 10, 'rewardsAvailable': 1}})!.$1, '🎁 Récompense à offrir');
+  });
 }

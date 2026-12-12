@@ -2620,7 +2620,7 @@ route('GET', '/api/pro/salon/:salonId/clients', async (req, res, params) => {
     const data = clients.map(c => {
         const cb = byClient.get(String(c._id));
         const row = { ...c, insights: clientInsights(cb, today) };
-        if (loyalty.enabled) row.loyalty = loyaltyCard(cb, c, loyalty, today);
+        if (loyalty.enabled) row.loyalty = { ...loyaltyCard(cb, c, loyalty, today), url: loyaltyUrl(c._id) };
         delete row.loyaltyEvents;
         return row;
     });
