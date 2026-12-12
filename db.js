@@ -323,6 +323,16 @@ const db = {
         await getDB().collection('clients').updateOne({ _id: id }, { $set: updates });
         return await getDB().collection('clients').findOne({ _id: id });
     },
+    // Carte de fidélité : ajoute un événement seulement si la carte n'a pas
+    // changé entre-temps (évite d'offrir deux fois la même récompense).
+    async addClientLoyaltyEvent(id, event, expectedVersion = 0) {
+        const versionMatch = expectedVersion ? expectedVersion : { $in: [null, 0] };
+        const r = await getDB().collection('clients').updateOne(
+            { _id: id, loyaltyVersion: versionMatch },
+            { $push: { loyaltyEvents: event }, $set: { loyaltyVersion: (expectedVersion || 0) + 1 } },
+        );
+        return r.modifiedCount === 1;
+    },
     async countClients(query = {}) {
         return await getDB().collection('clients').countDocuments(query);
     },
