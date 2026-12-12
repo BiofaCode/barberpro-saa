@@ -556,7 +556,7 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
       _loyaltyBusy = false;
       if (card != null) {
         final prevUrl = (widget.client['loyalty'] as Map?)?['url'];
-        widget.client['loyalty'] = {...card, if (prevUrl != null) 'url': prevUrl};
+        widget.client['loyalty'] = {...card, 'url': ?prevUrl};
       }
     });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
