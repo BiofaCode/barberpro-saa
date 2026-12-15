@@ -810,7 +810,7 @@ function populateEmployeeFilter(bookings) {
     // Keep current value; on first load for employees, default to their own name
     const isFirstLoad = sel.value === '' && sel.options.length <= 1;
     const defaultVal = (isFirstLoad && currentUser?.role === 'employee') ? (currentUser.name || '') : sel.value;
-    sel.innerHTML = '<option value="">Tous</option>' + names.map(n => `<option value="${n}" ${n === defaultVal ? 'selected' : ''}>${n}</option>`).join('');
+    sel.innerHTML = '<option value="">Tous</option>' + names.map(n => `<option value="${esc(n)}" ${n === defaultVal ? 'selected' : ''}>${esc(n)}</option>`).join('');
 }
 
 // ---- Blocks (indisponibilités) ----
@@ -842,10 +842,10 @@ function showBlockDetail(bl) {
                 <span style="color:var(--text-muted)">Horaire</span><strong>${bl.startTime} – ${bl.endTime}</strong>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:.9rem;padding:8px 0;border-bottom:1px solid var(--border)">
-                <span style="color:var(--text-muted)">Employé</span><strong>${bl.employeeName || 'Tout le salon'}</strong>
+                <span style="color:var(--text-muted)">Employé</span><strong>${esc(bl.employeeName || 'Tout le salon')}</strong>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:.9rem;padding:8px 0">
-                <span style="color:var(--text-muted)">Motif</span><strong>${bl.reason || '—'}</strong>
+                <span style="color:var(--text-muted)">Motif</span><strong>${esc(bl.reason || '—')}</strong>
             </div>
         </div>
     `;
@@ -884,7 +884,7 @@ function renderBlocksList() {
             <div class="data-card-icon" style="background:#fee2e2;color:#ef4444;font-size:18px;flex-shrink:0">🚫</div>
             <div class="data-card-info" style="min-width:0;flex:1">
                 <div class="data-card-name">${bl.date} · ${bl.startTime}–${bl.endTime}</div>
-                <div class="data-card-sub">${bl.reason || 'Indisponible'}${bl.employeeName ? ' · ' + bl.employeeName : ' · Tout le salon'}</div>
+                <div class="data-card-sub">${esc(bl.reason || 'Indisponible')}${bl.employeeName ? ' · ' + esc(bl.employeeName) : ' · Tout le salon'}</div>
             </div>
             ${canDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteBlock('${bl._id}')" title="Supprimer">🗑</button>` : ''}
         </div>
@@ -903,7 +903,7 @@ async function showAddBlock() {
             const empData = await empRes.json();
             const emps = (empData.data || []).filter(e => e.role === 'employee');
             if (emps.length > 0) {
-                const opts = emps.map(e => `<option value="${e._id}" data-name="${esc(e.name)}">${esc(e.name)}</option>`).join('');
+                const opts = emps.map(e => `<option value="${esc(e._id)}" data-name="${esc(e.name)}">${esc(e.name)}</option>`).join('');
                 empSection = `<div class="form-group">
                     <label class="form-label">Concerne</label>
                     <select class="form-input form-input-full" id="blockEmployee">
@@ -923,7 +923,7 @@ async function showAddBlock() {
     document.getElementById('modalBody').innerHTML = `
         <div class="form-group">
             <label class="form-label">Date</label>
-            <input type="date" class="form-input form-input-full" id="blockDate" value="${today}" min="${today}">
+            <input type="date" class="form-input form-input-full" id="blockDate" value="${esc(today)}" min="${today}">
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div class="form-group">
@@ -1026,7 +1026,7 @@ function showBookingDetail(b) {
                 <span style="color:var(--text-muted)">Arrivé en retard</span>
                 <input type="checkbox" ${b.late ? 'checked' : ''} onchange="setBookingLate('${b._id}', this.checked)">
             </div>
-            ${b.reviewRating ? `<div style="padding:8px 0;font-size:.9rem"><span style="color:var(--text-muted)">Avis client : </span><span class="review-stars">${'★'.repeat(b.reviewRating)}${'☆'.repeat(5-b.reviewRating)}</span>${b.reviewComment ? ' · ' + b.reviewComment : ''}</div>` : ''}
+            ${b.reviewRating ? `<div style="padding:8px 0;font-size:.9rem"><span style="color:var(--text-muted)">Avis client : </span><span class="review-stars">${'★'.repeat(b.reviewRating)}${'☆'.repeat(5-b.reviewRating)}</span>${b.reviewComment ? ' · ' + esc(b.reviewComment) : ''}</div>` : ''}
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText('${reviewLink}').then(()=>showToast('Lien copié ✅'))" style="flex:1">🔗 Lien avis</button>
@@ -1162,7 +1162,7 @@ function renderCalendarWeek(bookings) {
             const coverBlocks = visBlocks.filter(bl => bl.date === iso && bl.startTime && parseInt(bl.startTime) < h && parseInt(bl.endTime) > h);
             const isCovered = coverBlocks.length > 0;
             const bgStyle = isCovered ? 'background:rgba(239,68,68,0.12);' : '';
-            const blockCards = startBlocks.map(bl => `<div class="cal-booking" style="background:rgba(239,68,68,0.22);border-left:3px solid #ef4444;color:#ef4444;font-size:.72rem;cursor:pointer" onclick="event.stopPropagation();showBlockDetail(${JSON.stringify(bl).replace(/"/g,'&quot;')})"><div class="cal-booking-name">🚫 ${bl.reason || 'Bloqué'}</div><div class="cal-booking-svc">${bl.startTime}–${bl.endTime}${bl.employeeName ? ' · '+bl.employeeName : ''}</div></div>`).join('');
+            const blockCards = startBlocks.map(bl => `<div class="cal-booking" style="background:rgba(239,68,68,0.22);border-left:3px solid #ef4444;color:#ef4444;font-size:.72rem;cursor:pointer" onclick="event.stopPropagation();showBlockDetail(${JSON.stringify(bl).replace(/"/g,'&quot;')})"><div class="cal-booking-name">🚫 ${esc(bl.reason || 'Bloqué')}</div><div class="cal-booking-svc">${bl.startTime}–${bl.endTime}${bl.employeeName ? ' · '+bl.employeeName : ''}</div></div>`).join('');
             return `<div class="cal-slot${iso === todayISO ? ' cal-today-col' : ''}" onclick="showAddBookingOnDate('${iso}','${hStr}:00')" style="${bgStyle}">
                 ${blockCards}
                 ${slotBkgs.map(b => `<div class="cal-booking cal-booking-${b.status||'confirmed'}" onclick="event.stopPropagation();showBookingDetail(${JSON.stringify(b).replace(/"/g,'&quot;')})"><div class="cal-booking-name">${esc(b.clientName)}</div><div class="cal-booking-svc">${esc(b.serviceName||'')}</div></div>`).join('')}
@@ -1234,7 +1234,7 @@ function renderCalendarMonth(bookings) {
                         style="background:${color}22;border-left:2px solid ${color};border-radius:3px;padding:1px 5px;
                                font-size:.68rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
                                cursor:pointer;margin-bottom:2px;color:${color};font-weight:500">
-                        ${b.time ? b.time.substring(0,5)+' ' : ''}${b.clientName || ''}
+                        ${b.time ? esc(b.time.substring(0,5))+' ' : ''}${esc(b.clientName || '')}
                     </div>`;
                 }).join('');
 
@@ -1338,8 +1338,8 @@ function renderCalendarDay(bookings) {
                     ${startBlocks.map(bl => `
                         <div class="cal-booking" style="background:rgba(239,68,68,0.22);border-left:3px solid #ef4444;color:#ef4444;font-size:.75rem;margin-bottom:4px;cursor:pointer"
                              onclick="event.stopPropagation();showBlockDetail(${JSON.stringify(bl).replace(/"/g,'&quot;')})">
-                            <div class="cal-booking-name">🚫 ${bl.reason || 'Bloqué'} · ${bl.startTime}–${bl.endTime}</div>
-                            <div class="cal-booking-svc">${bl.employeeName || 'Tout le salon'}</div>
+                            <div class="cal-booking-name">🚫 ${esc(bl.reason || 'Bloqué')} · ${esc(bl.startTime)}–${esc(bl.endTime)}</div>
+                            <div class="cal-booking-svc">${esc(bl.employeeName || 'Tout le salon')}</div>
                         </div>
                     `).join('')}
                     ${slotBkgs.map(b => `
@@ -1480,7 +1480,7 @@ function renderAdvancedStats(bookings) {
                 ${empEntries.length ? empEntries.map(([name, rev]) => `
                     <div style="margin-bottom:10px">
                         <div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:4px">
-                            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;font-weight:500">${name}</span>
+                            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;font-weight:500">${esc(name)}</span>
                             <span style="font-weight:700;flex-shrink:0;color:var(--primary)">${rev} CHF</span>
                         </div>
                         <div class="occ-bar-wrap"><div class="occ-bar" style="width:${Math.round((rev/maxEmp)*100)}%;background:var(--primary)"></div></div>
@@ -1582,7 +1582,7 @@ async function showAddBooking() {
     window.renderEmpOptions = (serviceName) => {
         if (isEmp) {
             // Employee always books for themselves
-            return `<option value="${currentUser.id}" selected>${currentUser.name || 'Moi'}</option>`;
+            return `<option value="${esc(currentUser.id)}" selected>${esc(currentUser.name || 'Moi')}</option>`;
         }
         if (window._mbEmployees.length === 0) return '<option value="">Aucun membre</option>';
         const validEmps = window._mbEmployees.filter(e => {
@@ -1594,7 +1594,7 @@ async function showAddBooking() {
             return true;
         });
         if (validEmps.length === 0) return '<option value="">— Aucun pro pour cette prestation —</option>';
-        return '<option value="">— Non assigné —</option>' + validEmps.map(e => `<option value="${e._id}" data-name="${esc(e.name)}">${esc(e.name)}</option>`).join('');
+        return '<option value="">— Non assigné —</option>' + validEmps.map(e => `<option value="${esc(e._id)}" data-name="${esc(e.name)}">${esc(e.name)}</option>`).join('');
     };
 
     const initialService = services.length > 0 ? services[0].name : null;
@@ -1607,7 +1607,7 @@ async function showAddBooking() {
         </div>
         <div class="form-row">
             <div class="form-group" style="flex:1"><label class="form-label">Date</label>
-                <input type="date" class="form-input form-input-full" id="mbDate" value="${todayStr()}">
+                <input type="date" class="form-input form-input-full" id="mbDate" value="${esc(todayStr())}">
             </div>
             <div class="form-group" style="flex:1"><label class="form-label">Heure</label>
                 <input type="time" class="form-input form-input-full" id="mbTime" value="10:00">
@@ -2104,9 +2104,9 @@ function showEditSchedule(emp) {
                     <input type="checkbox" class="hours-check-emp" data-day="${d}" ${!isClosed ? 'checked' : ''} onchange="toggleDayEmp('${d}', this.checked)" style="accent-color:var(--primary)">
                     ${!isClosed ? 'Ouvert' : 'Fermé'}
                 </label>
-                <input type="time" id="emp-hours-${d}-open" value="${h?.openTime || '09:00'}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                <input type="time" id="emp-hours-${d}-open" value="${esc(h?.openTime || '09:00')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
                 <span style="color:var(--text-muted)">→</span>
-                <input type="time" id="emp-hours-${d}-close" value="${h?.closeTime || '19:00'}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                <input type="time" id="emp-hours-${d}-close" value="${esc(h?.closeTime || '19:00')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
             </div>
         `;
     }).join('');
@@ -2183,7 +2183,7 @@ async function loadServices() {
                     <div class="data-card-icon">${s.icon || '✂️'}</div>
                     <div class="data-card-info">
                         <div class="data-card-name">${esc(s.name)}</div>
-                        <div class="data-card-sub">${s.duration || 30}min · ${s.description || ''}</div>
+                        <div class="data-card-sub">${s.duration || 30}min · ${esc(s.description || '')}</div>
                     </div>
                     <div class="data-card-right">
                         <div class="data-card-value">${s.price || 0} CHF</div>
@@ -2244,7 +2244,7 @@ async function showAddService() {
         } else {
             document.getElementById('svcEmployeesList').innerHTML = emps.map(e => `
                 <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:0.9rem;cursor:pointer">
-                    <input type="checkbox" class="svc-emp-cb" value="${e._id}"> ${esc(e.name)} (${e.role === 'owner' ? 'Propriétaire' : 'Employé'})
+                    <input type="checkbox" class="svc-emp-cb" value="${esc(e._id)}"> ${esc(e.name)} (${e.role === 'owner' ? 'Propriétaire' : 'Employé'})
                 </label>
             `).join('');
         }
@@ -2285,13 +2285,13 @@ async function showEditService(svc) {
     document.getElementById('modalBody').innerHTML = `
         <div class="form-group"><label class="form-label">Nom</label><input class="form-input form-input-full" id="svcName" value="${esc(svc.name)}"></div>
         <div class="form-row">
-            <div class="form-group" style="flex:1"><label class="form-label">Prix (CHF)</label><input type="number" class="form-input form-input-full" id="svcPrice" value="${svc.price}"></div>
-            <div class="form-group" style="flex:1"><label class="form-label">Durée (min)</label><input type="number" class="form-input form-input-full" id="svcDuration" value="${svc.duration}"></div>
+            <div class="form-group" style="flex:1"><label class="form-label">Prix (CHF)</label><input type="number" class="form-input form-input-full" id="svcPrice" value="${esc(svc.price)}"></div>
+            <div class="form-group" style="flex:1"><label class="form-label">Durée (min)</label><input type="number" class="form-input form-input-full" id="svcDuration" value="${esc(svc.duration)}"></div>
         </div>
         <div class="form-group">
             <label class="form-label">Icône (emoji)</label>
             <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-                <input class="form-input" id="svcIcon" value="${svc.icon}" placeholder="✂️" style="width:70px;text-align:center;font-size:1.4rem">
+                <input class="form-input" id="svcIcon" value="${esc(svc.icon)}" placeholder="✂️" style="width:70px;text-align:center;font-size:1.4rem">
                 <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('svcIcon').value='✂️'">Réinitialiser</button>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
@@ -2327,7 +2327,7 @@ async function showEditService(svc) {
             const assignedIds = svc.assignedEmployees || [];
             document.getElementById('svcEmployeesList').innerHTML = emps.map(e => `
                 <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:0.9rem;cursor:pointer">
-                    <input type="checkbox" class="svc-emp-cb" value="${e._id}" ${assignedIds.includes(e._id) ? 'checked' : ''}> ${esc(e.name)} (${e.role === 'owner' ? 'Propriétaire' : 'Employé'})
+                    <input type="checkbox" class="svc-emp-cb" value="${esc(e._id)}" ${assignedIds.includes(e._id) ? 'checked' : ''}> ${esc(e.name)} (${e.role === 'owner' ? 'Propriétaire' : 'Employé'})
                 </label>
             `).join('');
         }
@@ -2425,11 +2425,11 @@ function renderReviews() {
             <div style="display:flex;justify-content:space-between;align-items:center;width:100%">
                 <div style="display:flex;align-items:center;gap:8px">
                     <div class="data-card-icon" style="font-size:16px;background:var(--bg-surface);flex-shrink:0">
-                        ${r.clientName?.[0]?.toUpperCase() || '?'}
+                        ${esc(r.clientName?.[0]?.toUpperCase() || '?')}
                     </div>
                     <div>
                         <div style="font-weight:600;font-size:.9rem">${esc(r.clientName)}</div>
-                        <div style="font-size:.75rem;color:var(--text-muted)">${r.serviceName || ''}${r.date ? ' · ' + r.date : ''}</div>
+                        <div style="font-size:.75rem;color:var(--text-muted)">${esc(r.serviceName || '')}${r.date ? ' · ' + esc(r.date) : ''}</div>
                     </div>
                 </div>
                 ${statusBadge(r)}
@@ -2493,7 +2493,7 @@ async function loadSMSStatus() {
         const senderField = sender.enabled ? `
                 <div style="margin-top:12px">
                     <label for="sms-sender-name" style="font-size:.8rem;color:var(--text-muted);display:block;margin-bottom:4px">Nom affiché comme expéditeur des SMS</label>
-                    <input type="text" id="sms-sender-name" maxlength="11" value="${settings.senderName || ''}" placeholder="${sender.default || 'Kreno'}"
+                    <input type="text" id="sms-sender-name" maxlength="11" value="${esc(settings.senderName || '')}" placeholder="${esc(sender.default || 'Kreno')}"
                         class="form-input form-input-full" style="font-size:.85rem;padding:8px 12px">
                     <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px">
                         Vos clients verront <strong>${sender.name || 'Kreno'}</strong> au lieu d'un numéro. 11 caractères max, lettres sans accents, chiffres et espaces. Laissez vide pour utiliser le nom du salon. Les clients ne peuvent pas répondre à ces SMS.
@@ -2533,7 +2533,7 @@ async function loadSMSStatus() {
                 </label>`).join('')}
                 <div style="margin-top:12px">
                     <label style="font-size:.8rem;color:var(--text-muted);display:block;margin-bottom:4px">Votre numéro de téléphone (pour les alertes)</label>
-                    <input type="tel" id="sms-owner-phone" value="${settings.ownerPhone || ''}" placeholder="+41 79 000 00 00"
+                    <input type="tel" id="sms-owner-phone" value="${esc(settings.ownerPhone || '')}" placeholder="+41 79 000 00 00"
                         class="form-input form-input-full" style="font-size:.85rem;padding:8px 12px">
                 </div>
                 ${senderField}
@@ -2703,13 +2703,13 @@ async function loadSettings() {
                         <input type="checkbox" class="hours-check" data-day="${d}" ${!isClosed ? 'checked' : ''} onchange="toggleDay('${d}', this.checked)" style="accent-color:var(--primary)">
                         ${!isClosed ? 'Ouvert' : 'Fermé'}
                     </label>
-                    <input type="time" id="hours-${d}-open" value="${h?.openTime || (typeof h?.open === 'string' ? h.open : '09:00')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                    <input type="time" id="hours-${d}-open" value="${esc(h?.openTime || (typeof h?.open === 'string' ? h.open : '09:00'))}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
                     <span style="color:var(--text-muted)">→</span>
-                    <input type="time" id="hours-${d}-close" value="${h?.closeTime || (typeof h?.close === 'string' ? h.close : '19:00')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                    <input type="time" id="hours-${d}-close" value="${esc(h?.closeTime || (typeof h?.close === 'string' ? h.close : '19:00'))}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
                     <span style="color:var(--text-muted);font-size:.8rem;margin-left:8px" title="Laisser vide = pas de pause">Pause</span>
-                    <input type="time" id="hours-${d}-break-start" value="${h?.breakStart || ''}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                    <input type="time" id="hours-${d}-break-start" value="${esc(h?.breakStart || '')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
                     <span style="color:var(--text-muted)">→</span>
-                    <input type="time" id="hours-${d}-break-end" value="${h?.breakEnd || ''}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                    <input type="time" id="hours-${d}-break-end" value="${esc(h?.breakEnd || '')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
                 </div>
             `;
         }).join('');
@@ -2733,13 +2733,13 @@ async function loadSettings() {
             <div class="card" style="margin-bottom:20px">
                 <div class="card-header"><h3>🏪 Informations</h3></div>
                 <div class="card-body">
-                    <div class="form-group"><label class="form-label">Nom du salon</label><input class="form-input form-input-full" id="set-name" value="${salon.name || ''}" placeholder="Mon Salon"></div>
-                    <div class="form-group"><label class="form-label">Description</label><input class="form-input form-input-full" id="set-description" value="${salon.description || ''}" placeholder="Salon de coiffure premium..."></div>
+                    <div class="form-group"><label class="form-label">Nom du salon</label><input class="form-input form-input-full" id="set-name" value="${esc(salon.name || '')}" placeholder="Mon Salon"></div>
+                    <div class="form-group"><label class="form-label">Description</label><input class="form-input form-input-full" id="set-description" value="${esc(salon.description || '')}" placeholder="Salon de coiffure premium..."></div>
                     <div style="display:flex;gap:12px;flex-wrap:wrap">
-                        <div class="form-group" style="flex:1;min-width:200px"><label class="form-label">Adresse</label><input class="form-input form-input-full" id="set-address" value="${salon.address || ''}" placeholder="12 Rue du Style, Paris"></div>
-                        <div class="form-group" style="flex:1;min-width:160px"><label class="form-label">Téléphone</label><input class="form-input form-input-full" id="set-phone" value="${salon.phone || ''}" placeholder="06 12 34 56 78"></div>
+                        <div class="form-group" style="flex:1;min-width:200px"><label class="form-label">Adresse</label><input class="form-input form-input-full" id="set-address" value="${esc(salon.address || '')}" placeholder="12 Rue du Style, Paris"></div>
+                        <div class="form-group" style="flex:1;min-width:160px"><label class="form-label">Téléphone</label><input class="form-input form-input-full" id="set-phone" value="${esc(salon.phone || '')}" placeholder="06 12 34 56 78"></div>
                     </div>
-                    <div class="form-group"><label class="form-label">Email</label><input class="form-input form-input-full" id="set-email" value="${salon.email || ''}" placeholder="contact@monsalon.fr"></div>
+                    <div class="form-group"><label class="form-label">Email</label><input class="form-input form-input-full" id="set-email" value="${esc(salon.email || '')}" placeholder="contact@monsalon.fr"></div>
                     <div class="form-group"><label class="form-label">Catégorie du salon</label><select class="form-input form-input-full" id="set-category"><option value="">— Sélectionner une catégorie —</option><option value="Coiffure mixte"${salon.category==='Coiffure mixte'?' selected':''}>Coiffure mixte</option><option value="Coiffure femme"${salon.category==='Coiffure femme'?' selected':''}>Coiffure femme</option><option value="Barbier / Coiffure homme"${salon.category==='Barbier / Coiffure homme'?' selected':''}>Barbier / Coiffure homme</option><option value="Onglerie & Beauté des mains"${salon.category==='Onglerie & Beauté des mains'?' selected':''}>Onglerie &amp; Beauté des mains</option><option value="Épilation"${salon.category==='Épilation'?' selected':''}>Épilation</option><option value="Soin du visage & Beauté"${salon.category==='Soin du visage & Beauté'?' selected':''}>Soin du visage &amp; Beauté</option><option value="Massage & Spa"${salon.category==='Massage & Spa'?' selected':''}>Massage &amp; Spa</option><option value="Institut de beauté"${salon.category==='Institut de beauté'?' selected':''}>Institut de beauté</option><option value="Autre"${salon.category==='Autre'?' selected':''}>Autre</option></select></div>
                     <div style="display:flex;align-items:center;gap:8px;margin-top:4px;font-size:.82rem;color:var(--text-muted)">
                         <span>🌐</span> Site web : <a href="/s/${salon.slug}" target="_blank" style="color:var(--primary);text-decoration:none;font-weight:600">/s/${salon.slug}</a>
@@ -2789,28 +2789,28 @@ async function loadSettings() {
                         <div class="form-group" style="margin-bottom:0">
                             <label class="form-label">Couleur principale</label>
                             <div style="display:flex;align-items:center;gap:10px">
-                                <input type="color" id="set-color1" value="${salon.branding?.primaryColor || '#6366F1'}" style="width:50px;height:40px;border:none;border-radius:8px;cursor:pointer" oninput="updateColorPreview()">
+                                <input type="color" id="set-color1" value="${esc(salon.branding?.primaryColor || '#6366F1')}" style="width:50px;height:40px;border:none;border-radius:8px;cursor:pointer" oninput="updateColorPreview()">
                                 <span id="colorLabel1" style="font-family:monospace;font-size:.82rem;color:var(--text-sec)">${salon.branding?.primaryColor || '#6366F1'}</span>
                             </div>
                         </div>
                         <div class="form-group" style="margin-bottom:0">
                             <label class="form-label">Couleur accent</label>
                             <div style="display:flex;align-items:center;gap:10px">
-                                <input type="color" id="set-color2" value="${salon.branding?.accentColor || '#818CF8'}" style="width:50px;height:40px;border:none;border-radius:8px;cursor:pointer" oninput="updateColorPreview()">
+                                <input type="color" id="set-color2" value="${esc(salon.branding?.accentColor || '#818CF8')}" style="width:50px;height:40px;border:none;border-radius:8px;cursor:pointer" oninput="updateColorPreview()">
                                 <span id="colorLabel2" style="font-family:monospace;font-size:.82rem;color:var(--text-sec)">${salon.branding?.accentColor || '#818CF8'}</span>
                             </div>
                         </div>
                         <div class="form-group" style="margin-bottom:0">
                             <label class="form-label">Couleur du texte</label>
                             <div style="display:flex;align-items:center;gap:10px">
-                                <input type="color" id="set-color-text" value="${salon.branding?.textColor || '#F5F0E8'}" style="width:50px;height:40px;border:none;border-radius:8px;cursor:pointer" oninput="updateColorPreview()">
+                                <input type="color" id="set-color-text" value="${esc(salon.branding?.textColor || '#F5F0E8')}" style="width:50px;height:40px;border:none;border-radius:8px;cursor:pointer" oninput="updateColorPreview()">
                                 <span id="colorLabelText" style="font-family:monospace;font-size:.82rem;color:var(--text-sec)">${salon.branding?.textColor || '#F5F0E8'}</span>
                             </div>
                         </div>
                         <div class="form-group" style="margin-bottom:0">
                             <label class="form-label">Fond du site</label>
                             <div style="display:flex;align-items:center;gap:10px">
-                                <input type="color" id="set-color-bg" value="${salon.branding?.backgroundColor || '#0a0a0f'}" style="width:50px;height:40px;border:none;border-radius:8px;cursor:pointer" oninput="updateColorPreview()">
+                                <input type="color" id="set-color-bg" value="${esc(salon.branding?.backgroundColor || '#0a0a0f')}" style="width:50px;height:40px;border:none;border-radius:8px;cursor:pointer" oninput="updateColorPreview()">
                                 <span id="colorLabelBg" style="font-family:monospace;font-size:.82rem;color:var(--text-sec)">${salon.branding?.backgroundColor || '#0a0a0f'}</span>
                             </div>
                         </div>
@@ -2825,7 +2825,7 @@ async function loadSettings() {
                     <div class="form-group">
                         <label class="form-label">Icône du salon (emoji)</label>
                         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                            <input class="form-input" id="set-icon" value="${salon.branding?.icon || '✂️'}" placeholder="✂️" style="width:80px;font-size:1.4rem;text-align:center" maxlength="4">
+                            <input class="form-input" id="set-icon" value="${esc(salon.branding?.icon || '✂️')}" placeholder="✂️" style="width:80px;font-size:1.4rem;text-align:center" maxlength="4">
                             <span style="font-size:.82rem;color:var(--text-sec)">Affiché dans la nav, le footer et le bouton "Réserver"</span>
                         </div>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
@@ -2834,8 +2834,8 @@ async function loadSettings() {
                             ).join('')}
                         </div>
                     </div>
-                    <div class="form-group"><label class="form-label">Titre principal du site (hero)</label><input class="form-input form-input-full" id="set-heroTitle" value="${salon.branding?.heroTitle || ''}" placeholder="L'Art de la Coiffure Masculine"></div>
-                    <div class="form-group"><label class="form-label">Sous-titre du site</label><input class="form-input form-input-full" id="set-heroSubtitle" value="${salon.branding?.heroSubtitle || ''}" placeholder="Excellence, style et précision"></div>
+                    <div class="form-group"><label class="form-label">Titre principal du site (hero)</label><input class="form-input form-input-full" id="set-heroTitle" value="${esc(salon.branding?.heroTitle || '')}" placeholder="L'Art de la Coiffure Masculine"></div>
+                    <div class="form-group"><label class="form-label">Sous-titre du site</label><input class="form-input form-input-full" id="set-heroSubtitle" value="${esc(salon.branding?.heroSubtitle || '')}" placeholder="Excellence, style et précision"></div>
                     <div class="form-group" style="margin-bottom:12px">
                         <label class="form-label">🖼 Photo du hero (mise en avant)</label>
                         ${salon.branding?.heroImage ? `<div style="margin-bottom:10px"><img src="${salon.branding.heroImage}" alt="Hero" style="width:100%;height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--border)"><button class="btn btn-sm" onclick="deleteHeroImage()" style="margin-top:6px;border-color:var(--error);color:var(--error);background:transparent;width:100%">🗑 Supprimer la photo</button></div>` : ''}
@@ -2862,26 +2862,26 @@ async function loadSettings() {
                             </label>
                         </div>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Valeur 1</label><input class="form-input form-input-full" id="set-stat1Value" value="${salon.branding?.heroStats?.stat1Value || '2500+'}" placeholder="2500+"></div>
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Texte 1</label><input class="form-input form-input-full" id="set-stat1Label" value="${salon.branding?.heroStats?.stat1Label || 'Clients satisfaits'}" placeholder="Clients satisfaits"></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Valeur 1</label><input class="form-input form-input-full" id="set-stat1Value" value="${esc(salon.branding?.heroStats?.stat1Value || '2500+')}" placeholder="2500+"></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Texte 1</label><input class="form-input form-input-full" id="set-stat1Label" value="${esc(salon.branding?.heroStats?.stat1Label || 'Clients satisfaits')}" placeholder="Clients satisfaits"></div>
                         </div>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Valeur 2</label><input class="form-input form-input-full" id="set-stat2Value" value="${salon.branding?.heroStats?.stat2Value || '8+'}" placeholder="8+"></div>
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Texte 2</label><input class="form-input form-input-full" id="set-stat2Label" value="${salon.branding?.heroStats?.stat2Label || 'Ann\u00e9es d\'exp\u00e9rience'}" placeholder="Années d'expérience"></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Valeur 2</label><input class="form-input form-input-full" id="set-stat2Value" value="${esc(salon.branding?.heroStats?.stat2Value || '8+')}" placeholder="8+"></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Texte 2</label><input class="form-input form-input-full" id="set-stat2Label" value="${esc(salon.branding?.heroStats?.stat2Label || 'Ann\u00e9es d\'exp\u00e9rience')}" placeholder="Années d'expérience"></div>
                         </div>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Valeur 3</label><input class="form-input form-input-full" id="set-stat3Value" value="${salon.branding?.heroStats?.stat3Value || '15+'}" placeholder="15+"></div>
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Texte 3</label><input class="form-input form-input-full" id="set-stat3Label" value="${salon.branding?.heroStats?.stat3Label || 'Services uniques'}" placeholder="Services uniques"></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Valeur 3</label><input class="form-input form-input-full" id="set-stat3Value" value="${esc(salon.branding?.heroStats?.stat3Value || '15+')}" placeholder="15+"></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Texte 3</label><input class="form-input form-input-full" id="set-stat3Label" value="${esc(salon.branding?.heroStats?.stat3Label || 'Services uniques')}" placeholder="Services uniques"></div>
                         </div>
                     </div>
 
                     <div style="border-top:1px solid var(--border);margin:16px 0;padding-top:16px">
                         <div style="font-weight:600;margin-bottom:12px;font-size:.9rem">📱 Réseaux sociaux</div>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">📸 Instagram</label><input class="form-input form-input-full" id="set-instagram" value="${salon.branding?.instagram || ''}" placeholder="https://instagram.com/..."></div>
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">👥 Facebook</label><input class="form-input form-input-full" id="set-facebook" value="${salon.branding?.facebook || ''}" placeholder="https://facebook.com/..."></div>
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">🎵 TikTok</label><input class="form-input form-input-full" id="set-tiktok" value="${salon.branding?.tiktok || ''}" placeholder="https://tiktok.com/@..."></div>
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">🎬 YouTube</label><input class="form-input form-input-full" id="set-youtube" value="${salon.branding?.youtube || ''}" placeholder="https://youtube.com/..."></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">📸 Instagram</label><input class="form-input form-input-full" id="set-instagram" value="${esc(salon.branding?.instagram || '')}" placeholder="https://instagram.com/..."></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">👥 Facebook</label><input class="form-input form-input-full" id="set-facebook" value="${esc(salon.branding?.facebook || '')}" placeholder="https://facebook.com/..."></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">🎵 TikTok</label><input class="form-input form-input-full" id="set-tiktok" value="${esc(salon.branding?.tiktok || '')}" placeholder="https://tiktok.com/@..."></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">🎬 YouTube</label><input class="form-input form-input-full" id="set-youtube" value="${esc(salon.branding?.youtube || '')}" placeholder="https://youtube.com/..."></div>
                         </div>
                         <div style="font-size:.75rem;color:var(--text-muted);margin-top:8px">Laissez vide pour ne pas afficher le réseau sur votre site.</div>
                     </div>
@@ -3017,13 +3017,13 @@ async function loadSettings() {
                     <div class="form-group">
                         <label class="form-label">Proposer un horaire toutes les</label>
                         <select class="form-input form-input-full" id="bsSlotInterval">
-                            ${[5, 10, 15, 20, 30, 45, 60].map(v => `<option value="${v}" ${(salon.bookingSettings?.slotInterval || 30) === v ? 'selected' : ''}>${v} minutes</option>`).join('')}
+                            ${[5, 10, 15, 20, 30, 45, 60].map(v => `<option value="${esc(v)}" ${(salon.bookingSettings?.slotInterval || 30) === v ? 'selected' : ''}>${v} minutes</option>`).join('')}
                         </select>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Enchaîner les rendez-vous : refuser un trou de moins de</label>
                         <select class="form-input form-input-full" id="bsMinGap">
-                            ${[0, 10, 15, 20, 30, 45, 60].map(v => `<option value="${v}" ${(salon.bookingSettings?.minGap || 0) === v ? 'selected' : ''}>${v === 0 ? 'Pas de règle' : v + ' minutes'}</option>`).join('')}
+                            ${[0, 10, 15, 20, 30, 45, 60].map(v => `<option value="${esc(v)}" ${(salon.bookingSettings?.minGap || 0) === v ? 'selected' : ''}>${v === 0 ? 'Pas de règle' : v + ' minutes'}</option>`).join('')}
                         </select>
                         <p style="font-size:.8rem;color:var(--text-muted);margin-top:6px">Ex. 30 minutes : si une coupe finit à 9h45, le client peut réserver à 9h45 ou à partir de 10h15, mais pas à 10h (15 minutes perdues).</p>
                     </div>
@@ -3197,7 +3197,7 @@ async function loadReferral() {
             <div style="margin-bottom:16px">
                 <label class="form-label">Lien de parrainage</label>
                 <div style="display:flex;gap:8px;align-items:center">
-                    <input class="form-input" style="flex:1;font-size:.8rem;color:var(--text-sec)" value="${refLink}" readonly id="refLinkInput">
+                    <input class="form-input" style="flex:1;font-size:.8rem;color:var(--text-sec)" value="${esc(refLink)}" readonly id="refLinkInput">
                     <button class="btn btn-sm btn-outline" onclick="copyToClipboard('${refLink}','lien')">📋 Copier</button>
                 </div>
             </div>
@@ -3393,7 +3393,7 @@ function renderClosedDates(dates) {
                 <span style="font-size:1.2rem">🏖</span>
                 <div style="flex:1">
                     <div style="font-weight:600;font-size:.88rem">${start}${d.start !== d.end ? ' → ' + end : ''}</div>
-                    <div style="font-size:.8rem;color:var(--text-muted)">${d.reason || 'Fermeture exceptionnelle'}</div>
+                    <div style="font-size:.8rem;color:var(--text-muted)">${esc(d.reason || 'Fermeture exceptionnelle')}</div>
                 </div>
                 ${isPast ? '<span class="badge" style="background:var(--bg-alt);color:var(--text-muted);font-size:.7rem">Passé</span>' : '<span class="badge badge-pending" style="font-size:.7rem">À venir</span>'}
                 <button class="btn btn-danger btn-sm" onclick="removeClosedDate(${i})">🗑</button>
@@ -3561,22 +3561,22 @@ function showAddTestimonial(existing = null) {
     modal.querySelector('.modal-body').innerHTML = `
         <div class="form-group">
             <label class="form-label">Nom du client</label>
-            <input class="form-input form-input-full" id="tName" value="${existing?.name || ''}" placeholder="Jean D.">
+            <input class="form-input form-input-full" id="tName" value="${esc(existing?.name || '')}" placeholder="Jean D.">
         </div>
         <div class="form-group">
             <label class="form-label">Avis / Témoignage</label>
-            <textarea class="form-input form-input-full" id="tText" rows="3" placeholder="Un service exceptionnel...">${existing?.text || ''}</textarea>
+            <textarea class="form-input form-input-full" id="tText" rows="3" placeholder="Un service exceptionnel...">${esc(existing?.text || '')}</textarea>
         </div>
         <div style="display:flex;gap:12px">
             <div class="form-group" style="flex:1">
                 <label class="form-label">Étoiles</label>
                 <select class="form-input form-input-full" id="tStars">
-                    ${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${(existing?.stars || 5) === n ? 'selected' : ''}>${'★'.repeat(n)}${'☆'.repeat(5 - n)}</option>`).join('')}
+                    ${[5, 4, 3, 2, 1].map(n => `<option value="${esc(n)}" ${(existing?.stars || 5) === n ? 'selected' : ''}>${'★'.repeat(n)}${'☆'.repeat(5 - n)}</option>`).join('')}
                 </select>
             </div>
             <div class="form-group" style="flex:1">
                 <label class="form-label">Rôle / Description</label>
-                <input class="form-input form-input-full" id="tRole" value="${existing?.role || ''}" placeholder="Client régulier">
+                <input class="form-input form-input-full" id="tRole" value="${esc(existing?.role || '')}" placeholder="Client régulier">
             </div>
         </div>
         <button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="submitTestimonial('${existing?._id || ''}')">${isEdit ? '💾 Modifier' : '➕ Ajouter'}</button>
