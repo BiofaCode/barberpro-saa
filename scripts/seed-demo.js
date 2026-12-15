@@ -117,6 +117,7 @@ async function seedDemo() {
   // 2. Salon.
   const salon = await db.createSalon({
     slug: DEMO_SLUG,
+    isDemo: true, // never sends e-mails / SMS (lib/demo.js)
     name: 'Kreno Demo',
     description: 'Salon de coiffure & barbier — démonstration Kreno',
     address: '15 Rue du Marché, 1204 Genève',
