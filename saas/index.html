@@ -885,8 +885,9 @@
 
     <div class="footer-col">
       <h4>Légal</h4>
-      <a href="/saas/cgu.html">CGU</a>
+      <a href="/cgu">CGU</a>
       <a href="/privacy">Confidentialité</a>
+      <a href="/mentions-legales">Mentions légales</a>
     </div>
   </div>
 </footer>
@@ -979,6 +980,10 @@
             <div id="refCodeStatus" style="font-size:12px;margin-top:4px;min-height:16px"></div>
           </div>
         </div>
+        <label class="mform-terms" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0 12px;font-size:13px;line-height:1.45;color:var(--text-muted);cursor:pointer">
+          <input type="checkbox" id="signupAcceptTerms" required style="margin-top:3px;flex-shrink:0">
+          <span>J'accepte les <a href="/cgu" target="_blank" rel="noopener">conditions générales</a> et la <a href="/privacy" target="_blank" rel="noopener">politique de confidentialité</a> de Kreno.</span>
+        </label>
         <button type="submit" id="signupSubmitBtn" class="btn btn-primary btn-full btn-lg">
           Continuer vers le paiement →
         </button>
@@ -1131,6 +1136,7 @@
       plan:         document.getElementById('signupPlan').value,
       sector:       document.getElementById('signupSector').value,
       referralCode: refCode,
+      acceptTerms:  document.getElementById('signupAcceptTerms').checked,
     };
 
     try {

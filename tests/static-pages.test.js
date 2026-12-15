@@ -71,3 +71,22 @@ test('demo and pre-launch salons stay out of the sitemap', async () => {
     expect(res.body).not.toContain('/s/demo-salon');
     expect(res.body).not.toContain('/s/prelaunch-salon');
 });
+
+test('legal pages: mentions légales, CGU and privacy answer 200, old English drafts are gone', async () => {
+    for (const p of ['/mentions-legales', '/impressum', '/cgu', '/terms', '/terms.html', '/privacy']) {
+        const page = await request(server).get(p);
+        expect({ path: p, status: page.status }).toEqual({ path: p, status: 200 });
+    }
+    expect((await request(server).get('/mentions-legales')).text).toContain('Mentions légales');
+    expect((await request(server).get('/terms.html')).text).toContain('Conditions générales');
+    expect((await request(server).get('/s/demo/privacy.html')).status).toBe(404);
+    expect((await request(server).get('/saas/terms.html')).status).toBe(404);
+});
+
+test('signup form asks to accept the CGU and privacy policy (unchecked)', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../saas/index.html'), 'utf8');
+    const box = html.match(/<input type="checkbox" id="signupAcceptTerms"[^>]*>/);
+    expect(box).not.toBeNull();
+    expect(box[0]).toContain('required');
+    expect(box[0]).not.toContain('checked');
+});

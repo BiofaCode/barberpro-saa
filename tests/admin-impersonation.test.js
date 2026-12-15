@@ -38,10 +38,18 @@ beforeEach(() => {
 });
 
 async function openSalon() {
-    const res = await request(server).get('/api/admin/salons/s1/magic-link').set('Authorization', admin);
+    const res = await request(server).get('/api/admin/salons/s1/magic-link?reason=support%20demand%C3%A9').set('Authorization', admin);
     expect(res.status).toBe(200);
     return res.body.data;
 }
+
+test('opening a salon needs a reason and is written to the salon log', async () => {
+    const noReason = await request(server).get('/api/admin/salons/s1/magic-link').set('Authorization', admin);
+    expect(noReason.status).toBe(400);
+    expect(db.addSalonLog).not.toHaveBeenCalled();
+    await openSalon();
+    expect(db.addSalonLog).toHaveBeenCalledWith('s1', 'admin_access', expect.objectContaining({ reason: 'support demandé' }));
+});
 
 test('only the admin can open a salon', async () => {
     const owner = `Bearer ${createToken({ ownerId: 'o2', salonId: 's2', role: 'owner' })}`;

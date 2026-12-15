@@ -754,6 +754,8 @@ function route(method, pattern, handler) {
 //  SUPER ADMIN API
 // ==========================
 
+// Date of the CGU / privacy policy in force (saas/cgu.html, saas/privacy.html); logged at signup.
+const LEGAL_VERSION = '2026-12-15';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 if (!ADMIN_PASSWORD) {
     console.error('🚨 CRITICAL: ADMIN_PASSWORD environment variable is not set! Server cannot start safely.');
@@ -1165,6 +1167,10 @@ route('PUT', '/api/admin/salons/:salonId/owners/:ownerId/password', async (req, 
 });
 
 route('GET', '/api/admin/salons/:id/magic-link', async (req, res, params) => {
+    // Opening a salon's account shows its clients and revenue: confidential data.
+    // A reason is required and the access is written to the salon's log.
+    const reason = String(new URL(req.url, 'http://localhost').searchParams.get('reason') || '').trim().slice(0, 200);
+    if (!reason) return json(res, 400, { success: false, error: 'Motif de l\'accès requis' });
     const salon = await db.findSalonById(params.id);
     if (!salon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
 
@@ -1172,6 +1178,7 @@ route('GET', '/api/admin/salons/:id/magic-link', async (req, res, params) => {
     if (!owner) return json(res, 404, { success: false, error: 'Aucun propriétaire trouvé' });
 
     // Marked as an admin session: no push registration, no account deletion.
+    await db.addSalonLog(params.id, 'admin_access', { reason, ip: getClientIP(req) });
     const token = createToken({ ownerId: owner._id, salonId: owner.salon, role: 'owner', impersonatedBy: 'superadmin' }, 7);
     json(res, 200, {
         success: true,
@@ -2894,6 +2901,11 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
             role: 'owner',
         });
 
+        // Proof that the owner accepted the CGU and privacy policy (checkbox on the signup form)
+        if (body.acceptTerms === true) {
+            await db.addSalonLog(salon._id, 'terms_accepted', { version: LEGAL_VERSION, ip: getClientIP(req) });
+        }
+
         // Welcome email will be sent after Stripe payment confirmation (via webhook)
 
         const refLog = referrerSalon ? ` (parrainé par ${referrerSalon.name}, +${trialDays}j essai)` : '';
@@ -4536,7 +4548,10 @@ tr+tr td{border-top:1px solid #f0f0f0}
     else if (pathname === '/privacy' || pathname === '/privacy.html') {
         filePath = path.join(__dirname, 'saas/privacy.html');
     }
-    else if (pathname === '/terms' || pathname === '/cgu') {
+    else if (pathname === '/mentions-legales' || pathname === '/impressum') {
+        filePath = path.join(__dirname, 'saas/mentions-legales.html');
+    }
+    else if (pathname === '/terms' || pathname === '/terms.html' || pathname === '/cgu') {
         // Public URL given to the App Store / Play Store listings
         filePath = path.join(__dirname, 'saas/cgu.html');
     }

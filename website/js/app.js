@@ -324,7 +324,8 @@ function applySalonBranding(salon) {
   if (footerNameEl) footerNameEl.textContent = `© ${new Date().getFullYear()} ${salon.name}. Tous droits réservés.`;
   const poweredEl = document.getElementById('poweredByKreno');
   if (poweredEl && salon.subscription?.plan === 'premium' && salon.whiteLabel?.enabled) {
-    poweredEl.style.display = 'none';
+    // White label hides the Kreno badge only: the privacy link must stay (nLPD duty to inform).
+    poweredEl.innerHTML = '<a href="https://kreno.ch/privacy" target="_blank" rel="noopener" class="footer-powered">Confidentialité</a>';
   }
 
   if (salon.services?.length > 0) {

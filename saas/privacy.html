@@ -96,7 +96,7 @@
             <div class="legal-header reveal">
                 <span class="tag">Légal</span>
                 <h1>Politique de confidentialité</h1>
-                <p>Dernière mise à jour : 16 mai 2026</p>
+                <p>Dernière mise à jour : 15 décembre 2026</p>
             </div>
 
             <div class="legal-content">
@@ -107,9 +107,15 @@
                     </div>
 
                     <h2>1. Responsable du traitement</h2>
-                    <p><strong>Osmo Digital</strong>, Suisse<br>
+                    <p><strong>Osmo Digital</strong>, Suisse (identité complète et adresse : voir les <a href="/mentions-legales">mentions légales</a>)<br>
                     Contact protection des données : <a href="mailto:info@osmodigital.ch">info@osmodigital.ch</a><br>
                     Support : <a href="mailto:info@kreno.ch">info@kreno.ch</a></p>
+
+                    <h3>1.1 Qui est responsable de quoi ?</h3>
+                    <ul>
+                        <li><strong>Pour les données des salons</strong> (compte Pro, abonnement, facturation, utilisation du site kreno.ch) : Osmo Digital est le responsable du traitement.</li>
+                        <li><strong>Pour les données des clients d'un salon</strong> (rendez-vous, fiches clients, historique, chiffre d'affaires du salon) : <strong>le salon est le responsable du traitement</strong>. Kreno agit uniquement comme <strong>sous-traitant</strong> du salon (art. 9 LPD, art. 28 RGPD) : nous traitons ces données seulement pour fournir le service au salon, selon ses instructions, et jamais pour notre propre compte. Si vous êtes client d'un salon, adressez d'abord vos demandes au salon ; nous l'aiderons à y répondre.</li>
+                    </ul>
 
                     <h2>2. Données collectées</h2>
 
@@ -172,16 +178,25 @@
                         <li><strong>Consentement</strong> : notifications push (activables/désactivables à tout moment)</li>
                     </ul>
 
-                    <h2>5. Sous-traitants et transferts</h2>
-                    <p>Nous faisons appel aux sous-traitants suivants, tous conformes aux normes de sécurité applicables. Aucune donnée n'est revendue à des tiers.</p>
+                    <h2>4 bis. Confidentialité et accès par l'équipe Kreno</h2>
+                    <p>Les données d'activité de chaque salon (rendez-vous, clients, chiffre d'affaires, statistiques) sont <strong>confidentielles</strong>. Elles ne sont ni vendues, ni louées, ni communiquées à d'autres salons ou à des tiers, et ne sont jamais publiées salon par salon.</p>
                     <ul>
-                        <li><strong>MongoDB Atlas</strong> — hébergement base de données (Europe)</li>
-                        <li><strong>Render.com</strong> — hébergement serveur applicatif</li>
-                        <li><strong>Stripe</strong> — traitement des paiements (certifié PCI-DSS, aucun numéro de carte stocké chez nous)</li>
-                        <li><strong>Resend</strong> — envoi d'emails transactionnels (confirmation, rappel, OTP)</li>
-                        <li><strong>Twilio</strong> — envoi de SMS de rappel (uniquement si vous activez les crédits SMS)</li>
-                        <li><strong>Cloudinary</strong> — hébergement et optimisation des images (logos, galerie)</li>
-                        <li><strong>Firebase Cloud Messaging (Google)</strong> — envoi des notifications push à l'application mobile uniquement</li>
+                        <li>Seules les personnes de l'équipe Kreno chargées de faire fonctionner le service (aujourd'hui <strong>deux personnes</strong>, liées par une obligation de confidentialité) peuvent techniquement y accéder.</li>
+                        <li>Elles n'y accèdent que lorsque c'est nécessaire : <strong>support demandé par le salon</strong>, facturation, sécurité, correction d'un incident ou obligation légale.</li>
+                        <li>Chaque ouverture d'un compte salon par l'équipe Kreno est <strong>enregistrée dans le journal du salon</strong> (date et motif).</li>
+                        <li>Pour piloter la plateforme, nous utilisons uniquement des chiffres <strong>globaux</strong> (nombre de salons, d'abonnements, de rendez-vous) qui ne permettent pas d'identifier l'activité d'un salon ou d'une personne.</li>
+                    </ul>
+
+                    <h2>5. Sous-traitants et transferts</h2>
+                    <p>Nous faisons appel aux sous-traitants suivants. Chacun reçoit uniquement les données nécessaires à sa tâche et est lié par un contrat de traitement des données. Aucune donnée n'est revendue à des tiers.</p>
+                    <ul>
+                        <li><strong>MongoDB Atlas</strong> (MongoDB, Inc., États-Unis) — base de données, serveurs en Europe</li>
+                        <li><strong>Render</strong> (Render Services, Inc., États-Unis) — hébergement du serveur applicatif</li>
+                        <li><strong>Stripe</strong> (Stripe Payments Europe Ltd, Irlande, et Stripe, Inc., États-Unis) — paiements (certifié PCI-DSS, aucun numéro de carte stocké chez nous)</li>
+                        <li><strong>Resend</strong> (États-Unis) — envoi des emails transactionnels (confirmation, rappel, code de connexion)</li>
+                        <li><strong>Twilio</strong> (Twilio Inc., États-Unis) — envoi des SMS de rappel, uniquement si le salon utilise les crédits SMS</li>
+                        <li><strong>Cloudinary</strong> (Cloudinary Ltd., États-Unis) — hébergement des images (logos, galerie)</li>
+                        <li><strong>Google</strong> (Google LLC, États-Unis / Google Ireland Ltd) — Firebase Cloud Messaging pour les notifications de l'application mobile, et Google Fonts pour l'affichage des polices du site (votre navigateur transmet alors votre adresse IP à Google)</li>
                     </ul>
 
                     <h2>6. Durée de conservation</h2>
@@ -220,15 +235,15 @@
                     <h2>9. Cookies et traceurs</h2>
                     <p>Le site Kreno <strong>n'utilise pas de cookies tiers à des fins publicitaires</strong>. Nous utilisons uniquement :</p>
                     <ul>
-                        <li>Des cookies / <code>localStorage</code> strictement nécessaires à votre session de connexion</li>
-                        <li>Aucun cookie de traçage publicitaire, aucun pixel Facebook/Google Ads</li>
+                        <li>Le stockage local du navigateur (<code>localStorage</code>) strictement nécessaire à votre session de connexion et à la mémorisation de votre choix sur le bandeau cookies</li>
+                        <li>Aucun outil de statistiques, aucun cookie de traçage publicitaire, aucun pixel Facebook/Google Ads</li>
                     </ul>
 
                     <h2>10. Mineurs</h2>
                     <p>Kreno est destiné aux professionnels adultes. Nous ne collectons pas sciemment de données concernant des personnes de moins de 18 ans.</p>
 
                     <h2>11. Transferts internationaux</h2>
-                    <p>Certains de nos sous-traitants (Stripe, Firebase, Cloudinary) sont basés aux États-Unis. Ces transferts sont encadrés par les <strong>clauses contractuelles types</strong> de la Commission européenne et, le cas échéant, par les cadres équivalents reconnus par l'autorité suisse de protection des données.</p>
+                    <p>Plusieurs de nos sous-traitants (Render, Resend, Twilio, Cloudinary, Google, Stripe, MongoDB) sont des sociétés américaines : des données peuvent donc être traitées aux États-Unis. Ces transferts sont encadrés soit par le <strong>Swiss-U.S. Data Privacy Framework</strong> lorsque la société y est certifiée, soit par les <strong>clauses contractuelles types</strong> reconnues par le Préposé fédéral à la protection des données (PFPDT).</p>
 
                     <h2>12. Modifications</h2>
                     <p>Nous pouvons modifier cette politique à tout moment. En cas de modification substantielle, nous vous en informerons par email. La date de dernière mise à jour est indiquée en haut de cette page.</p>
@@ -273,6 +288,7 @@
           <h4>Légal</h4>
           <a href="/saas/cgu.html">CGU</a>
           <a href="/privacy">Confidentialité</a>
+          <a href="/mentions-legales">Mentions légales</a>
         </div>
       </div>
     </footer>
