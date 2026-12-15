@@ -34,7 +34,7 @@ These variables must be generated/provided:
 These are pre-configured test keys (replace with production keys when ready):
 
 ```
-RESEND_API_KEY=re_Jj8g9cbA_EpcvGNYNkNz3MCEEx1YxjGww
+RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxxxxxx
 RESEND_FROM_EMAIL=noreply@kreno.ch
 
 STRIPE_SECRET_KEY=sk_test_VOTRE_CLE_STRIPE_TEST_ICI
