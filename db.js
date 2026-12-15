@@ -31,6 +31,10 @@ async function connectDB() {
         client = new MongoClient(MONGO_URI, {
             serverSelectionTimeoutMS: 10000,
             connectTimeoutMS: 10000,
+            // The driver otherwise loads `os` with a dynamic import(), which
+            // Jest cannot run: the handshake then lacks its client metadata
+            // and MongoDB refuses the connection. Same module, explicitly.
+            runtimeAdapters: { os: require('os') },
         });
         await client.connect();
         dbInstance = client.db(DB_NAME);
