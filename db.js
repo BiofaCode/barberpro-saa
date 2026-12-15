@@ -333,6 +333,26 @@ const db = {
         );
         return r.modifiedCount === 1;
     },
+    // ---- Apple Wallet : appareils inscrits pour recevoir les mises à jour d'une carte ----
+    async upsertWalletRegistration({ deviceLibraryId, passTypeId, serial, pushToken }) {
+        const _id = `${deviceLibraryId}:${passTypeId}:${serial}`;
+        const r = await getDB().collection('walletRegistrations').updateOne(
+            { _id },
+            { $set: { deviceLibraryId, passTypeId, serial, pushToken, updatedAt: new Date().toISOString() } },
+            { upsert: true },
+        );
+        return r.upsertedCount === 1;
+    },
+    async deleteWalletRegistration({ deviceLibraryId, passTypeId, serial }) {
+        await getDB().collection('walletRegistrations').deleteOne({ _id: `${deviceLibraryId}:${passTypeId}:${serial}` });
+    },
+    async findWalletRegistrations(query = {}) {
+        return await getDB().collection('walletRegistrations').find(query).toArray();
+    },
+    async deleteWalletRegistrationsByToken(pushTokens) {
+        if (!pushTokens.length) return;
+        await getDB().collection('walletRegistrations').deleteMany({ pushToken: { $in: pushTokens } });
+    },
     async countClients(query = {}) {
         return await getDB().collection('clients').countDocuments(query);
     },

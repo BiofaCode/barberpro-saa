@@ -20,8 +20,10 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
 - Carte du client : `kreno.ch/fidelite/<clientId>/<signature>` (lien signé avec `JWT_SECRET`),
   look repris de la vidéo du client ; bloc « carte de fidélité » dans l'email de confirmation.
 - App : carte sur la fiche client (récompense offerte, ±1, copier le lien). Réglages seulement sur le portail.
-- Idées suivantes vues dans la vidéo du client : Apple Wallet (notification « plus qu'un tampon »),
-  parrainage (tampons si on ramène un pote), relance auto après 4 semaines.
+- **Apple Wallet + Google Wallet** (15 déc.) : boutons sur la page carte et dans l'email, mise à jour
+  automatique (`walletRefresh`). Inactif tant que les clés ne sont pas dans Render : voir `docs/WALLET.md`.
+- Idées suivantes vues dans la vidéo du client : parrainage (tampons si on ramène un pote),
+  relance auto après 4 semaines.
 
 ### Fait le 9 décembre 2026 (branche `claude/project-thread-6oemor`) — créneaux site = app
 - Retour de Divio (Da Cutzz) : l'app proposait des heures toutes les 15 min que le site ne

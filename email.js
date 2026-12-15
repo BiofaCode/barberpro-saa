@@ -36,6 +36,10 @@ function buildLoyaltyBlock(loyalty, primaryColor) {
         <div style="line-height:0">${dots}</div>
         <div style="font-size:13px;color:#52525b;margin-top:10px">${text}</div>
         ${loyalty.url ? `<a href="${escEmail(loyalty.url)}" style="display:inline-block;margin-top:10px;font-size:13px;color:${primaryColor};font-weight:600">Voir ma carte</a>` : ''}
+        ${loyalty.wallet && (loyalty.wallet.apple || loyalty.wallet.google) ? `<div style="margin-top:10px">
+          ${loyalty.wallet.apple ? `<a href="${escEmail(loyalty.wallet.apple)}" style="display:inline-block;margin:4px;padding:9px 14px;border-radius:10px;background:#000;color:#fff;text-decoration:none;font-size:12px;font-weight:600">Ajouter à Apple Wallet</a>` : ''}
+          ${loyalty.wallet.google ? `<a href="${escEmail(loyalty.wallet.google)}" style="display:inline-block;margin:4px;padding:9px 14px;border-radius:10px;background:#000;color:#fff;text-decoration:none;font-size:12px;font-weight:600">Ajouter à Google Wallet</a>` : ''}
+        </div>` : ''}
       </div>`;
 }
 
