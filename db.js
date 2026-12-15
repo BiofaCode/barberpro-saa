@@ -283,6 +283,13 @@ const db = {
         delete e.password;
         return e;
     },
+    // A signed employee token stays valid 30 days: it is only honoured while
+    // the employee still exists, is active and belongs to the token's salon.
+    async employeeSessionValid(id, salonId) {
+        if (!id || typeof id !== 'string') return false;
+        const emp = await getDB().collection('employees').findOne({ _id: id }, { projection: { salon: 1, active: 1 } });
+        return !!emp && emp.active !== false && String(emp.salon) === String(salonId);
+    },
     async deleteEmployee(id) {
         await getDB().collection('employees').deleteOne({ _id: id });
     },
