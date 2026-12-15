@@ -36,7 +36,11 @@ function toast(message, type = 'success') {
 }
 
 async function quickLogin(salonId) {
-  const res = await api('/api/admin/salons/' + salonId + '/magic-link');
+  // Salon data is confidential: every access by the Kreno team is logged with a reason
+  // (promised in the privacy policy, section "Confidentialité et accès par l'équipe Kreno").
+  const reason = (prompt('Motif de l\'accès à ce salon (ex : support demandé par le salon, facturation, incident) :') || '').trim();
+  if (!reason) return;
+  const res = await api('/api/admin/salons/' + salonId + '/magic-link?reason=' + encodeURIComponent(reason));
   if (res.success) {
     localStorage.setItem('magic_login', JSON.stringify(res.data));
     window.open('/pro', '_blank');
@@ -749,12 +753,16 @@ async function showSalonLogs(salonId, salonName) {
     salon_created: '🏪 Salon créé',
     subscription_activated: '✅ Abonnement activé',
     plan_change: '🔄 Changement de plan',
+    admin_access: '🔐 Accès par l\'équipe Kreno',
+    terms_accepted: '📄 CGU et confidentialité acceptées',
   };
   container.innerHTML = res.data.map(log => {
     const date = new Date(log.timestamp).toLocaleString('fr-FR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
     let detail = '';
     if (log.action === 'plan_change') detail = `${escapeHtml(log.details?.from)} → ${escapeHtml(log.details?.to)}`;
     else if (log.action === 'subscription_activated') detail = `Plan ${escapeHtml(log.details?.plan)}`;
+    else if (log.action === 'admin_access') detail = escapeHtml(log.details?.reason || '');
+    else if (log.action === 'terms_accepted') detail = `Version ${escapeHtml(log.details?.version || '')}`;
     else if (log.action === 'salon_created') detail = `${escapeHtml(log.details?.name || '')} · ${escapeHtml(log.details?.ownerEmail || '')}`;
     return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)">
       <div>
