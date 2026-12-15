@@ -4296,6 +4296,18 @@ const server = http.createServer(async (req, res) => {
             pathname = pathname.replace('/api/barber/', '/api/pro/');
         }
 
+        // Employee tokens are revoked as soon as the employee is deleted or
+        // deactivated (the signature alone kept them valid for 30 days).
+        const bearer = verifyToken(req);
+        if (bearer && bearer.role === 'employee') {
+            let valid = true; // a database hiccup must not log every employee out
+            try { valid = await db.employeeSessionValid(bearer.employeeId, bearer.salonId); }
+            catch (e) { console.error('Employee session check error:', e.message); }
+            // Treated as no token at all: protected routes answer 401 (the app
+            // goes back to the login screen), public routes keep working.
+            if (!valid) delete req.headers.authorization;
+        }
+
         // Protect Admin routes
         if (pathname.startsWith('/api/admin') && pathname !== '/api/admin/login') {
             const tokenPayload = verifyToken(req);
