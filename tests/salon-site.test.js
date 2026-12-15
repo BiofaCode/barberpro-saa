@@ -7,6 +7,8 @@ jest.mock('../db', () => ({
     seedIfEmpty: jest.fn(),
     findSalons: jest.fn().mockResolvedValue([]),
     findSalonBySlug: jest.fn(),
+    findSalonById: jest.fn(),
+    updateSalon: jest.fn(),
     findOwners: jest.fn().mockResolvedValue([]),
     findEmployees: jest.fn().mockResolvedValue([]),
     findBookings: jest.fn().mockResolvedValue([]),
@@ -19,7 +21,8 @@ const fs = require('fs');
 const path = require('path');
 const request = require('supertest');
 const db = require('../db');
-const { server } = require('../server');
+const { server, createToken } = require('../server');
+const siteThemes = require('../lib/site-themes');
 const { salonSeoHead, parseAddress, businessType, openingHours } = require('../lib/salon-seo');
 
 const SALON = {
@@ -134,4 +137,50 @@ test('the shared page carries no fake salon data and no Google Fonts', () => {
     for (const fake of ['Paris', '06 12 34 56 78', 'depuis 2018', 'Clients satisfaits']) expect(html).not.toContain(fake);
     expect(html).not.toContain('kreno.ch/book');
     expect(css).not.toContain('fonts.googleapis.com');
+});
+
+describe('site themes (portail + app)', () => {
+    test('GET /api/site-themes lists styles, fonts and complete themes', async () => {
+        const res = await request(server).get('/api/site-themes');
+        expect(res.status).toBe(200);
+        const { styles, fonts, themes } = res.body.data;
+        expect(styles.map(s => s.id)).toEqual(['affiche', 'elegant', 'epure']);
+        for (const t of themes) {
+            expect(siteThemes.STYLE_IDS).toContain(t.style);
+            expect(siteThemes.FONT_IDS).toContain(t.font);
+            for (const k of ['primaryColor', 'accentColor', 'backgroundColor', 'textColor']) expect(t[k]).toMatch(/^#[0-9A-F]{6}$/i);
+        }
+        // Chaque police a son fichier servi par le site
+        for (const f of fonts) expect(fs.existsSync(path.join(__dirname, `../website/fonts/${f.id}-latin.woff2`))).toBe(true);
+    });
+
+    describe('PUT /api/pro/salon/:id/branding', () => {
+        const token = () => createToken({ ownerId: 'o1', salonId: 's1', role: 'owner' });
+        const put = body => request(server).put('/api/pro/salon/s1/branding').set('Authorization', `Bearer ${token()}`).send(body);
+        let stored;
+        beforeEach(() => {
+            stored = { ...SALON, branding: { primaryColor: '#111111', heroImage: 'https://res.cloudinary.com/x/hero.jpg', heroTitle: 'Le barbier', style: 'affiche', font: 'archivo', theme: 'beton' } };
+            db.findSalonById.mockImplementation(async () => stored);
+            db.updateSalon.mockImplementation(async (id, upd) => { stored = { ...stored, ...upd }; return stored; });
+        });
+
+        test('saves style, font and theme; keeps the photo', async () => {
+            const res = await put({ style: 'elegant', font: 'dmserif', theme: 'rose-poudre', primaryColor: '#B4536B' });
+            expect(res.status).toBe(200);
+            expect(stored.branding).toMatchObject({ style: 'elegant', font: 'dmserif', theme: 'rose-poudre', primaryColor: '#B4536B', heroImage: 'https://res.cloudinary.com/x/hero.jpg' });
+        });
+
+        test('unknown values are refused, missing ones (old app) unchanged, empty = automatic', async () => {
+            await put({ style: 'neon', font: '<script>' });
+            expect(stored.branding).toMatchObject({ style: 'affiche', font: 'archivo', theme: 'beton' });
+            await put({ theme: '' });
+            expect(stored.branding.theme).toBe('');
+            expect(stored.branding.style).toBe('affiche');
+        });
+
+        test('a cleared title stays empty', async () => {
+            await put({ heroTitle: '' });
+            expect(stored.branding.heroTitle).toBe('');
+        });
+    });
 });

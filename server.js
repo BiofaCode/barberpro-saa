@@ -20,6 +20,7 @@ const { sendToSalon: sendFcmToSalon, init: initFcm } = require('./push');
 initFcm(); // eager init so the log appears at startup
 const { getCORSHeaders, SECURITY_HEADERS, getClientIP } = require('./lib/security');
 const { salonSeoHead } = require('./lib/salon-seo');
+const siteThemes = require('./lib/site-themes');
 
 // Configure Web Push (VAPID)
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
@@ -1819,6 +1820,11 @@ route('DELETE', '/api/pro/salon/:salonId/services/:svcId', async (req, res, para
 });
 
 // Branding & Hours
+// Public: styles, polices et thèmes du site des salons (portail pro + app).
+route('GET', '/api/site-themes', async (req, res) => {
+    json(res, 200, { success: true, data: { styles: siteThemes.STYLES, fonts: siteThemes.FONTS, themes: siteThemes.THEMES } });
+});
+
 route('PUT', '/api/pro/salon/:salonId/branding', async (req, res, params) => {
     const user = verifySalonAccess(req, params.salonId);
     if (!user || user.role === 'employee') return json(res, 403, { success: false, error: 'Accès refusé' });
@@ -1827,11 +1833,15 @@ route('PUT', '/api/pro/salon/:salonId/branding', async (req, res, params) => {
     const body = await parseBody(req);
 
     const branding = {
+        // Garde ce qui n'est pas dans ce formulaire (ex. heroImage, envoyée à part :
+        // avant, enregistrer les couleurs effaçait la photo du site).
+        ...(isPlainObject(salon.branding) ? salon.branding : {}),
         icon: body.icon !== undefined ? body.icon : (salon.branding?.icon || '✂️'),
         primaryColor: body.primaryColor || salon.branding?.primaryColor || '#6366F1',
         accentColor: body.accentColor || salon.branding?.accentColor || '#818CF8',
-        heroTitle: body.heroTitle || salon.branding?.heroTitle || `Bienvenue chez ${salon.name}`,
-        heroSubtitle: body.heroSubtitle || salon.branding?.heroSubtitle || 'Votre salon de coiffure premium',
+        // Un champ vidé reste vide (la page affiche alors la description du salon).
+        heroTitle: typeof body.heroTitle === 'string' ? str(body.heroTitle, 120) : (salon.branding?.heroTitle || ''),
+        heroSubtitle: typeof body.heroSubtitle === 'string' ? str(body.heroSubtitle, 200) : (salon.branding?.heroSubtitle || ''),
         textColor: body.textColor || salon.branding?.textColor || '#F5F0E8',
         instagram: body.instagram !== undefined ? body.instagram : (salon.branding?.instagram || ''),
         facebook: body.facebook !== undefined ? body.facebook : (salon.branding?.facebook || ''),
@@ -1839,6 +1849,11 @@ route('PUT', '/api/pro/salon/:salonId/branding', async (req, res, params) => {
         youtube: body.youtube !== undefined ? body.youtube : (salon.branding?.youtube || ''),
         heroStats: body.heroStats !== undefined ? body.heroStats : (salon.branding?.heroStats || null),
         backgroundColor: body.backgroundColor || salon.branding?.backgroundColor || '#0a0a0f',
+        // Style de page, police des titres et thème choisi (lib/site-themes.js).
+        // Absents (ancienne app) = inchangés ; '' = automatique.
+        style: siteThemes.cleanChoice(body.style, siteThemes.STYLE_IDS, salon.branding?.style),
+        font: siteThemes.cleanChoice(body.font, siteThemes.FONT_IDS, salon.branding?.font),
+        theme: siteThemes.cleanChoice(body.theme, siteThemes.THEME_IDS, salon.branding?.theme),
     };
 
     const updated = await db.updateSalon(params.salonId, { branding: cleanBrandingColors(branding, salon.branding || {}) });

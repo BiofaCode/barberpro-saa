@@ -251,8 +251,14 @@
     const root = document.documentElement;
     const b = salon.branding || {};
     root.style.setProperty('--on-primary', readableOn(b.primaryColor || '#6366F1'));
-    const soft = SOFT.test(`${salon.category || ''} ${salon.sector || ''}`);
-    root.dataset.style = soft ? 'soft' : 'bold';
+    // Style et police choisis dans le portail / l'app (lib/site-themes.js) ;
+    // sinon selon la catégorie du salon.
+    const STYLE_FONT = { affiche: 'archivo', elegant: 'newsreader', epure: 'manrope' };
+    const FONTS = ['archivo', 'newsreader', 'dmserif', 'manrope'];
+    const auto = SOFT.test(`${salon.category || ''} ${salon.sector || ''}`) ? 'elegant' : 'affiche';
+    const style = STYLE_FONT[b.style] ? b.style : auto;
+    root.dataset.style = style;
+    root.dataset.font = FONTS.includes(b.font) ? b.font : STYLE_FONT[style];
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta && /^#[0-9a-f]{6}$/i.test(b.backgroundColor || '')) meta.content = b.backgroundColor;
   }

@@ -263,7 +263,10 @@ function applySalonBranding(salon) {
   const statsBlock = document.getElementById('heroStatsBlock');
   // Hide hero stats by default; only show when salon has explicitly configured heroStats
   if (statsBlock) {
-    if (!stats || stats.hide) {
+    // Valeurs d'exemple du formulaire (2500+ / 8+ / 15+) jamais modifiées :
+    // ce ne sont pas de vrais chiffres, on ne les affiche pas.
+    const placeholderStats = stats && ['2500+', '8+', '15+'].every((v, i) => String(stats[`stat${i + 1}Value`] || v) === v);
+    if (!stats || stats.hide || placeholderStats) {
       statsBlock.style.display = 'none';
     } else {
       statsBlock.style.display = '';

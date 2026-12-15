@@ -1024,7 +1024,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Couleurs et Textes', style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                    Text('Apparence du site', style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                     Text('Personnalisez votre site public', style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
                   ],
                 ),
@@ -1041,31 +1041,77 @@ class _SettingsScreenState extends State<SettingsScreen> {
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
-            child: const Text('Modifier le design'),
+            child: const Text('Choisir un thème, une police…'),
           ),
         ],
       ),
     );
   }
 
-  void _showBrandingBottomSheet() {
+  // Titre du site public selon le style et la police choisis (mêmes polices
+  // que website/fonts, via google_fonts pour l'aperçu).
+  TextStyle _siteHeading(String style, String font, {double size = 20, Color? color}) {
+    const families = {'archivo': 'Archivo', 'newsreader': 'Newsreader', 'dmserif': 'DM Serif Display', 'manrope': 'Manrope'};
+    final family = families[font] ?? 'Archivo';
+    final weight = style == 'affiche'
+        ? (font == 'dmserif' ? FontWeight.w400 : FontWeight.w800)
+        : style == 'epure' ? FontWeight.w700 : FontWeight.w400;
+    TextStyle base;
+    try {
+      base = GoogleFonts.getFont(family);
+    } catch (_) {
+      base = const TextStyle();
+    }
+    return base.copyWith(fontSize: size, fontWeight: weight, color: color, height: 1.05, letterSpacing: style == 'epure' ? -0.5 : 0);
+  }
+
+  static const _genericSubtitles = [
+    'votre salon de coiffure premium', 'excellence, style et précision',
+    'coiffure & barber — excellence et style sur mesure', 'institut beauté & spa — prenez soin de vous',
+    'épilation douce et professionnelle', "manucure & nail art — l'art à portée de main",
+    'massage & bien-être — votre sanctuaire de détente', 'réservez votre rendez-vous en quelques secondes',
+  ];
+
+  Future<void> _showBrandingBottomSheet() async {
     final branding = _salon?['branding'] as Map<String, dynamic>? ?? {};
-    final titleCtrl = TextEditingController(text: branding['heroTitle'] ?? '');
-    final subtitleCtrl = TextEditingController(text: branding['heroSubtitle'] ?? '');
+    // Thèmes / styles / polices : servis par le serveur (pas besoin de mettre l'app à jour pour en ajouter).
+    final themesData = await ApiService.getSiteThemes();
+    if (!mounted) return;
+    final rawTitle = (branding['heroTitle'] ?? '').toString();
+    final rawSubtitle = (branding['heroSubtitle'] ?? '').toString();
+    final titleCtrl = TextEditingController(text: RegExp(r'^bienvenue chez\b', caseSensitive: false).hasMatch(rawTitle) ? '' : rawTitle);
+    final subtitleCtrl = TextEditingController(text: _genericSubtitles.contains(rawSubtitle.trim().toLowerCase()) ? '' : rawSubtitle);
+    String siteStyle = (branding['style'] ?? '').toString();
+    String siteFont = (branding['font'] ?? '').toString();
+    String siteTheme = (branding['theme'] ?? '').toString();
+    final category = '${_salon?['category'] ?? ''} ${_salon?['sector'] ?? ''}';
+    final autoStyle = RegExp(r'beaut|ongl|épil|epil|visage|massage|spa|institut|femme', caseSensitive: false).hasMatch(category) ? 'elegant' : 'affiche';
+    const styleFont = {'affiche': 'archivo', 'elegant': 'newsreader', 'epure': 'manrope'};
+    final salonName = (_salon?['name'] ?? 'Mon salon').toString();
     final primaryColorCtrl = TextEditingController(text: branding['primaryColor'] ?? '#6366F1');
     final accentColorCtrl = TextEditingController(text: branding['accentColor'] ?? '#818CF8');
     final backgroundColorCtrl = TextEditingController(text: branding['backgroundColor'] ?? '#0A0A0F');
     final textColorCtrl = TextEditingController(text: branding['textColor'] ?? '#F5F0E8');
     String? heroImageUrl = branding['heroImage'] as String?;
 
+    // Chiffres clés : les anciennes valeurs d'exemple (2500+, 8+, 15+) ne sont pas
+    // de vrais chiffres, on les retire du formulaire.
     final heroStats = branding['heroStats'] as Map<String, dynamic>? ?? {};
-    final stat1ValCtrl = TextEditingController(text: heroStats['stat1Value']?.toString() ?? '2500+');
-    final stat1LabCtrl = TextEditingController(text: heroStats['stat1Label']?.toString() ?? 'Clients satisfaits');
-    final stat2ValCtrl = TextEditingController(text: heroStats['stat2Value']?.toString() ?? '8+');
-    final stat2LabCtrl = TextEditingController(text: heroStats['stat2Label']?.toString() ?? "Années d'expérience");
-    final stat3ValCtrl = TextEditingController(text: heroStats['stat3Value']?.toString() ?? '15+');
-    final stat3LabCtrl = TextEditingController(text: heroStats['stat3Label']?.toString() ?? 'Services uniques');
-    bool hideStats = heroStats['hide'] == true;
+    String statVal(int i, String example) {
+      final v = heroStats['stat${i}Value']?.toString() ?? '';
+      return v == example ? '' : v;
+    }
+    String statLab(int i, String example, String value) {
+      final l = heroStats['stat${i}Label']?.toString() ?? '';
+      return (l == example && value.isEmpty) ? '' : l;
+    }
+    final stat1ValCtrl = TextEditingController(text: statVal(1, '2500+'));
+    final stat1LabCtrl = TextEditingController(text: statLab(1, 'Clients satisfaits', stat1ValCtrl.text));
+    final stat2ValCtrl = TextEditingController(text: statVal(2, '8+'));
+    final stat2LabCtrl = TextEditingController(text: statLab(2, "Années d'expérience", stat2ValCtrl.text));
+    final stat3ValCtrl = TextEditingController(text: statVal(3, '15+'));
+    final stat3LabCtrl = TextEditingController(text: statLab(3, 'Services uniques', stat3ValCtrl.text));
+    bool hideStats = heroStats.isEmpty || heroStats['hide'] == true;
 
     showModalBottomSheet(
       context: context,
@@ -1079,77 +1125,163 @@ class _SettingsScreenState extends State<SettingsScreen> {
             try { return Color(int.parse('FF$h', radix: 16)); } catch (_) { return AppTheme.primary; }
           }
 
-          const colorThemes = [
-            // Sombres
-            {'name': 'Ardoise',  'primary': '#6366F1', 'accent': '#818CF8', 'bg': '#0A0A0F', 'text': '#F5F0E8'},
-            {'name': 'Or & Noir','primary': '#C9A227', 'accent': '#E6C757', 'bg': '#121212', 'text': '#F5F0E8'},
-            {'name': 'Océan',    'primary': '#2563EB', 'accent': '#38BDF8', 'bg': '#0B1220', 'text': '#E8EEF7'},
-            {'name': 'Émeraude', 'primary': '#10B981', 'accent': '#34D399', 'bg': '#0C1512', 'text': '#E8F2EC'},
-            {'name': 'Bordeaux', 'primary': '#9B1C31', 'accent': '#C84B5A', 'bg': '#1A0F12', 'text': '#F3E9E0'},
-            // Clairs
-            {'name': 'Rosé',     'primary': '#E11D6B', 'accent': '#F472B6', 'bg': '#FFF7FA', 'text': '#2B2B2B'},
-            {'name': 'Sable',    'primary': '#C2680C', 'accent': '#F59E0B', 'bg': '#FFFAF3', 'text': '#3A2A18'},
-            {'name': 'Menthe',   'primary': '#0E9F6E', 'accent': '#34D399', 'bg': '#F1FBF6', 'text': '#14342A'},
-            {'name': 'Lavande',  'primary': '#7C3AED', 'accent': '#A78BFA', 'bg': '#F8F5FF', 'text': '#2E1A47'},
-            {'name': 'Ciel',     'primary': '#2563EB', 'accent': '#60A5FA', 'bg': '#F1F7FF', 'text': '#16314F'},
-          ];
+          final themes = ((themesData?['themes'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((t) => Map<String, dynamic>.from(t))
+              .toList();
+          final styles = ((themesData?['styles'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((t) => Map<String, dynamic>.from(t))
+              .toList();
+          final fonts = ((themesData?['fonts'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((t) => Map<String, dynamic>.from(t))
+              .toList();
+          final effStyle = styleFont.containsKey(siteStyle) ? siteStyle : autoStyle;
+          final effFont = siteFont.isNotEmpty ? siteFont : (styleFont[effStyle] ?? 'archivo');
+
+          Widget stepTitle(String n, String label) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(children: [
+                  Container(
+                    width: 22, height: 22,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: AppTheme.primary, shape: BoxShape.circle),
+                    child: Text(n, style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(label, style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                ]),
+              );
 
           Widget buildThemeSelector() {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Thèmes prédéfinis',
-                    style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: colorThemes.map((t) {
-                    final isActive =
-                        primaryColorCtrl.text.trim().toLowerCase() == t['primary']!.toLowerCase() &&
-                        accentColorCtrl.text.trim().toLowerCase() == t['accent']!.toLowerCase() &&
-                        backgroundColorCtrl.text.trim().toLowerCase() == t['bg']!.toLowerCase() &&
-                        textColorCtrl.text.trim().toLowerCase() == t['text']!.toLowerCase();
-                    return GestureDetector(
-                      onTap: () => setSheetState(() {
-                        primaryColorCtrl.text = t['primary']!;
-                        accentColorCtrl.text = t['accent']!;
-                        backgroundColorCtrl.text = t['bg']!;
-                        textColorCtrl.text = t['text']!;
-                      }),
-                      child: Container(
-                        width: 76,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: AppTheme.bgDark,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isActive ? Colors.white : Colors.white.withAlpha(20),
-                            width: isActive ? 2 : 1,
+            if (themes.isEmpty) {
+              return Text('Thèmes indisponibles hors connexion. Vous pouvez régler les couleurs plus bas.',
+                  style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted));
+            }
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: themes.map((t) {
+                final tStyle = (t['style'] ?? 'affiche').toString();
+                final tFont = (t['font'] ?? 'archivo').toString();
+                final tText = hexToColor((t['textColor'] ?? '#FFFFFF').toString());
+                final isActive = siteTheme == t['id'];
+                return GestureDetector(
+                  onTap: () => setSheetState(() {
+                    primaryColorCtrl.text = (t['primaryColor'] ?? primaryColorCtrl.text).toString();
+                    accentColorCtrl.text = (t['accentColor'] ?? accentColorCtrl.text).toString();
+                    backgroundColorCtrl.text = (t['backgroundColor'] ?? backgroundColorCtrl.text).toString();
+                    textColorCtrl.text = (t['textColor'] ?? textColorCtrl.text).toString();
+                    siteStyle = tStyle;
+                    siteFont = tFont;
+                    siteTheme = (t['id'] ?? '').toString();
+                  }),
+                  child: Container(
+                    width: 104,
+                    height: 82,
+                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+                    decoration: BoxDecoration(
+                      color: hexToColor((t['backgroundColor'] ?? '#000000').toString()),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isActive ? AppTheme.primary : Colors.white.withAlpha(40),
+                        width: isActive ? 2.5 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tStyle == 'affiche' ? salonName.toUpperCase() : salonName,
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: _siteHeading(tStyle, tFont, size: 15, color: tText)),
+                        const SizedBox(height: 6),
+                        Container(
+                          width: 34, height: 8,
+                          decoration: BoxDecoration(
+                            color: hexToColor((t['primaryColor'] ?? '#000000').toString()),
+                            borderRadius: BorderRadius.circular(3),
                           ),
                         ),
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 40, height: 24,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(6),
-                                gradient: LinearGradient(
-                                  colors: [hexToColor(t['primary']!), hexToColor(t['accent']!)],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(t['name']!,
-                                style: GoogleFonts.dmSans(
-                                    fontSize: 11, color: AppTheme.textPrimary)),
-                          ],
-                        ),
+                        const Spacer(),
+                        Row(children: [
+                          Expanded(
+                            child: Text((t['name'] ?? '').toString(),
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.dmSans(fontSize: 10.5, color: tText.withAlpha(210))),
+                          ),
+                          if (isActive) Icon(Icons.check_circle_rounded, size: 14, color: AppTheme.primary),
+                        ]),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          }
+
+          Widget buildStyleSelector() {
+            if (styles.isEmpty) return const SizedBox.shrink();
+            return Row(
+              children: styles.map((st) {
+                final id = (st['id'] ?? '').toString();
+                final on = effStyle == id;
+                return Expanded(
+                  child: GestureDetector(
+                    onTap: () => setSheetState(() {
+                      siteStyle = id;
+                      siteFont = '';
+                      siteTheme = '';
+                    }),
+                    child: Container(
+                      margin: EdgeInsets.only(right: id == (styles.last['id'] ?? '') ? 0 : 8),
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: on ? AppTheme.primary.withAlpha(30) : AppTheme.bgDark,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: on ? AppTheme.primary : Colors.white.withAlpha(25), width: on ? 1.5 : 1),
                       ),
-                    );
-                  }).toList(),
-                ),
-              ],
+                      child: Text(
+                        id == 'affiche' ? (st['label'] ?? '').toString().toUpperCase() : (st['label'] ?? '').toString(),
+                        textAlign: TextAlign.center,
+                        style: _siteHeading(id, styleFont[id] ?? 'archivo', size: 15, color: AppTheme.textPrimary),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          }
+
+          Widget buildFontSelector() {
+            if (fonts.isEmpty) return const SizedBox.shrink();
+            return Row(
+              children: fonts.map((f) {
+                final id = (f['id'] ?? '').toString();
+                final on = effFont == id;
+                return Expanded(
+                  child: GestureDetector(
+                    onTap: () => setSheetState(() {
+                      siteFont = id;
+                      siteTheme = '';
+                    }),
+                    child: Container(
+                      margin: EdgeInsets.only(right: id == (fonts.last['id'] ?? '') ? 0 : 8),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: on ? AppTheme.primary.withAlpha(30) : AppTheme.bgDark,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: on ? AppTheme.primary : Colors.white.withAlpha(25), width: on ? 1.5 : 1),
+                      ),
+                      child: Column(children: [
+                        Text('Aa', style: _siteHeading('elegant', id, size: 22, color: AppTheme.textPrimary)),
+                        const SizedBox(height: 4),
+                        Text((f['label'] ?? '').toString(), style: GoogleFonts.dmSans(fontSize: 11, color: AppTheme.textMuted)),
+                      ]),
+                    ),
+                  ),
+                );
+              }).toList(),
             );
           }
 
@@ -1313,8 +1445,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           final textColor = hexToColor(textColorCtrl.text);
           final primaryColor = hexToColor(primaryColorCtrl.text);
           final accentColor = hexToColor(accentColorCtrl.text);
-          final previewTitle = titleCtrl.text.trim().isEmpty ? 'Mon salon' : titleCtrl.text.trim();
-          final previewSubtitle = subtitleCtrl.text.trim().isEmpty ? 'Votre salon premium' : subtitleCtrl.text.trim();
+          final previewTitle = effStyle == 'affiche' ? salonName.toUpperCase() : salonName;
+          final previewSubtitle = subtitleCtrl.text.trim().isNotEmpty
+              ? subtitleCtrl.text.trim()
+              : (_salon?['description'] ?? '').toString();
           final previewCard = Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
@@ -1345,10 +1479,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 10),
                 Text(
                   previewTitle,
-                  style: GoogleFonts.bricolageGrotesque(
-                    fontSize: 18, fontWeight: FontWeight.w700, color: textColor,
-                  ),
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: _siteHeading(effStyle, effFont, size: 26, color: textColor),
+                  maxLines: 2, overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -1363,19 +1495,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(
                         color: primaryColor,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(effStyle == 'epure' ? 999 : 10),
                       ),
                       child: Text(
                         'Réserver',
-                        style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                        style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600,
+                            color: primaryColor.computeLuminance() > 0.35 ? Colors.black : Colors.white),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Icon(Icons.star_rounded, color: accentColor, size: 16),
-                    const SizedBox(width: 2),
-                    Text(
-                      '4.9',
-                      style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600, color: accentColor),
                     ),
                   ],
                 ),
@@ -1399,7 +1525,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Personnalisation',
+                    Text('Apparence du site',
                         style: GoogleFonts.bricolageGrotesque(
                             fontSize: 24, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                     IconButton(
@@ -1418,13 +1544,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                  previewField('Titre principal', titleCtrl),
-                  const SizedBox(height: 16),
-                  previewField('Sous-titre', subtitleCtrl),
+                  stepTitle('1', 'Choisissez un thème'),
+                  buildThemeSelector(),
                   const SizedBox(height: 20),
-
+                  stepTitle('2', 'Style des titres'),
+                  buildStyleSelector(),
+                  const SizedBox(height: 20),
+                  stepTitle('3', 'Police des titres'),
+                  buildFontSelector(),
+                  const SizedBox(height: 12),
+                  Theme(
+                    data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text('Ajuster les couleurs', style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                      children: [
+                        buildColorPicker('Boutons', primaryColorCtrl),
+                        const SizedBox(height: 16),
+                        buildColorPicker('Accent', accentColorCtrl),
+                        const SizedBox(height: 16),
+                        buildColorPicker('Fond', backgroundColorCtrl),
+                        const SizedBox(height: 16),
+                        buildColorPicker('Texte', textColorCtrl),
+                        const SizedBox(height: 8),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  previewField('Phrase de présentation (sous le nom)', subtitleCtrl),
+                  const SizedBox(height: 4),
+                  Text('Vide = la description du salon.', style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                  const SizedBox(height: 20),
                   // ---- Hero image ----
-                  Text('Photo du hero', style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
+                  Text('Photo principale (facultatif)', style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
                   const SizedBox(height: 10),
                   if (heroImageUrl != null && heroImageUrl!.isNotEmpty) ...[
                     ClipRRect(
@@ -1478,7 +1630,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           if (url != null) setSheetState(() => heroImageUrl = url);
                         },
                         icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
-                        label: Text('Ajouter une photo du hero', style: GoogleFonts.dmSans(fontSize: 14)),
+                        label: Text('Ajouter une photo du salon', style: GoogleFonts.dmSans(fontSize: 14)),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppTheme.primary,
                           side: BorderSide(color: AppTheme.primary.withAlpha(120)),
@@ -1489,33 +1641,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   const SizedBox(height: 20),
 
-                  buildThemeSelector(),
-                  const SizedBox(height: 16),
-                  buildColorPicker('Couleur Primaire', primaryColorCtrl),
-                  const SizedBox(height: 16),
-                  buildColorPicker('Couleur Accent', accentColorCtrl),
-                  const SizedBox(height: 16),
-                  buildColorPicker('Couleur de fond', backgroundColorCtrl),
-                  const SizedBox(height: 16),
-                  buildColorPicker('Couleur de texte', textColorCtrl),
-                  const SizedBox(height: 24),
-                  Text("Statistiques d'accroche (Hero)", style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
-                  const SizedBox(height: 12),
-                  SwitchListTile(
-                    title: Text('Masquer ces statistiques', style: GoogleFonts.dmSans(color: AppTheme.textPrimary, fontSize: 14)),
-                    value: hideStats,
-                    activeThumbColor: Colors.white,
-                    activeTrackColor: AppTheme.primary,
-                    onChanged: (val) => setSheetState(() => hideStats = val),
-                    contentPadding: EdgeInsets.zero,
+                  Theme(
+                    data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text('Options avancées', style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                      children: [
+                        previewField('Titre en plus (facultatif)', titleCtrl),
+                        const SizedBox(height: 16),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text('Chiffres clés (seulement s\'ils sont vrais)', style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                        ),
+                        SwitchListTile(
+                          title: Text('Ne pas afficher de chiffres', style: GoogleFonts.dmSans(color: AppTheme.textPrimary, fontSize: 14)),
+                          value: hideStats,
+                          activeThumbColor: Colors.white,
+                          activeTrackColor: AppTheme.primary,
+                          onChanged: (val) => setSheetState(() => hideStats = val),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        Row(children: [ Expanded(child: _buildSimpleTextField('Chiffre 1', stat1ValCtrl)), const SizedBox(width: 12), Expanded(child: _buildSimpleTextField('Texte 1', stat1LabCtrl)) ]),
+                        const SizedBox(height: 12),
+                        Row(children: [ Expanded(child: _buildSimpleTextField('Chiffre 2', stat2ValCtrl)), const SizedBox(width: 12), Expanded(child: _buildSimpleTextField('Texte 2', stat2LabCtrl)) ]),
+                        const SizedBox(height: 12),
+                        Row(children: [ Expanded(child: _buildSimpleTextField('Chiffre 3', stat3ValCtrl)), const SizedBox(width: 12), Expanded(child: _buildSimpleTextField('Texte 3', stat3LabCtrl)) ]),
+                        const SizedBox(height: 12),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  Row(children: [ Expanded(child: _buildSimpleTextField('Valeur 1', stat1ValCtrl)), const SizedBox(width: 12), Expanded(child: _buildSimpleTextField('Texte 1', stat1LabCtrl)) ]),
-                  const SizedBox(height: 12),
-                  Row(children: [ Expanded(child: _buildSimpleTextField('Valeur 2', stat2ValCtrl)), const SizedBox(width: 12), Expanded(child: _buildSimpleTextField('Texte 2', stat2LabCtrl)) ]),
-                  const SizedBox(height: 12),
-                  Row(children: [ Expanded(child: _buildSimpleTextField('Valeur 3', stat3ValCtrl)), const SizedBox(width: 12), Expanded(child: _buildSimpleTextField('Texte 3', stat3LabCtrl)) ]),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
@@ -1535,7 +1690,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 style: GoogleFonts.bricolageGrotesque(
                                     color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 18)),
                             content: Text(
-                                'Les nouvelles couleurs, textes et statistiques seront appliqués à votre page publique.',
+                                'Le thème, la police et les textes seront appliqués à votre page publique.',
                                 style: GoogleFonts.dmSans(color: AppTheme.textSecondary)),
                             actions: [
                               TextButton(
@@ -1566,14 +1721,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           'backgroundColor': backgroundColorCtrl.text.trim(),
                           'textColor': textColorCtrl.text.trim(),
                           'heroStats': {
-                            'stat1Value': stat1ValCtrl.text.trim().isNotEmpty ? stat1ValCtrl.text.trim() : '2500+',
-                            'stat1Label': stat1LabCtrl.text.trim().isNotEmpty ? stat1LabCtrl.text.trim() : 'Clients satisfaits',
-                            'stat2Value': stat2ValCtrl.text.trim().isNotEmpty ? stat2ValCtrl.text.trim() : '8+',
-                            'stat2Label': stat2LabCtrl.text.trim().isNotEmpty ? stat2LabCtrl.text.trim() : "Années d'expérience",
-                            'stat3Value': stat3ValCtrl.text.trim().isNotEmpty ? stat3ValCtrl.text.trim() : '15+',
-                            'stat3Label': stat3LabCtrl.text.trim().isNotEmpty ? stat3LabCtrl.text.trim() : 'Services uniques',
-                            'hide': hideStats,
-                          }
+                            'stat1Value': stat1ValCtrl.text.trim(),
+                            'stat1Label': stat1LabCtrl.text.trim(),
+                            'stat2Value': stat2ValCtrl.text.trim(),
+                            'stat2Label': stat2LabCtrl.text.trim(),
+                            'stat3Value': stat3ValCtrl.text.trim(),
+                            'stat3Label': stat3LabCtrl.text.trim(),
+                            'hide': hideStats ||
+                                (stat1ValCtrl.text.trim().isEmpty && stat2ValCtrl.text.trim().isEmpty && stat3ValCtrl.text.trim().isEmpty),
+                          },
+                          'style': siteStyle,
+                          'font': siteFont,
+                          // Thème gardé seulement si les couleurs n'ont pas été retouchées.
+                          'theme': () {
+                            final t = themes.where((x) => x['id'] == siteTheme).toList();
+                            if (t.isEmpty) return '';
+                            String n(Object? v) => (v ?? '').toString().trim().toLowerCase();
+                            final same = n(t.first['primaryColor']) == n(primaryColorCtrl.text) &&
+                                n(t.first['accentColor']) == n(accentColorCtrl.text) &&
+                                n(t.first['backgroundColor']) == n(backgroundColorCtrl.text) &&
+                                n(t.first['textColor']) == n(textColorCtrl.text);
+                            return same ? siteTheme : '';
+                          }(),
                         };
                         final success = await ApiService.updateBranding(newBranding);
                         if (success) {
