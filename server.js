@@ -282,6 +282,16 @@ function str(v, max = 500) {
     if (typeof v === 'number' && Number.isFinite(v)) return String(v);
     return '';
 }
+// Name shown under a public review: "Sophie Dubois" -> "Sophie D."
+// (a client's full name is personal data; the salon page is public).
+function publicReviewName(name) {
+    const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return '';
+    const first = words[0].charAt(0).toUpperCase() + words[0].slice(1);
+    if (words.length === 1) return first;
+    const initial = words[words.length - 1].charAt(0).toUpperCase();
+    return initial ? `${first} ${initial}.` : first;
+}
 // Own-property lookup: "__proto__" / "constructor" are not plans or packs.
 function pick(table, key) {
     return typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
@@ -3687,7 +3697,7 @@ route('GET', '/api/salon/:slug', async (req, res, params) => {
     const allBookings = await db.findBookings({ salon: salon._id, reviewed: true });
     const approvedReviews = allBookings
         .filter(b => b.reviewApproved === true && b.reviewRating && b.reviewComment)
-        .map(b => ({ rating: b.reviewRating, comment: b.reviewComment, clientName: b.clientName, date: b.reviewDate, service: b.serviceName }))
+        .map(b => ({ rating: b.reviewRating, comment: b.reviewComment, clientName: publicReviewName(b.clientName), date: b.reviewDate, service: b.serviceName }))
         .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
         .slice(0, 10);
     json(res, 200, {
@@ -4703,7 +4713,7 @@ async function start() {
 
 // Export for testing
 if (process.env.NODE_ENV === 'test') {
-    module.exports = { server, db, createToken, verifyToken, _test: { revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots } };
+    module.exports = { server, db, createToken, verifyToken, _test: { publicReviewName, revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots } };
 } else {
     start();
 }
