@@ -221,4 +221,13 @@ async function sendSMSOwnerNotification(booking, salon, ownerPhone) {
     return sendSMS(ownerPhone, body);
 }
 
-module.exports = { toGSM7, buildSMS, smsSenderName, isProtectedSenderName, senderNameFor, sendSMSConfirmation, sendSMSReminder, sendSMSCancellation, sendSMSReschedule, sendSMSOwnerNotification, SMS_PACKS };
+// The demo salon never sends SMS (lib/demo.js).
+const { skipForDemo } = require('./lib/demo');
+module.exports = {
+    toGSM7, buildSMS, smsSenderName, isProtectedSenderName, senderNameFor, SMS_PACKS,
+    sendSMSConfirmation: skipForDemo(sendSMSConfirmation),
+    sendSMSReminder: skipForDemo(sendSMSReminder),
+    sendSMSCancellation: skipForDemo(sendSMSCancellation),
+    sendSMSReschedule: skipForDemo(sendSMSReschedule),
+    sendSMSOwnerNotification: skipForDemo(sendSMSOwnerNotification),
+};

@@ -70,33 +70,33 @@ function editSalon(salonId) {
   showModal('Modifier le salon', `
         <div class="form-group">
             <label class="form-label">Nom du salon</label>
-            <input class="form-input form-input-full" id="eSalonName" value="${salon.name || ''}" />
+            <input class="form-input form-input-full" id="eSalonName" value="${escapeHtml(salon.name || '')}" />
         </div>
         <div class="form-group">
             <label class="form-label">Slug (URL du site)</label>
             <div style="display:flex;align-items:center;gap:8px">
                 <span style="font-size:.82rem;color:var(--text-sec);white-space:nowrap">/s/</span>
-                <input class="form-input form-input-full" id="eSalonSlug" value="${salon.slug || ''}" placeholder="nom-du-salon" style="font-family:monospace" />
+                <input class="form-input form-input-full" id="eSalonSlug" value="${escapeHtml(salon.slug || '')}" placeholder="nom-du-salon" style="font-family:monospace" />
             </div>
             <div style="font-size:.78rem;color:var(--text-sec);margin-top:4px">⚠️ Changer le slug casse les anciens liens partagés</div>
         </div>
         <div class="form-row">
             <div class="form-group">
                 <label class="form-label">Adresse</label>
-                <input class="form-input form-input-full" id="eSalonAddr" value="${salon.address || ''}" />
+                <input class="form-input form-input-full" id="eSalonAddr" value="${escapeHtml(salon.address || '')}" />
             </div>
             <div class="form-group">
                 <label class="form-label">Téléphone</label>
-                <input class="form-input form-input-full" id="eSalonPhone" value="${salon.phone || ''}" />
+                <input class="form-input form-input-full" id="eSalonPhone" value="${escapeHtml(salon.phone || '')}" />
             </div>
         </div>
         <div class="form-group">
             <label class="form-label">Email de contact</label>
-            <input class="form-input form-input-full" id="eSalonEmail" value="${salon.email || ''}" />
+            <input class="form-input form-input-full" id="eSalonEmail" value="${escapeHtml(salon.email || '')}" />
         </div>
         <div class="form-group">
             <label class="form-label">Description</label>
-            <input class="form-input form-input-full" id="eSalonDesc" value="${salon.description || ''}" />
+            <input class="form-input form-input-full" id="eSalonDesc" value="${escapeHtml(salon.description || '')}" />
         </div>
         <button class="btn btn-primary" style="width:100%;margin-top:16px" onclick="submitEditSalon('${salonId}')">Enregistrer</button>
     `);
@@ -483,7 +483,7 @@ function openCreateSalonModal() {
 
     const res = await api('/api/admin/salons', 'POST', data);
     if (res.success) {
-      toast(`Salon "${res.data.salon.name}" créé ! Site: /s/${res.data.salon.slug}`);
+      toast(`Salon "${escapeHtml(res.data.salon.name)}" créé ! Site: /s/${res.data.salon.slug}`);
       closeModal();
       loadSalons();
       loadDashboard();
@@ -525,7 +525,7 @@ function copySalonInfo(salonId) {
   const salon = state.salons.find(s => (s._id || s.id) === salonId);
   if (!salon) return;
   const info = `
-🏪 ${escapeHtml(salon.name)}
+🏪 ${salon.name}
 🌐 Site: ${window.location.origin}/s/${salon.slug}
 👤 Propriétaire: ${salon.owner?.name || '—'}
 📧 Login: ${salon.owner?.email || '—'}
@@ -535,7 +535,7 @@ function copySalonInfo(salonId) {
     toast('Infos de connexion copiées !');
   }).catch(() => {
     // Fallback
-    showModal('Infos de connexion', `<pre style="color:var(--text);white-space:pre-wrap;font-size:.85rem">${info}</pre>`, () => closeModal());
+    showModal('Infos de connexion', `<pre style="color:var(--text);white-space:pre-wrap;font-size:.85rem">${escapeHtml(info)}</pre>`, () => closeModal());
   });
 }
 
@@ -753,9 +753,9 @@ async function showSalonLogs(salonId, salonName) {
   container.innerHTML = res.data.map(log => {
     const date = new Date(log.timestamp).toLocaleString('fr-FR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
     let detail = '';
-    if (log.action === 'plan_change') detail = `${log.details?.from} → ${log.details?.to}`;
-    else if (log.action === 'subscription_activated') detail = `Plan ${log.details?.plan}`;
-    else if (log.action === 'salon_created') detail = `${log.details?.name || ''} · ${log.details?.ownerEmail || ''}`;
+    if (log.action === 'plan_change') detail = `${escapeHtml(log.details?.from)} → ${escapeHtml(log.details?.to)}`;
+    else if (log.action === 'subscription_activated') detail = `Plan ${escapeHtml(log.details?.plan)}`;
+    else if (log.action === 'salon_created') detail = `${escapeHtml(log.details?.name || '')} · ${escapeHtml(log.details?.ownerEmail || '')}`;
     return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)">
       <div>
         <div style="font-size:.88rem;font-weight:600">${ACTION_LABELS[log.action] || log.action}</div>

@@ -751,7 +751,19 @@ async function sendEmail({ to, subject, html }) {
   }
 }
 
-module.exports = { sendBookingConfirmation, sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail, sendReminderEmail, sendCancellationConfirmation, sendCancellationAlertToOwner, sendRescheduleEmail, sendAdminNewSubscriptionEmail, sendReviewRequestEmail, sendEmployeeBookingNotification, sendReferralRewardEmail, sendPaymentFailedEmail, sendEmail };
+// Messages about a booking of the demo salon are never sent (lib/demo.js).
+// OTP, welcome and password e-mails go to the address the user typed himself.
+const { skipForDemo } = require('./lib/demo');
+module.exports = {
+  sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail, sendAdminNewSubscriptionEmail, sendReferralRewardEmail, sendPaymentFailedEmail, sendEmail,
+  sendBookingConfirmation: skipForDemo(sendBookingConfirmation),
+  sendReminderEmail: skipForDemo(sendReminderEmail),
+  sendCancellationConfirmation: skipForDemo(sendCancellationConfirmation),
+  sendCancellationAlertToOwner: skipForDemo(sendCancellationAlertToOwner),
+  sendRescheduleEmail: skipForDemo(sendRescheduleEmail),
+  sendReviewRequestEmail: skipForDemo(sendReviewRequestEmail),
+  sendEmployeeBookingNotification: skipForDemo(sendEmployeeBookingNotification),
+};
 
 // ---- Referral reward email (sent to parrain when filleul pays first month) ----
 async function sendReferralRewardEmail(parrainEmail, parrainName, filleulSalonName) {

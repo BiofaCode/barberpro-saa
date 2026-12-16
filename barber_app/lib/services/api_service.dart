@@ -725,6 +725,19 @@ class ApiService {
   }
 
   // ---- Branding ----
+  /// Styles, polices et thèmes du site public (même liste que le portail pro,
+  /// lib/site-themes.js côté serveur). Null si hors ligne.
+  static Future<Map<String, dynamic>?> getSiteThemes() async {
+    try {
+      final res = await _get(Uri.parse('$_url/api/site-themes'));
+      final data = jsonDecode(res.body);
+      if (data['success'] == true) return Map<String, dynamic>.from(data['data']);
+    } catch (e) {
+      debugPrint('API Error (getSiteThemes): $e');
+    }
+    return null;
+  }
+
   static Future<bool> updateBranding(Map<String, dynamic> branding) async {
     if (_salonId == null) return false;
     try {

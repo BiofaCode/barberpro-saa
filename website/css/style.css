@@ -3,7 +3,7 @@
    Design System & Global Styles
    ============================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap');
+/* Polices : chargées par chaque page (index.html : polices hébergées, voir site.css). */
 
 /* ---- CSS Custom Properties ---- */
 :root {

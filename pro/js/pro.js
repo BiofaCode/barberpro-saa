@@ -810,7 +810,7 @@ function populateEmployeeFilter(bookings) {
     // Keep current value; on first load for employees, default to their own name
     const isFirstLoad = sel.value === '' && sel.options.length <= 1;
     const defaultVal = (isFirstLoad && currentUser?.role === 'employee') ? (currentUser.name || '') : sel.value;
-    sel.innerHTML = '<option value="">Tous</option>' + names.map(n => `<option value="${n}" ${n === defaultVal ? 'selected' : ''}>${n}</option>`).join('');
+    sel.innerHTML = '<option value="">Tous</option>' + names.map(n => `<option value="${esc(n)}" ${n === defaultVal ? 'selected' : ''}>${esc(n)}</option>`).join('');
 }
 
 // ---- Blocks (indisponibilités) ----
@@ -842,10 +842,10 @@ function showBlockDetail(bl) {
                 <span style="color:var(--text-muted)">Horaire</span><strong>${bl.startTime} – ${bl.endTime}</strong>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:.9rem;padding:8px 0;border-bottom:1px solid var(--border)">
-                <span style="color:var(--text-muted)">Employé</span><strong>${bl.employeeName || 'Tout le salon'}</strong>
+                <span style="color:var(--text-muted)">Employé</span><strong>${esc(bl.employeeName || 'Tout le salon')}</strong>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:.9rem;padding:8px 0">
-                <span style="color:var(--text-muted)">Motif</span><strong>${bl.reason || '—'}</strong>
+                <span style="color:var(--text-muted)">Motif</span><strong>${esc(bl.reason || '—')}</strong>
             </div>
         </div>
     `;
@@ -884,7 +884,7 @@ function renderBlocksList() {
             <div class="data-card-icon" style="background:#fee2e2;color:#ef4444;font-size:18px;flex-shrink:0">🚫</div>
             <div class="data-card-info" style="min-width:0;flex:1">
                 <div class="data-card-name">${bl.date} · ${bl.startTime}–${bl.endTime}</div>
-                <div class="data-card-sub">${bl.reason || 'Indisponible'}${bl.employeeName ? ' · ' + bl.employeeName : ' · Tout le salon'}</div>
+                <div class="data-card-sub">${esc(bl.reason || 'Indisponible')}${bl.employeeName ? ' · ' + esc(bl.employeeName) : ' · Tout le salon'}</div>
             </div>
             ${canDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteBlock('${bl._id}')" title="Supprimer">🗑</button>` : ''}
         </div>
@@ -903,7 +903,7 @@ async function showAddBlock() {
             const empData = await empRes.json();
             const emps = (empData.data || []).filter(e => e.role === 'employee');
             if (emps.length > 0) {
-                const opts = emps.map(e => `<option value="${e._id}" data-name="${esc(e.name)}">${esc(e.name)}</option>`).join('');
+                const opts = emps.map(e => `<option value="${esc(e._id)}" data-name="${esc(e.name)}">${esc(e.name)}</option>`).join('');
                 empSection = `<div class="form-group">
                     <label class="form-label">Concerne</label>
                     <select class="form-input form-input-full" id="blockEmployee">
@@ -923,7 +923,7 @@ async function showAddBlock() {
     document.getElementById('modalBody').innerHTML = `
         <div class="form-group">
             <label class="form-label">Date</label>
-            <input type="date" class="form-input form-input-full" id="blockDate" value="${today}" min="${today}">
+            <input type="date" class="form-input form-input-full" id="blockDate" value="${esc(today)}" min="${today}">
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div class="form-group">
@@ -1026,7 +1026,7 @@ function showBookingDetail(b) {
                 <span style="color:var(--text-muted)">Arrivé en retard</span>
                 <input type="checkbox" ${b.late ? 'checked' : ''} onchange="setBookingLate('${b._id}', this.checked)">
             </div>
-            ${b.reviewRating ? `<div style="padding:8px 0;font-size:.9rem"><span style="color:var(--text-muted)">Avis client : </span><span class="review-stars">${'★'.repeat(b.reviewRating)}${'☆'.repeat(5-b.reviewRating)}</span>${b.reviewComment ? ' · ' + b.reviewComment : ''}</div>` : ''}
+            ${b.reviewRating ? `<div style="padding:8px 0;font-size:.9rem"><span style="color:var(--text-muted)">Avis client : </span><span class="review-stars">${'★'.repeat(b.reviewRating)}${'☆'.repeat(5-b.reviewRating)}</span>${b.reviewComment ? ' · ' + esc(b.reviewComment) : ''}</div>` : ''}
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText('${reviewLink}').then(()=>showToast('Lien copié ✅'))" style="flex:1">🔗 Lien avis</button>
@@ -1162,7 +1162,7 @@ function renderCalendarWeek(bookings) {
             const coverBlocks = visBlocks.filter(bl => bl.date === iso && bl.startTime && parseInt(bl.startTime) < h && parseInt(bl.endTime) > h);
             const isCovered = coverBlocks.length > 0;
             const bgStyle = isCovered ? 'background:rgba(239,68,68,0.12);' : '';
-            const blockCards = startBlocks.map(bl => `<div class="cal-booking" style="background:rgba(239,68,68,0.22);border-left:3px solid #ef4444;color:#ef4444;font-size:.72rem;cursor:pointer" onclick="event.stopPropagation();showBlockDetail(${JSON.stringify(bl).replace(/"/g,'&quot;')})"><div class="cal-booking-name">🚫 ${bl.reason || 'Bloqué'}</div><div class="cal-booking-svc">${bl.startTime}–${bl.endTime}${bl.employeeName ? ' · '+bl.employeeName : ''}</div></div>`).join('');
+            const blockCards = startBlocks.map(bl => `<div class="cal-booking" style="background:rgba(239,68,68,0.22);border-left:3px solid #ef4444;color:#ef4444;font-size:.72rem;cursor:pointer" onclick="event.stopPropagation();showBlockDetail(${JSON.stringify(bl).replace(/"/g,'&quot;')})"><div class="cal-booking-name">🚫 ${esc(bl.reason || 'Bloqué')}</div><div class="cal-booking-svc">${bl.startTime}–${bl.endTime}${bl.employeeName ? ' · '+bl.employeeName : ''}</div></div>`).join('');
             return `<div class="cal-slot${iso === todayISO ? ' cal-today-col' : ''}" onclick="showAddBookingOnDate('${iso}','${hStr}:00')" style="${bgStyle}">
                 ${blockCards}
                 ${slotBkgs.map(b => `<div class="cal-booking cal-booking-${b.status||'confirmed'}" onclick="event.stopPropagation();showBookingDetail(${JSON.stringify(b).replace(/"/g,'&quot;')})"><div class="cal-booking-name">${esc(b.clientName)}</div><div class="cal-booking-svc">${esc(b.serviceName||'')}</div></div>`).join('')}
@@ -1234,7 +1234,7 @@ function renderCalendarMonth(bookings) {
                         style="background:${color}22;border-left:2px solid ${color};border-radius:3px;padding:1px 5px;
                                font-size:.68rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
                                cursor:pointer;margin-bottom:2px;color:${color};font-weight:500">
-                        ${b.time ? b.time.substring(0,5)+' ' : ''}${b.clientName || ''}
+                        ${b.time ? esc(b.time.substring(0,5))+' ' : ''}${esc(b.clientName || '')}
                     </div>`;
                 }).join('');
 
@@ -1338,8 +1338,8 @@ function renderCalendarDay(bookings) {
                     ${startBlocks.map(bl => `
                         <div class="cal-booking" style="background:rgba(239,68,68,0.22);border-left:3px solid #ef4444;color:#ef4444;font-size:.75rem;margin-bottom:4px;cursor:pointer"
                              onclick="event.stopPropagation();showBlockDetail(${JSON.stringify(bl).replace(/"/g,'&quot;')})">
-                            <div class="cal-booking-name">🚫 ${bl.reason || 'Bloqué'} · ${bl.startTime}–${bl.endTime}</div>
-                            <div class="cal-booking-svc">${bl.employeeName || 'Tout le salon'}</div>
+                            <div class="cal-booking-name">🚫 ${esc(bl.reason || 'Bloqué')} · ${esc(bl.startTime)}–${esc(bl.endTime)}</div>
+                            <div class="cal-booking-svc">${esc(bl.employeeName || 'Tout le salon')}</div>
                         </div>
                     `).join('')}
                     ${slotBkgs.map(b => `
@@ -1480,7 +1480,7 @@ function renderAdvancedStats(bookings) {
                 ${empEntries.length ? empEntries.map(([name, rev]) => `
                     <div style="margin-bottom:10px">
                         <div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:4px">
-                            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;font-weight:500">${name}</span>
+                            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;font-weight:500">${esc(name)}</span>
                             <span style="font-weight:700;flex-shrink:0;color:var(--primary)">${rev} CHF</span>
                         </div>
                         <div class="occ-bar-wrap"><div class="occ-bar" style="width:${Math.round((rev/maxEmp)*100)}%;background:var(--primary)"></div></div>
@@ -1582,7 +1582,7 @@ async function showAddBooking() {
     window.renderEmpOptions = (serviceName) => {
         if (isEmp) {
             // Employee always books for themselves
-            return `<option value="${currentUser.id}" selected>${currentUser.name || 'Moi'}</option>`;
+            return `<option value="${esc(currentUser.id)}" selected>${esc(currentUser.name || 'Moi')}</option>`;
         }
         if (window._mbEmployees.length === 0) return '<option value="">Aucun membre</option>';
         const validEmps = window._mbEmployees.filter(e => {
@@ -1594,7 +1594,7 @@ async function showAddBooking() {
             return true;
         });
         if (validEmps.length === 0) return '<option value="">— Aucun pro pour cette prestation —</option>';
-        return '<option value="">— Non assigné —</option>' + validEmps.map(e => `<option value="${e._id}" data-name="${esc(e.name)}">${esc(e.name)}</option>`).join('');
+        return '<option value="">— Non assigné —</option>' + validEmps.map(e => `<option value="${esc(e._id)}" data-name="${esc(e.name)}">${esc(e.name)}</option>`).join('');
     };
 
     const initialService = services.length > 0 ? services[0].name : null;
@@ -1607,7 +1607,7 @@ async function showAddBooking() {
         </div>
         <div class="form-row">
             <div class="form-group" style="flex:1"><label class="form-label">Date</label>
-                <input type="date" class="form-input form-input-full" id="mbDate" value="${todayStr()}">
+                <input type="date" class="form-input form-input-full" id="mbDate" value="${esc(todayStr())}">
             </div>
             <div class="form-group" style="flex:1"><label class="form-label">Heure</label>
                 <input type="time" class="form-input form-input-full" id="mbTime" value="10:00">
@@ -2220,9 +2220,9 @@ function showEditSchedule(emp) {
                     <input type="checkbox" class="hours-check-emp" data-day="${d}" ${!isClosed ? 'checked' : ''} onchange="toggleDayEmp('${d}', this.checked)" style="accent-color:var(--primary)">
                     ${!isClosed ? 'Ouvert' : 'Fermé'}
                 </label>
-                <input type="time" id="emp-hours-${d}-open" value="${h?.openTime || '09:00'}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                <input type="time" id="emp-hours-${d}-open" value="${esc(h?.openTime || '09:00')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
                 <span style="color:var(--text-muted)">→</span>
-                <input type="time" id="emp-hours-${d}-close" value="${h?.closeTime || '19:00'}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                <input type="time" id="emp-hours-${d}-close" value="${esc(h?.closeTime || '19:00')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
             </div>
         `;
     }).join('');
@@ -2299,7 +2299,7 @@ async function loadServices() {
                     <div class="data-card-icon">${s.icon || '✂️'}</div>
                     <div class="data-card-info">
                         <div class="data-card-name">${esc(s.name)}</div>
-                        <div class="data-card-sub">${s.duration || 30}min · ${s.description || ''}</div>
+                        <div class="data-card-sub">${s.duration || 30}min · ${esc(s.description || '')}</div>
                     </div>
                     <div class="data-card-right">
                         <div class="data-card-value">${s.price || 0} CHF</div>
@@ -2360,7 +2360,7 @@ async function showAddService() {
         } else {
             document.getElementById('svcEmployeesList').innerHTML = emps.map(e => `
                 <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:0.9rem;cursor:pointer">
-                    <input type="checkbox" class="svc-emp-cb" value="${e._id}"> ${esc(e.name)} (${e.role === 'owner' ? 'Propriétaire' : 'Employé'})
+                    <input type="checkbox" class="svc-emp-cb" value="${esc(e._id)}"> ${esc(e.name)} (${e.role === 'owner' ? 'Propriétaire' : 'Employé'})
                 </label>
             `).join('');
         }
@@ -2401,13 +2401,13 @@ async function showEditService(svc) {
     document.getElementById('modalBody').innerHTML = `
         <div class="form-group"><label class="form-label">Nom</label><input class="form-input form-input-full" id="svcName" value="${esc(svc.name)}"></div>
         <div class="form-row">
-            <div class="form-group" style="flex:1"><label class="form-label">Prix (CHF)</label><input type="number" class="form-input form-input-full" id="svcPrice" value="${svc.price}"></div>
-            <div class="form-group" style="flex:1"><label class="form-label">Durée (min)</label><input type="number" class="form-input form-input-full" id="svcDuration" value="${svc.duration}"></div>
+            <div class="form-group" style="flex:1"><label class="form-label">Prix (CHF)</label><input type="number" class="form-input form-input-full" id="svcPrice" value="${esc(svc.price)}"></div>
+            <div class="form-group" style="flex:1"><label class="form-label">Durée (min)</label><input type="number" class="form-input form-input-full" id="svcDuration" value="${esc(svc.duration)}"></div>
         </div>
         <div class="form-group">
             <label class="form-label">Icône (emoji)</label>
             <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-                <input class="form-input" id="svcIcon" value="${svc.icon}" placeholder="✂️" style="width:70px;text-align:center;font-size:1.4rem">
+                <input class="form-input" id="svcIcon" value="${esc(svc.icon)}" placeholder="✂️" style="width:70px;text-align:center;font-size:1.4rem">
                 <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('svcIcon').value='✂️'">Réinitialiser</button>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
@@ -2443,7 +2443,7 @@ async function showEditService(svc) {
             const assignedIds = svc.assignedEmployees || [];
             document.getElementById('svcEmployeesList').innerHTML = emps.map(e => `
                 <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:0.9rem;cursor:pointer">
-                    <input type="checkbox" class="svc-emp-cb" value="${e._id}" ${assignedIds.includes(e._id) ? 'checked' : ''}> ${esc(e.name)} (${e.role === 'owner' ? 'Propriétaire' : 'Employé'})
+                    <input type="checkbox" class="svc-emp-cb" value="${esc(e._id)}" ${assignedIds.includes(e._id) ? 'checked' : ''}> ${esc(e.name)} (${e.role === 'owner' ? 'Propriétaire' : 'Employé'})
                 </label>
             `).join('');
         }
@@ -2541,11 +2541,11 @@ function renderReviews() {
             <div style="display:flex;justify-content:space-between;align-items:center;width:100%">
                 <div style="display:flex;align-items:center;gap:8px">
                     <div class="data-card-icon" style="font-size:16px;background:var(--bg-surface);flex-shrink:0">
-                        ${r.clientName?.[0]?.toUpperCase() || '?'}
+                        ${esc(r.clientName?.[0]?.toUpperCase() || '?')}
                     </div>
                     <div>
                         <div style="font-weight:600;font-size:.9rem">${esc(r.clientName)}</div>
-                        <div style="font-size:.75rem;color:var(--text-muted)">${r.serviceName || ''}${r.date ? ' · ' + r.date : ''}</div>
+                        <div style="font-size:.75rem;color:var(--text-muted)">${esc(r.serviceName || '')}${r.date ? ' · ' + esc(r.date) : ''}</div>
                     </div>
                 </div>
                 ${statusBadge(r)}
@@ -2609,7 +2609,7 @@ async function loadSMSStatus() {
         const senderField = sender.enabled ? `
                 <div style="margin-top:12px">
                     <label for="sms-sender-name" style="font-size:.8rem;color:var(--text-muted);display:block;margin-bottom:4px">Nom affiché comme expéditeur des SMS</label>
-                    <input type="text" id="sms-sender-name" maxlength="11" value="${settings.senderName || ''}" placeholder="${sender.default || 'Kreno'}"
+                    <input type="text" id="sms-sender-name" maxlength="11" value="${esc(settings.senderName || '')}" placeholder="${esc(sender.default || 'Kreno')}"
                         class="form-input form-input-full" style="font-size:.85rem;padding:8px 12px">
                     <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px">
                         Vos clients verront <strong>${sender.name || 'Kreno'}</strong> au lieu d'un numéro. 11 caractères max, lettres sans accents, chiffres et espaces. Laissez vide pour utiliser le nom du salon. Les clients ne peuvent pas répondre à ces SMS.
@@ -2649,7 +2649,7 @@ async function loadSMSStatus() {
                 </label>`).join('')}
                 <div style="margin-top:12px">
                     <label style="font-size:.8rem;color:var(--text-muted);display:block;margin-bottom:4px">Votre numéro de téléphone (pour les alertes)</label>
-                    <input type="tel" id="sms-owner-phone" value="${settings.ownerPhone || ''}" placeholder="+41 79 000 00 00"
+                    <input type="tel" id="sms-owner-phone" value="${esc(settings.ownerPhone || '')}" placeholder="+41 79 000 00 00"
                         class="form-input form-input-full" style="font-size:.85rem;padding:8px 12px">
                 </div>
                 ${senderField}
@@ -2819,13 +2819,13 @@ async function loadSettings() {
                         <input type="checkbox" class="hours-check" data-day="${d}" ${!isClosed ? 'checked' : ''} onchange="toggleDay('${d}', this.checked)" style="accent-color:var(--primary)">
                         ${!isClosed ? 'Ouvert' : 'Fermé'}
                     </label>
-                    <input type="time" id="hours-${d}-open" value="${h?.openTime || (typeof h?.open === 'string' ? h.open : '09:00')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                    <input type="time" id="hours-${d}-open" value="${esc(h?.openTime || (typeof h?.open === 'string' ? h.open : '09:00'))}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
                     <span style="color:var(--text-muted)">→</span>
-                    <input type="time" id="hours-${d}-close" value="${h?.closeTime || (typeof h?.close === 'string' ? h.close : '19:00')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                    <input type="time" id="hours-${d}-close" value="${esc(h?.closeTime || (typeof h?.close === 'string' ? h.close : '19:00'))}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
                     <span style="color:var(--text-muted);font-size:.8rem;margin-left:8px" title="Laisser vide = pas de pause">Pause</span>
-                    <input type="time" id="hours-${d}-break-start" value="${h?.breakStart || ''}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                    <input type="time" id="hours-${d}-break-start" value="${esc(h?.breakStart || '')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
                     <span style="color:var(--text-muted)">→</span>
-                    <input type="time" id="hours-${d}-break-end" value="${h?.breakEnd || ''}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
+                    <input type="time" id="hours-${d}-break-end" value="${esc(h?.breakEnd || '')}" class="form-input" style="width:110px;${isClosed ? 'opacity:.3;pointer-events:none' : ''}" />
                 </div>
             `;
         }).join('');
@@ -2849,13 +2849,13 @@ async function loadSettings() {
             <div class="card" style="margin-bottom:20px">
                 <div class="card-header"><h3>🏪 Informations</h3></div>
                 <div class="card-body">
-                    <div class="form-group"><label class="form-label">Nom du salon</label><input class="form-input form-input-full" id="set-name" value="${salon.name || ''}" placeholder="Mon Salon"></div>
-                    <div class="form-group"><label class="form-label">Description</label><input class="form-input form-input-full" id="set-description" value="${salon.description || ''}" placeholder="Salon de coiffure premium..."></div>
+                    <div class="form-group"><label class="form-label">Nom du salon</label><input class="form-input form-input-full" id="set-name" value="${esc(salon.name || '')}" placeholder="Mon Salon"></div>
+                    <div class="form-group"><label class="form-label">Description</label><input class="form-input form-input-full" id="set-description" value="${esc(salon.description || '')}" placeholder="Salon de coiffure premium..."></div>
                     <div style="display:flex;gap:12px;flex-wrap:wrap">
-                        <div class="form-group" style="flex:1;min-width:200px"><label class="form-label">Adresse</label><input class="form-input form-input-full" id="set-address" value="${salon.address || ''}" placeholder="12 Rue du Style, Paris"></div>
-                        <div class="form-group" style="flex:1;min-width:160px"><label class="form-label">Téléphone</label><input class="form-input form-input-full" id="set-phone" value="${salon.phone || ''}" placeholder="06 12 34 56 78"></div>
+                        <div class="form-group" style="flex:1;min-width:200px"><label class="form-label">Adresse</label><input class="form-input form-input-full" id="set-address" value="${esc(salon.address || '')}" placeholder="12 Rue du Style, Paris"></div>
+                        <div class="form-group" style="flex:1;min-width:160px"><label class="form-label">Téléphone</label><input class="form-input form-input-full" id="set-phone" value="${esc(salon.phone || '')}" placeholder="06 12 34 56 78"></div>
                     </div>
-                    <div class="form-group"><label class="form-label">Email</label><input class="form-input form-input-full" id="set-email" value="${salon.email || ''}" placeholder="contact@monsalon.fr"></div>
+                    <div class="form-group"><label class="form-label">Email</label><input class="form-input form-input-full" id="set-email" value="${esc(salon.email || '')}" placeholder="contact@monsalon.fr"></div>
                     <div class="form-group"><label class="form-label">Catégorie du salon</label><select class="form-input form-input-full" id="set-category"><option value="">— Sélectionner une catégorie —</option><option value="Coiffure mixte"${salon.category==='Coiffure mixte'?' selected':''}>Coiffure mixte</option><option value="Coiffure femme"${salon.category==='Coiffure femme'?' selected':''}>Coiffure femme</option><option value="Barbier / Coiffure homme"${salon.category==='Barbier / Coiffure homme'?' selected':''}>Barbier / Coiffure homme</option><option value="Onglerie & Beauté des mains"${salon.category==='Onglerie & Beauté des mains'?' selected':''}>Onglerie &amp; Beauté des mains</option><option value="Épilation"${salon.category==='Épilation'?' selected':''}>Épilation</option><option value="Soin du visage & Beauté"${salon.category==='Soin du visage & Beauté'?' selected':''}>Soin du visage &amp; Beauté</option><option value="Massage & Spa"${salon.category==='Massage & Spa'?' selected':''}>Massage &amp; Spa</option><option value="Institut de beauté"${salon.category==='Institut de beauté'?' selected':''}>Institut de beauté</option><option value="Autre"${salon.category==='Autre'?' selected':''}>Autre</option></select></div>
                     <div style="display:flex;align-items:center;gap:8px;margin-top:4px;font-size:.82rem;color:var(--text-muted)">
                         <span>🌐</span> Site web : <a href="/s/${salon.slug}" target="_blank" style="color:var(--primary);text-decoration:none;font-weight:600">/s/${salon.slug}</a>
@@ -2865,144 +2865,88 @@ async function loadSettings() {
                 </div>
             </div>
 
-            <!-- BRANDING -->
+            <!-- BRANDING : thème, style, police, couleurs (lib/site-themes.js via /api/site-themes) -->
             <div class="card" style="margin-bottom:20px">
-                <div class="card-header"><h3>🎨 Personnalisation du site</h3></div>
+                <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                    <h3>🎨 Apparence de votre site</h3>
+                    <a href="/s/${esc(salon.slug)}" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none">Voir mon site ↗</a>
+                </div>
                 <div class="card-body">
-                    <div style="margin-bottom:16px">
-                        <div style="font-size:.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.7px;font-weight:600;margin-bottom:10px">Thèmes prédéfinis</div>
-                        <div style="display:flex;flex-wrap:wrap;gap:8px">
-                            ${[
-                                { name:'Ardoise',   primary:'#6366F1', accent:'#818CF8', bg:'#0A0A0F', text:'#F5F0E8' },
-                                { name:'Or & Noir', primary:'#C9A227', accent:'#E6C757', bg:'#121212', text:'#F5F0E8' },
-                                { name:'Océan',     primary:'#2563EB', accent:'#38BDF8', bg:'#0B1220', text:'#E8EEF7' },
-                                { name:'Émeraude',  primary:'#10B981', accent:'#34D399', bg:'#0C1512', text:'#E8F2EC' },
-                                { name:'Bordeaux',  primary:'#9B1C31', accent:'#C84B5A', bg:'#1A0F12', text:'#F3E9E0' },
-                                { name:'Rosé',      primary:'#E11D6B', accent:'#F472B6', bg:'#FFF7FA', text:'#2B2B2B' },
-                                { name:'Sable',     primary:'#C2680C', accent:'#F59E0B', bg:'#FFFAF3', text:'#3A2A18' },
-                                { name:'Menthe',    primary:'#0E9F6E', accent:'#34D399', bg:'#F1FBF6', text:'#14342A' },
-                                { name:'Lavande',   primary:'#7C3AED', accent:'#A78BFA', bg:'#F8F5FF', text:'#2E1A47' },
-                                { name:'Ciel',      primary:'#2563EB', accent:'#60A5FA', bg:'#F1F7FF', text:'#16314F' },
-                            ].map(t => {
-                                const isActive =
-                                    (salon.branding?.primaryColor    || '#6366F1').toLowerCase() === t.primary.toLowerCase() &&
-                                    (salon.branding?.accentColor     || '#818CF8').toLowerCase() === t.accent.toLowerCase()  &&
-                                    (salon.branding?.backgroundColor || '#0a0a0f').toLowerCase() === t.bg.toLowerCase()      &&
-                                    (salon.branding?.textColor       || '#F5F0E8').toLowerCase() === t.text.toLowerCase();
-                                return `<button type="button"
-                                    data-theme-chip
-                                    data-primary="${t.primary}" data-accent="${t.accent}"
-                                    data-bg="${t.bg}" data-text="${esc(t.text)}"
-                                    onclick="applyColorTheme({primary:'${t.primary}',accent:'${t.accent}',bg:'${t.bg}',text:'${esc(t.text)}'})"
-                                    style="border:2px solid ${isActive ? 'rgba(255,255,255,.8)' : 'var(--border)'};border-radius:10px;padding:8px 6px;background:${isActive ? 'rgba(255,255,255,.08)' : 'var(--bg)'};cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:68px;transition:border-color .15s,background .15s">
-                                    <div style="width:46px;height:20px;border-radius:5px;background:linear-gradient(90deg,${t.primary},${t.accent})"></div>
-                                    <span style="font-size:.7rem;color:var(--text-sec);white-space:nowrap">${esc(t.name)}</span>
-                                </button>`;
-                            }).join('')}
+                    <div class="be-layout">
+                        <div class="be-preview-wrap">
+                            <div class="be-label">Aperçu</div>
+                            <div id="bePreview" class="be-preview"></div>
+                            <div class="be-hint">L'aperçu change tout de suite. Rien n'est publié avant « Enregistrer ».</div>
                         </div>
-                    </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
-                        <div class="form-group" style="margin-bottom:0">
-                            <label class="form-label">Couleur principale</label>
-                            <div style="display:flex;align-items:center;gap:10px">
-                                <input type="color" id="set-color1" value="${salon.branding?.primaryColor || '#6366F1'}" style="width:50px;height:40px;border:none;border-radius:8px;cursor:pointer" oninput="updateColorPreview()">
-                                <span id="colorLabel1" style="font-family:monospace;font-size:.82rem;color:var(--text-sec)">${salon.branding?.primaryColor || '#6366F1'}</span>
-                            </div>
-                        </div>
-                        <div class="form-group" style="margin-bottom:0">
-                            <label class="form-label">Couleur accent</label>
-                            <div style="display:flex;align-items:center;gap:10px">
-                                <input type="color" id="set-color2" value="${salon.branding?.accentColor || '#818CF8'}" style="width:50px;height:40px;border:none;border-radius:8px;cursor:pointer" oninput="updateColorPreview()">
-                                <span id="colorLabel2" style="font-family:monospace;font-size:.82rem;color:var(--text-sec)">${salon.branding?.accentColor || '#818CF8'}</span>
-                            </div>
-                        </div>
-                        <div class="form-group" style="margin-bottom:0">
-                            <label class="form-label">Couleur du texte</label>
-                            <div style="display:flex;align-items:center;gap:10px">
-                                <input type="color" id="set-color-text" value="${salon.branding?.textColor || '#F5F0E8'}" style="width:50px;height:40px;border:none;border-radius:8px;cursor:pointer" oninput="updateColorPreview()">
-                                <span id="colorLabelText" style="font-family:monospace;font-size:.82rem;color:var(--text-sec)">${salon.branding?.textColor || '#F5F0E8'}</span>
-                            </div>
-                        </div>
-                        <div class="form-group" style="margin-bottom:0">
-                            <label class="form-label">Fond du site</label>
-                            <div style="display:flex;align-items:center;gap:10px">
-                                <input type="color" id="set-color-bg" value="${salon.branding?.backgroundColor || '#0a0a0f'}" style="width:50px;height:40px;border:none;border-radius:8px;cursor:pointer" oninput="updateColorPreview()">
-                                <span id="colorLabelBg" style="font-family:monospace;font-size:.82rem;color:var(--text-sec)">${salon.branding?.backgroundColor || '#0a0a0f'}</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div id="colorPreview" style="border-radius:14px;overflow:hidden;margin-bottom:16px;background:${salon.branding?.backgroundColor || '#0a0a0f'}">
-                        <div style="padding:20px 16px;text-align:center">
-                            <div id="previewTitle" style="font-size:.95rem;font-weight:700;margin-bottom:4px;color:${salon.branding?.textColor || '#F5F0E8'}">Votre Salon</div>
-                            <div id="previewSub" style="font-size:.75rem;margin-bottom:14px;opacity:.6;color:${salon.branding?.textColor || '#F5F0E8'}">Votre site de réservation</div>
-                            <div id="previewBtn" style="display:inline-block;padding:8px 22px;border-radius:20px;background:linear-gradient(90deg,${salon.branding?.primaryColor || '#6366F1'},${salon.branding?.accentColor || '#818CF8'});color:${salon.branding?.textColor || '#F5F0E8'};font-size:.82rem;font-weight:700;cursor:default">Réserver →</div>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Icône du salon (emoji)</label>
-                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                            <input class="form-input" id="set-icon" value="${salon.branding?.icon || '✂️'}" placeholder="✂️" style="width:80px;font-size:1.4rem;text-align:center" maxlength="4">
-                            <span style="font-size:.82rem;color:var(--text-sec)">Affiché dans la nav, le footer et le bouton "Réserver"</span>
-                        </div>
-                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-                            ${['✂️','💈','💅','💆','🪒','✨','🌸','🌿','⭐','🎨','💎','👑'].map(e =>
-                                `<button type="button" onclick="document.getElementById('set-icon').value='${e}'" style="font-size:1.3rem;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:4px 8px;cursor:pointer;transition:border-color .2s" title="${e}">${e}</button>`
-                            ).join('')}
-                        </div>
-                    </div>
-                    <div class="form-group"><label class="form-label">Titre principal du site (hero)</label><input class="form-input form-input-full" id="set-heroTitle" value="${salon.branding?.heroTitle || ''}" placeholder="L'Art de la Coiffure Masculine"></div>
-                    <div class="form-group"><label class="form-label">Sous-titre du site</label><input class="form-input form-input-full" id="set-heroSubtitle" value="${salon.branding?.heroSubtitle || ''}" placeholder="Excellence, style et précision"></div>
-                    <div class="form-group" style="margin-bottom:12px">
-                        <label class="form-label">🖼 Photo du hero (mise en avant)</label>
-                        ${salon.branding?.heroImage ? `<div style="margin-bottom:10px"><img src="${salon.branding.heroImage}" alt="Hero" style="width:100%;height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--border)"><button class="btn btn-sm" onclick="deleteHeroImage()" style="margin-top:6px;border-color:var(--error);color:var(--error);background:transparent;width:100%">🗑 Supprimer la photo</button></div>` : ''}
-                        <div style="display:flex;align-items:center;gap:10px">
-                            <input type="file" id="heroImageFile" accept="image/*" class="form-input" style="flex:1">
-                            <button class="btn btn-primary btn-sm" onclick="uploadHeroImage()">📤 Uploader</button>
-                        </div>
-                        <div style="font-size:.75rem;color:var(--text-muted);margin-top:6px">Affichée en grand à côté de votre titre, sur la page publique. Idéalement une photo verticale (portrait) de votre salon ou de votre travail. Sans photo, un joli dégradé de vos couleurs s'affiche. JPG/PNG/WebP, max 5 Mo.</div>
-                    </div>
-                    
-                    <div id="advancedBrandingToggle" style="border-top:1px solid var(--border);margin:16px 0;padding-top:16px">
-                        <button type="button" onclick="toggleAdvancedSettings()" style="background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:10px;padding:10px 16px;width:100%;display:flex;align-items:center;justify-content:space-between;cursor:pointer;color:var(--text-sec);font-size:.88rem">
-                            <span>⚙️ Options avancées (hero, stats, réseaux sociaux…)</span>
-                            <span id="advancedArrow" style="transition:transform .2s">▼</span>
-                        </button>
-                    </div>
-                    <div id="advancedBrandingContent" style="display:none">
-                    <div style="border-top:1px solid var(--border);margin:16px 0;padding-top:16px">
-                        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
-                            <div style="font-weight:600;font-size:.9rem">📊 Statistiques d'accroche (Hero)</div>
-                            <label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text-sec);cursor:pointer">
-                                <input type="checkbox" id="set-heroStatsHide" ${salon.branding?.heroStats?.hide ? 'checked' : ''}>
-                                Masquer ces statistiques
-                            </label>
-                        </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Valeur 1</label><input class="form-input form-input-full" id="set-stat1Value" value="${salon.branding?.heroStats?.stat1Value || '2500+'}" placeholder="2500+"></div>
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Texte 1</label><input class="form-input form-input-full" id="set-stat1Label" value="${salon.branding?.heroStats?.stat1Label || 'Clients satisfaits'}" placeholder="Clients satisfaits"></div>
-                        </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Valeur 2</label><input class="form-input form-input-full" id="set-stat2Value" value="${salon.branding?.heroStats?.stat2Value || '8+'}" placeholder="8+"></div>
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Texte 2</label><input class="form-input form-input-full" id="set-stat2Label" value="${salon.branding?.heroStats?.stat2Label || 'Ann\u00e9es d\'exp\u00e9rience'}" placeholder="Années d'expérience"></div>
-                        </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Valeur 3</label><input class="form-input form-input-full" id="set-stat3Value" value="${salon.branding?.heroStats?.stat3Value || '15+'}" placeholder="15+"></div>
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Texte 3</label><input class="form-input form-input-full" id="set-stat3Label" value="${salon.branding?.heroStats?.stat3Label || 'Services uniques'}" placeholder="Services uniques"></div>
+                        <div class="be-controls">
+                            <div class="be-step"><span class="be-num">1</span> Choisissez un thème</div>
+                            <div id="beThemes" class="be-themes"><div style="color:var(--text-muted);font-size:.85rem">Chargement…</div></div>
+
+                            <div class="be-step"><span class="be-num">2</span> Style des titres</div>
+                            <div id="beStyles" class="be-seg"></div>
+
+                            <div class="be-step"><span class="be-num">3</span> Police des titres</div>
+                            <div id="beFonts" class="be-fonts"></div>
+
+                            <details class="be-details">
+                                <summary>Ajuster les couleurs</summary>
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+                                    <label class="be-color"><input type="color" id="set-color1" value="${esc(salon.branding?.primaryColor || '#6366F1')}" oninput="updateColorPreview(true)"><span>Boutons<br><small id="colorLabel1">${esc(salon.branding?.primaryColor || '#6366F1')}</small></span></label>
+                                    <label class="be-color"><input type="color" id="set-color2" value="${esc(salon.branding?.accentColor || '#818CF8')}" oninput="updateColorPreview(true)"><span>Accent<br><small id="colorLabel2">${esc(salon.branding?.accentColor || '#818CF8')}</small></span></label>
+                                    <label class="be-color"><input type="color" id="set-color-bg" value="${esc(salon.branding?.backgroundColor || '#0a0a0f')}" oninput="updateColorPreview(true)"><span>Fond<br><small id="colorLabelBg">${esc(salon.branding?.backgroundColor || '#0a0a0f')}</small></span></label>
+                                    <label class="be-color"><input type="color" id="set-color-text" value="${esc(salon.branding?.textColor || '#F5F0E8')}" oninput="updateColorPreview(true)"><span>Texte<br><small id="colorLabelText">${esc(salon.branding?.textColor || '#F5F0E8')}</small></span></label>
+                                </div>
+                                <div id="beContrast" class="be-hint" style="margin-top:8px"></div>
+                            </details>
                         </div>
                     </div>
 
-                    <div style="border-top:1px solid var(--border);margin:16px 0;padding-top:16px">
-                        <div style="font-weight:600;margin-bottom:12px;font-size:.9rem">📱 Réseaux sociaux</div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">📸 Instagram</label><input class="form-input form-input-full" id="set-instagram" value="${salon.branding?.instagram || ''}" placeholder="https://instagram.com/..."></div>
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">👥 Facebook</label><input class="form-input form-input-full" id="set-facebook" value="${salon.branding?.facebook || ''}" placeholder="https://facebook.com/..."></div>
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">🎵 TikTok</label><input class="form-input form-input-full" id="set-tiktok" value="${salon.branding?.tiktok || ''}" placeholder="https://tiktok.com/@..."></div>
-                            <div class="form-group" style="margin-bottom:0"><label class="form-label">🎬 YouTube</label><input class="form-input form-input-full" id="set-youtube" value="${salon.branding?.youtube || ''}" placeholder="https://youtube.com/..."></div>
+                    <div style="border-top:1px solid var(--border);margin:18px 0 14px;padding-top:16px">
+                        <div class="form-group"><label class="form-label">Phrase de présentation</label><input class="form-input form-input-full" id="set-heroSubtitle" value="${esc(GENERIC_SUBTITLES.includes(String(salon.branding?.heroSubtitle || '').trim().toLowerCase()) ? '' : (salon.branding?.heroSubtitle || ''))}" placeholder="Ex. Barbier à Serrières depuis 2019, coupe et barbe sur rendez-vous" oninput="updateColorPreview()" maxlength="160">
+                            <div class="be-hint">Affichée sous le nom du salon. Vide = la description du salon.</div></div>
+                        <div class="form-group" style="margin-bottom:12px">
+                            <label class="form-label">Photo principale (facultatif)</label>
+                            ${salon.branding?.heroImage ? `<div style="margin-bottom:10px"><img src="${esc(salon.branding.heroImage)}" alt="Photo principale" style="width:100%;height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--border)"><button class="btn btn-sm" onclick="deleteHeroImage()" style="margin-top:6px;border-color:var(--error);color:var(--error);background:transparent;width:100%">🗑 Supprimer la photo</button></div>` : ''}
+                            <div style="display:flex;align-items:center;gap:10px">
+                                <input type="file" id="heroImageFile" accept="image/*" class="form-input" style="flex:1">
+                                <button class="btn btn-primary btn-sm" onclick="uploadHeroImage()">📤 Envoyer</button>
+                            </div>
+                            <div class="be-hint">Une vraie photo du salon ou de votre travail. Sans photo, la page reste sobre (pas d'image de remplacement). JPG/PNG/WebP, max 5 Mo.</div>
                         </div>
-                        <div style="font-size:.75rem;color:var(--text-muted);margin-top:8px">Laissez vide pour ne pas afficher le réseau sur votre site.</div>
                     </div>
-                    </div><!-- end advancedBrandingContent -->
-                    <button class="btn btn-primary" onclick="saveBranding()" style="margin-top:12px">🎨 Enregistrer le branding</button>
+
+                    <details class="be-details">
+                        <summary>Réseaux sociaux</summary>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Instagram</label><input class="form-input form-input-full" id="set-instagram" value="${esc(salon.branding?.instagram || '')}" placeholder="https://instagram.com/..."></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">Facebook</label><input class="form-input form-input-full" id="set-facebook" value="${esc(salon.branding?.facebook || '')}" placeholder="https://facebook.com/..."></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">TikTok</label><input class="form-input form-input-full" id="set-tiktok" value="${esc(salon.branding?.tiktok || '')}" placeholder="https://tiktok.com/@..."></div>
+                            <div class="form-group" style="margin-bottom:0"><label class="form-label">YouTube</label><input class="form-input form-input-full" id="set-youtube" value="${esc(salon.branding?.youtube || '')}" placeholder="https://youtube.com/..."></div>
+                        </div>
+                        <div class="be-hint">Laissez vide pour ne pas afficher le réseau.</div>
+                    </details>
+
+                    <details class="be-details">
+                        <summary>Options avancées</summary>
+                        <div class="form-group" style="margin-top:12px"><label class="form-label">Titre en plus (facultatif)</label><input class="form-input form-input-full" id="set-heroTitle" value="${esc(/^bienvenue chez\b/i.test(salon.branding?.heroTitle || '') ? '' : (salon.branding?.heroTitle || ''))}" placeholder="Ex. Le barbier du quartier" maxlength="80"></div>
+                        <div class="form-group"><label class="form-label">Icône (onglet du navigateur si pas de logo)</label>
+                            <input class="form-input" id="set-icon" value="${esc(salon.branding?.icon || '✂️')}" style="width:80px;font-size:1.3rem;text-align:center" maxlength="4"></div>
+                        <div style="font-weight:600;font-size:.88rem;margin:6px 0 8px">Chiffres clés (seulement s'ils sont vrais)</div>
+                        <label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text-sec);cursor:pointer;margin-bottom:10px">
+                            <input type="checkbox" id="set-heroStatsHide" ${(!salon.branding?.heroStats || salon.branding.heroStats.hide) ? 'checked' : ''}> Ne pas afficher de chiffres
+                        </label>
+                        ${[1, 2, 3].map(i => {
+                            const st = salon.branding?.heroStats || {};
+                            const ph = [['', ''], ['2500+', 'Clients satisfaits'], ['8+', "Années d'expérience"], ['15+', 'Services uniques']][i];
+                            const v = st['stat' + i + 'Value'] === ph[0] ? '' : (st['stat' + i + 'Value'] || '');
+                            const l = st['stat' + i + 'Label'] === ph[1] && !v ? '' : (st['stat' + i + 'Label'] || '');
+                            return `<div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-bottom:8px">
+                                <input class="form-input form-input-full" id="set-stat${i}Value" value="${esc(v)}" placeholder="Ex. ${['', '2019', '4,9/5', '3'][i]}">
+                                <input class="form-input form-input-full" id="set-stat${i}Label" value="${esc(l)}" placeholder="Ex. ${['', 'Ouvert depuis', 'Note Google', 'Coiffeurs'][i]}"></div>`;
+                        }).join('')}
+                    </details>
+
+                    <button class="btn btn-primary" onclick="saveBranding()" style="margin-top:14px;width:100%">Enregistrer l'apparence</button>
                 </div>
             </div>
 
@@ -3133,13 +3077,13 @@ async function loadSettings() {
                     <div class="form-group">
                         <label class="form-label">Proposer un horaire toutes les</label>
                         <select class="form-input form-input-full" id="bsSlotInterval">
-                            ${[5, 10, 15, 20, 30, 45, 60].map(v => `<option value="${v}" ${(salon.bookingSettings?.slotInterval || 30) === v ? 'selected' : ''}>${v} minutes</option>`).join('')}
+                            ${[5, 10, 15, 20, 30, 45, 60].map(v => `<option value="${esc(v)}" ${(salon.bookingSettings?.slotInterval || 30) === v ? 'selected' : ''}>${v} minutes</option>`).join('')}
                         </select>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Enchaîner les rendez-vous : refuser un trou de moins de</label>
                         <select class="form-input form-input-full" id="bsMinGap">
-                            ${[0, 10, 15, 20, 30, 45, 60].map(v => `<option value="${v}" ${(salon.bookingSettings?.minGap || 0) === v ? 'selected' : ''}>${v === 0 ? 'Pas de règle' : v + ' minutes'}</option>`).join('')}
+                            ${[0, 10, 15, 20, 30, 45, 60].map(v => `<option value="${esc(v)}" ${(salon.bookingSettings?.minGap || 0) === v ? 'selected' : ''}>${v === 0 ? 'Pas de règle' : v + ' minutes'}</option>`).join('')}
                         </select>
                         <p style="font-size:.8rem;color:var(--text-muted);margin-top:6px">Ex. 30 minutes : si une coupe finit à 9h45, le client peut réserver à 9h45 ou à partir de 10h15, mais pas à 10h (15 minutes perdues).</p>
                     </div>
@@ -3213,6 +3157,7 @@ async function loadSettings() {
 
         // Appelé APRÈS le rendu HTML — l'élément #stripeConnectBody existe maintenant
         loadStripeConnect(salon.subscription?.plan);
+        initBrandingEditor(salon);
 
     } catch (e) { console.error(e); }
 }
@@ -3261,15 +3206,19 @@ async function saveBranding() {
         facebook: document.getElementById('set-facebook').value.trim(),
         tiktok: document.getElementById('set-tiktok').value.trim(),
         youtube: document.getElementById('set-youtube').value.trim(),
-        heroStats: {
-            stat1Value: document.getElementById('set-stat1Value').value.trim() || '2500+',
-            stat1Label: document.getElementById('set-stat1Label').value.trim() || 'Clients satisfaits',
-            stat2Value: document.getElementById('set-stat2Value').value.trim() || '8+',
-            stat2Label: document.getElementById('set-stat2Label').value.trim() || 'Ann\u00e9es d\'exp\u00e9rience',
-            stat3Value: document.getElementById('set-stat3Value').value.trim() || '15+',
-            stat3Label: document.getElementById('set-stat3Label').value.trim() || 'Services uniques',
-            hide: document.getElementById('set-heroStatsHide').checked
-        }
+        // Chiffres clés : seulement ce que le salon a écrit (plus de valeurs d'exemple)
+        heroStats: (() => {
+            const v = i => document.getElementById(`set-stat${i}Value`).value.trim();
+            const l = i => document.getElementById(`set-stat${i}Label`).value.trim();
+            const empty = [1, 2, 3].every(i => !v(i));
+            return {
+                stat1Value: v(1), stat1Label: l(1), stat2Value: v(2), stat2Label: l(2), stat3Value: v(3), stat3Label: l(3),
+                hide: empty || document.getElementById('set-heroStatsHide').checked,
+            };
+        })(),
+        style: brandingState.style,
+        font: brandingState.font,
+        theme: brandingState.theme,
     };
     try {
         const res = await apiFetch(`${API}/api/pro/salon/${salonId}/branding`, {
@@ -3279,7 +3228,7 @@ async function saveBranding() {
         const data = await res.json();
         if (data.success) {
             currentSalon = data.data;
-            showToast('Branding enregistré ✅');
+            showToast('Apparence enregistrée ✅ Elle est déjà visible sur votre site.');
         } else {
             showToast('Erreur', 'error');
         }
@@ -3313,7 +3262,7 @@ async function loadReferral() {
             <div style="margin-bottom:16px">
                 <label class="form-label">Lien de parrainage</label>
                 <div style="display:flex;gap:8px;align-items:center">
-                    <input class="form-input" style="flex:1;font-size:.8rem;color:var(--text-sec)" value="${refLink}" readonly id="refLinkInput">
+                    <input class="form-input" style="flex:1;font-size:.8rem;color:var(--text-sec)" value="${esc(refLink)}" readonly id="refLinkInput">
                     <button class="btn btn-sm btn-outline" onclick="copyToClipboard('${refLink}','lien')">📋 Copier</button>
                 </div>
             </div>
@@ -3369,49 +3318,157 @@ async function manageSubscription() {
     }
 }
 
-function applyColorTheme(t) {
-    document.getElementById('set-color1').value     = t.primary;
-    document.getElementById('set-color2').value     = t.accent;
-    document.getElementById('set-color-text').value = t.text;
-    document.getElementById('set-color-bg').value   = t.bg;
+// ---- Apparence du site : thèmes, style, police (données : GET /api/site-themes) ----
+// Phrases par défaut des modèles : le champ s'affiche vide (la page ne les montre pas).
+const GENERIC_SUBTITLES = ['votre salon de coiffure premium', 'excellence, style et précision',
+    'coiffure & barber — excellence et style sur mesure', 'institut beauté & spa — prenez soin de vous',
+    'épilation douce et professionnelle', "manucure & nail art — l'art à portée de main",
+    'massage & bien-être — votre sanctuaire de détente', 'réservez votre rendez-vous en quelques secondes'];
+const SOFT_CATEGORY = /beaut|ongl|épil|epil|visage|massage|spa|institut|femme/i;
+let siteThemeData = null;
+let brandingState = { theme: '', style: '', font: '' };
+
+async function initBrandingEditor(salon) {
+    const b = salon.branding || {};
+    brandingState = { theme: b.theme || '', style: b.style || '', font: b.font || '' };
+    try {
+        if (!siteThemeData) {
+            const r = await apiFetch(`${API}/api/site-themes`);
+            siteThemeData = (await r.json()).data;
+        }
+    } catch (e) { siteThemeData = null; }
+    // Polices du site, pour que l'aperçu les montre vraiment
+    if (!document.getElementById('beFontFaces')) {
+        const st = document.createElement('style');
+        st.id = 'beFontFaces';
+        st.textContent = `
+          @font-face{font-family:'Archivo';src:url('/fonts/archivo-latin.woff2') format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+          @font-face{font-family:'Newsreader';src:url('/fonts/newsreader-latin.woff2') format('woff2');font-weight:300 700;font-display:swap}
+          @font-face{font-family:'Manrope';src:url('/fonts/manrope-latin.woff2') format('woff2');font-weight:200 800;font-display:swap}
+          @font-face{font-family:'DM Serif Display';src:url('/fonts/dmserif-latin.woff2') format('woff2');font-display:swap}`;
+        document.head.appendChild(st);
+    }
+    renderBrandingChoices();
     updateColorPreview();
 }
 
-function updateColorPreview() {
-    const c1   = document.getElementById('set-color1').value;
-    const c2   = document.getElementById('set-color2').value;
-    const cTxt = document.getElementById('set-color-text').value;
-    const cBg  = document.getElementById('set-color-bg')?.value || '#0a0a0f';
-    // hex labels
-    document.getElementById('colorLabel1').textContent    = c1;
-    document.getElementById('colorLabel2').textContent    = c2;
-    document.getElementById('colorLabelText').textContent = cTxt;
-    const lblBg = document.getElementById('colorLabelBg');
-    if (lblBg) lblBg.textContent = cBg;
-    // mini-card
-    const card = document.getElementById('colorPreview');
-    if (card) card.style.background = cBg;
-    const previewTitle = document.getElementById('previewTitle');
-    if (previewTitle) previewTitle.style.color = cTxt;
-    const previewSub = document.getElementById('previewSub');
-    if (previewSub) previewSub.style.color = cTxt;
-    const previewBtn = document.getElementById('previewBtn');
-    if (previewBtn) {
-        previewBtn.style.background = `linear-gradient(90deg,${c1},${c2})`;
-        previewBtn.style.color = cTxt;
-    }
-    // active state on theme chips
-    document.querySelectorAll('[data-theme-chip]').forEach(chip => {
-        const active = chip.dataset.primary.toLowerCase() === c1.toLowerCase()
-            && chip.dataset.accent.toLowerCase() === c2.toLowerCase()
-            && chip.dataset.bg.toLowerCase()     === cBg.toLowerCase()
-            && chip.dataset.text.toLowerCase()   === cTxt.toLowerCase();
-        chip.style.borderColor = active ? 'rgba(255,255,255,0.8)' : 'var(--border)';
-        chip.style.background  = active ? 'rgba(255,255,255,0.08)' : 'var(--bg)';
-    });
+function effectiveStyle() {
+    if (brandingState.style) return brandingState.style;
+    const c = `${currentSalon?.category || ''} ${currentSalon?.sector || ''}`;
+    return SOFT_CATEGORY.test(c) ? 'elegant' : 'affiche';
+}
+function effectiveFont() {
+    if (brandingState.font) return brandingState.font;
+    const st = (siteThemeData?.styles || []).find(x => x.id === effectiveStyle());
+    return st?.defaultFont || 'archivo';
+}
+function fontFamily(id) {
+    const f = (siteThemeData?.fonts || []).find(x => x.id === id);
+    const serif = id === 'newsreader' || id === 'dmserif';
+    return `'${f ? f.family : 'Archivo'}', ${serif ? 'Georgia, serif' : 'system-ui, sans-serif'}`;
+}
+function headingCss(styleId, fontId) {
+    const fam = fontFamily(fontId);
+    if (styleId === 'affiche') return `font-family:${fam};text-transform:uppercase;font-weight:${fontId === 'dmserif' ? 400 : 800};${fontId === 'archivo' ? 'font-stretch:72%;' : ''}letter-spacing:-.01em;line-height:.95`;
+    if (styleId === 'epure') return `font-family:${fam};font-weight:700;letter-spacing:-.03em;line-height:1.02`;
+    return `font-family:${fam};font-weight:${fontId === 'archivo' ? 300 : 400};letter-spacing:-.015em;line-height:1.02`;
 }
 
-// ---- Save Hours ----
+function renderBrandingChoices() {
+    const themesEl = document.getElementById('beThemes');
+    if (!themesEl) return;
+    if (!siteThemeData) { themesEl.innerHTML = '<div class="be-hint">Thèmes indisponibles pour le moment. Vous pouvez quand même régler les couleurs.</div>'; return; }
+    const name = esc(currentSalon?.name || 'Votre salon');
+    themesEl.innerHTML = siteThemeData.themes.map(t => `
+        <button type="button" class="be-theme${brandingState.theme === t.id ? ' is-on' : ''}" data-theme-id="${esc(t.id)}" onclick="pickSiteTheme('${esc(t.id)}')"
+            style="background:${esc(t.backgroundColor)};color:${esc(t.textColor)}">
+            <span class="be-theme-name" style="${headingCss(t.style, t.font)};font-size:1.05rem">${name}</span>
+            <span class="be-theme-btn" style="background:${esc(t.primaryColor)}"></span>
+            <span class="be-theme-label">${esc(t.name)}</span>
+        </button>`).join('');
+    const stylesEl = document.getElementById('beStyles');
+    stylesEl.innerHTML = siteThemeData.styles.map(st => `
+        <button type="button" class="${effectiveStyle() === st.id ? 'is-on' : ''}" onclick="pickSiteStyle('${esc(st.id)}')" title="${esc(st.description)}">
+            <strong style="${headingCss(st.id, st.defaultFont)};font-size:1rem">${esc(st.label)}</strong><small>${esc(st.description)}</small>
+        </button>`).join('');
+    const fontsEl = document.getElementById('beFonts');
+    fontsEl.innerHTML = siteThemeData.fonts.map(f => `
+        <button type="button" class="${effectiveFont() === f.id ? 'is-on' : ''}" onclick="pickSiteFont('${esc(f.id)}')">
+            <span style="font-family:${fontFamily(f.id)};font-size:1.35rem;line-height:1">Aa</span><small>${esc(f.label)}</small>
+        </button>`).join('');
+}
+
+function pickSiteTheme(id) {
+    const t = siteThemeData?.themes.find(x => x.id === id);
+    if (!t) return;
+    brandingState = { theme: t.id, style: t.style, font: t.font };
+    document.getElementById('set-color1').value = t.primaryColor;
+    document.getElementById('set-color2').value = t.accentColor;
+    document.getElementById('set-color-bg').value = t.backgroundColor;
+    document.getElementById('set-color-text').value = t.textColor;
+    renderBrandingChoices();
+    updateColorPreview();
+}
+function pickSiteStyle(id) { brandingState.style = id; brandingState.font = ''; brandingState.theme = ''; renderBrandingChoices(); updateColorPreview(); }
+function pickSiteFont(id) { brandingState.font = id; brandingState.theme = ''; renderBrandingChoices(); updateColorPreview(); }
+// Ancien nom (gardé si un autre écran l'appelle encore)
+function applyColorTheme(t) {
+    document.getElementById('set-color1').value = t.primary;
+    document.getElementById('set-color2').value = t.accent;
+    document.getElementById('set-color-text').value = t.text;
+    document.getElementById('set-color-bg').value = t.bg;
+    updateColorPreview(true);
+}
+
+function _lum(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return 0;
+    const n = parseInt(m[1], 16);
+    return [n >> 16, (n >> 8) & 255, n & 255].map(c => { c /= 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); })
+        .reduce((s, c, i) => s + c * [.2126, .7152, .0722][i], 0);
+}
+function _contrast(a, b) { const x = _lum(a), y = _lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+
+function updateColorPreview(manual) {
+    const c1 = document.getElementById('set-color1')?.value;
+    if (!c1) return;
+    const c2 = document.getElementById('set-color2').value;
+    const cTxt = document.getElementById('set-color-text').value;
+    const cBg = document.getElementById('set-color-bg').value;
+    [['colorLabel1', c1], ['colorLabel2', c2], ['colorLabelText', cTxt], ['colorLabelBg', cBg]].forEach(([id, v]) => {
+        const el = document.getElementById(id); if (el) el.textContent = v;
+    });
+    if (manual && brandingState.theme) {
+        const t = siteThemeData?.themes.find(x => x.id === brandingState.theme);
+        if (!t || [t.primaryColor, t.accentColor, t.backgroundColor, t.textColor].join().toLowerCase() !== [c1, c2, cBg, cTxt].join().toLowerCase()) {
+            brandingState.theme = '';
+            document.querySelectorAll('.be-theme.is-on').forEach(x => x.classList.remove('is-on'));
+        }
+    }
+    const warn = document.getElementById('beContrast');
+    if (warn) warn.textContent = _contrast(cTxt, cBg) < 4.5 ? '⚠️ Le texte est difficile à lire sur ce fond. Choisissez un texte plus clair ou plus foncé.' : '';
+
+    const pv = document.getElementById('bePreview');
+    if (!pv) return;
+    const s = currentSalon || {};
+    const onBtn = _lum(c1) > 0.35 ? '#111' : '#fff';
+    const services = (s.services || []).filter(x => x.active !== false).slice(0, 3);
+    const rows = (services.length ? services : [{ name: 'Coupe', price: 35, duration: 45 }, { name: 'Barbe', price: 20, duration: 30 }])
+        .map(x => `<div class="be-pv-row" style="border-color:${cTxt}22"><span>${esc(x.name)}</span><b>${esc(x.price)} CHF</b></div>`).join('');
+    const sub = document.getElementById('set-heroSubtitle')?.value.trim() || s.description || '';
+    const style = effectiveStyle(), font = effectiveFont();
+    const radius = style === 'epure' ? '999px' : '8px';
+    pv.style.background = cBg;
+    pv.style.color = cTxt;
+    pv.innerHTML = `
+        <div class="be-pv-top" style="border-color:${cTxt}22"><span>${esc(s.name || 'Votre salon')}</span><span class="be-pv-pill" style="background:${c1};color:${onBtn};border-radius:${radius}">Réserver</span></div>
+        <div class="be-pv-name" style="${headingCss(style, font)}">${esc(s.name || 'Votre salon')}</div>
+        ${sub ? `<div class="be-pv-sub" style="color:${cTxt}b3">${esc(sub).slice(0, 110)}</div>` : ''}
+        <div class="be-pv-open"><i></i> Ouvert aujourd'hui</div>
+        <div class="be-pv-cta" style="background:${c1};color:${onBtn};border-radius:${radius}">Réserver en ligne</div>
+        <div class="be-pv-h2" style="${headingCss(style, font)}">Prestations &amp; tarifs</div>
+        <div style="border-top:2px solid ${cTxt}">${rows}</div>`;
+}
+
 function toggleAdvancedSettings() {
     const content = document.getElementById('advancedBrandingContent');
     const arrow = document.getElementById('advancedArrow');
@@ -3509,7 +3566,7 @@ function renderClosedDates(dates) {
                 <span style="font-size:1.2rem">🏖</span>
                 <div style="flex:1">
                     <div style="font-weight:600;font-size:.88rem">${start}${d.start !== d.end ? ' → ' + end : ''}</div>
-                    <div style="font-size:.8rem;color:var(--text-muted)">${d.reason || 'Fermeture exceptionnelle'}</div>
+                    <div style="font-size:.8rem;color:var(--text-muted)">${esc(d.reason || 'Fermeture exceptionnelle')}</div>
                 </div>
                 ${isPast ? '<span class="badge" style="background:var(--bg-alt);color:var(--text-muted);font-size:.7rem">Passé</span>' : '<span class="badge badge-pending" style="font-size:.7rem">À venir</span>'}
                 <button class="btn btn-danger btn-sm" onclick="removeClosedDate(${i})">🗑</button>
@@ -3677,22 +3734,22 @@ function showAddTestimonial(existing = null) {
     modal.querySelector('.modal-body').innerHTML = `
         <div class="form-group">
             <label class="form-label">Nom du client</label>
-            <input class="form-input form-input-full" id="tName" value="${existing?.name || ''}" placeholder="Jean D.">
+            <input class="form-input form-input-full" id="tName" value="${esc(existing?.name || '')}" placeholder="Jean D.">
         </div>
         <div class="form-group">
             <label class="form-label">Avis / Témoignage</label>
-            <textarea class="form-input form-input-full" id="tText" rows="3" placeholder="Un service exceptionnel...">${existing?.text || ''}</textarea>
+            <textarea class="form-input form-input-full" id="tText" rows="3" placeholder="Un service exceptionnel...">${esc(existing?.text || '')}</textarea>
         </div>
         <div style="display:flex;gap:12px">
             <div class="form-group" style="flex:1">
                 <label class="form-label">Étoiles</label>
                 <select class="form-input form-input-full" id="tStars">
-                    ${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${(existing?.stars || 5) === n ? 'selected' : ''}>${'★'.repeat(n)}${'☆'.repeat(5 - n)}</option>`).join('')}
+                    ${[5, 4, 3, 2, 1].map(n => `<option value="${esc(n)}" ${(existing?.stars || 5) === n ? 'selected' : ''}>${'★'.repeat(n)}${'☆'.repeat(5 - n)}</option>`).join('')}
                 </select>
             </div>
             <div class="form-group" style="flex:1">
                 <label class="form-label">Rôle / Description</label>
-                <input class="form-input form-input-full" id="tRole" value="${existing?.role || ''}" placeholder="Client régulier">
+                <input class="form-input form-input-full" id="tRole" value="${esc(existing?.role || '')}" placeholder="Client régulier">
             </div>
         </div>
         <button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="submitTestimonial('${existing?._id || ''}')">${isEdit ? '💾 Modifier' : '➕ Ajouter'}</button>
