@@ -28,6 +28,7 @@
     "dotenv": "^17.3.1",
     "firebase-admin": "^12.7.0",
     "mongodb": "~7.9.1",
+    "node-forge": "^1.4.5",
     "resend": "^6.9.3",
     "stripe": "^20.4.1",
     "twilio": "^5.13.0",

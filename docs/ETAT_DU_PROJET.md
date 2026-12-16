@@ -11,6 +11,20 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
 `claude/beautiful-edison-u9lm2z`, en PR à fusionner. Tests : **230 Jest + 9 Flutter**, verts en CI (GitHub Actions,
 `.github/workflows/tests.yml`, sur chaque PR et push sur `main`).
 
+### Fait le 12 décembre 2026 (branche `claude/project-thread-q0eugs`) — carte de fidélité (PR 1)
+- **Désactivée par défaut** (`salon.loyalty.enabled`) : sans activation, rien ne change.
+- Le propriétaire l'active dans le portail pro → Clients → « 🎁 Carte de fidélité » : nombre de
+  visites (2 à 50), récompense, compter ou non les visites passées (sinon départ au jour d'activation).
+- Un tampon = une visite faite (pas annulée, pas « Absent »), calcul serveur `loyaltyCard`.
+  Récompense offerte / ±1 tampon : `client.loyaltyEvents` + `loyaltyVersion` (évite le double clic).
+- Carte du client : `kreno.ch/fidelite/<clientId>/<signature>` (lien signé avec `JWT_SECRET`),
+  look repris de la vidéo du client ; bloc « carte de fidélité » dans l'email de confirmation.
+- App : carte sur la fiche client (récompense offerte, ±1, copier le lien). Réglages seulement sur le portail.
+- **Apple Wallet + Google Wallet** (15 déc.) : boutons sur la page carte et dans l'email, mise à jour
+  automatique (`walletRefresh`). Inactif tant que les clés ne sont pas dans Render : voir `docs/WALLET.md`.
+- Idées suivantes vues dans la vidéo du client : parrainage (tampons si on ramène un pote),
+  relance auto après 4 semaines.
+
 ### Fait le 9 décembre 2026 (branche `claude/project-thread-6oemor`) — créneaux site = app
 - Retour de Divio (Da Cutzz) : l'app proposait des heures toutes les 15 min que le site ne
   proposait pas. Cause : le site applique « pas » + « trou minimum » (Da Cutzz : 45 / 45),

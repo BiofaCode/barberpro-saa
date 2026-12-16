@@ -1748,6 +1748,121 @@ function clientInSegment(c, seg) {
     return (i.segments || []).includes(seg);
 }
 
+// ---- Carte de fidélité ----
+function loyaltyBadge(c) {
+    const l = c.loyalty;
+    if (!l) return '';
+    if (l.rewardsAvailable > 0) return '<span class="badge badge-confirmed" title="Carte pleine">🎁 Récompense à offrir</span>';
+    return `<span class="badge" style="background:var(--bg-surface);color:var(--text-muted)" title="Carte de fidélité">🎟️ ${l.stamps}/${l.stampsRequired}</span>`;
+}
+
+function loyaltyBoxHtml(clientId, l) {
+    let dots = '';
+    for (let i = 0; i < l.stampsRequired; i++) {
+        const on = i < l.stamps;
+        dots += `<span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;margin:2px;font-size:12px;${on ? 'background:var(--primary);color:#fff' : 'border:2px dashed var(--border)'}">${on ? '✂' : (i === l.stampsRequired - 1 ? '🎁' : '')}</span>`;
+    }
+    const full = l.rewardsAvailable > 0;
+    const msg = full
+        ? `<strong style="color:#22c55e">Carte pleine : ${esc(l.reward)}</strong>`
+        : `Encore ${l.remaining} visite${l.remaining > 1 ? 's' : ''} avant : ${esc(l.reward)}`;
+    return `
+        <div style="background:var(--bg-surface);border-radius:12px;padding:12px;margin-bottom:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px">🎁 Carte de fidélité · ${l.stamps}/${l.stampsRequired}</div>
+                <div style="display:flex;gap:4px">
+                    <button class="btn btn-ghost btn-sm" title="Retirer un tampon" onclick="adjustLoyalty('${esc(clientId)}', -1)">−1</button>
+                    <button class="btn btn-ghost btn-sm" title="Ajouter un tampon" onclick="adjustLoyalty('${esc(clientId)}', 1)">+1</button>
+                </div>
+            </div>
+            <div style="line-height:0">${dots}</div>
+            <div style="font-size:.85rem;margin-top:8px">${msg}</div>
+            ${l.rewardsRedeemed ? `<div style="font-size:.75rem;color:var(--text-muted);margin-top:4px">${l.rewardsRedeemed} récompense${l.rewardsRedeemed > 1 ? 's' : ''} déjà offerte${l.rewardsRedeemed > 1 ? 's' : ''}</div>` : ''}
+            <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+                ${full ? `<button class="btn btn-primary btn-sm" onclick="redeemLoyalty('${esc(clientId)}')">✅ Récompense offerte</button>` : ''}
+                ${l.url ? `<button class="btn btn-ghost btn-sm" onclick="copyLoyaltyLink('${esc(l.url)}')">🔗 Copier le lien de sa carte</button>` : ''}
+            </div>
+        </div>`;
+}
+
+async function _loyaltyAction(clientId, action, body) {
+    try {
+        const res = await apiFetch(`${API}/api/pro/salon/${salonId}/clients/${clientId}/loyalty/${action}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
+        });
+        const data = await res.json();
+        if (!data.success) { showToast(data.error || 'Erreur', 'error'); return; }
+        const box = document.getElementById('loyaltyBox');
+        const prev = _allClientsCache.find(c => c._id === clientId);
+        if (prev) prev.loyalty = { ...data.data, url: prev.loyalty?.url };
+        if (box) {
+            const url = box.querySelector('[onclick^="copyLoyaltyLink"]')?.getAttribute('onclick')?.match(/'(.*)'/)?.[1];
+            box.innerHTML = loyaltyBoxHtml(clientId, { ...data.data, url });
+        }
+        filterClients();
+        showToast(action === 'redeem' ? 'Récompense offerte, nouvelle carte ✅' : 'Carte mise à jour ✅');
+    } catch (e) { showToast('Erreur réseau', 'error'); }
+}
+function redeemLoyalty(clientId) { _loyaltyAction(clientId, 'redeem'); }
+function adjustLoyalty(clientId, delta) { _loyaltyAction(clientId, 'adjust', { delta }); }
+function copyLoyaltyLink(url) {
+    navigator.clipboard?.writeText(url).then(() => showToast('Lien copié ✅'), () => prompt('Lien de la carte :', url));
+}
+
+async function showLoyaltySettings() {
+    if (currentUser?.role === 'employee') { showToast('Réservé au propriétaire', 'error'); return; }
+    let s = { enabled: false, stampsRequired: 10, reward: '', countPastVisits: true };
+    try {
+        const res = await apiFetch(`${API}/api/pro/salon/${salonId}/loyalty-settings`);
+        const data = await res.json();
+        if (data.success) s = data.data;
+    } catch (e) { /* valeurs par défaut */ }
+    document.getElementById('modalTitle').textContent = '🎁 Carte de fidélité';
+    document.getElementById('modalBody').innerHTML = `
+        <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:14px;line-height:1.5">
+            Un tampon est ajouté automatiquement après chaque visite (les RDV annulés ou « Absent » ne comptent pas).
+            Quand la carte est pleine, la fiche du client affiche « Récompense à offrir ».
+        </p>
+        <label style="display:flex;gap:8px;align-items:center;margin-bottom:14px;font-weight:600">
+            <input type="checkbox" id="loyEnabled" ${s.enabled ? 'checked' : ''}> Activer la carte de fidélité
+        </label>
+        <div class="form-group">
+            <label class="form-label">Nombre de visites pour la récompense</label>
+            <input type="number" class="form-input" id="loyStamps" min="2" max="50" value="${Number(s.stampsRequired) || 10}">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Récompense</label>
+            <input type="text" class="form-input form-input-full" id="loyReward" maxlength="120" placeholder="Ex. 10e coupe offerte" value="${esc(s.reward || '')}">
+        </div>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-size:.85rem">
+            <input type="checkbox" id="loyPast" ${s.countPastVisits ? 'checked' : ''}>
+            <span>Compter aussi les visites déjà faites (sinon, les cartes démarrent à zéro aujourd'hui)</span>
+        </label>`;
+    document.getElementById('modalFooter').innerHTML = `
+        <button class="btn btn-ghost" onclick="closeModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveLoyaltySettings()">💾 Enregistrer</button>`;
+    document.getElementById('modal').classList.add('active');
+}
+
+async function saveLoyaltySettings() {
+    const body = {
+        enabled: document.getElementById('loyEnabled').checked,
+        stampsRequired: Number(document.getElementById('loyStamps').value),
+        reward: document.getElementById('loyReward').value.trim(),
+        countPastVisits: document.getElementById('loyPast').checked,
+    };
+    try {
+        const res = await apiFetch(`${API}/api/pro/salon/${salonId}/loyalty-settings`, {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!data.success) { showToast(data.error || 'Erreur', 'error'); return; }
+        showToast(body.enabled ? 'Carte de fidélité activée ✅' : 'Réglages enregistrés ✅');
+        closeModal();
+        loadClients();
+    } catch (e) { showToast('Erreur réseau', 'error'); }
+}
+
 function clientBadge(c) {
     const i = c.insights || {};
     const segs = i.segments || [];
@@ -1788,7 +1903,7 @@ function _renderClientsList(clients) {
         <div class="data-card" style="cursor:pointer" onclick="showClientProfile('${esc(c._id)}')">
             <div class="data-card-icon" style="background:linear-gradient(135deg,var(--primary),var(--primary-mid));color:#fff;font-weight:700;font-size:16px">${esc((c.name || '?')[0].toUpperCase())}</div>
             <div class="data-card-info">
-                <div class="data-card-name">${esc(c.name)} ${clientBadge(c)}</div>
+                <div class="data-card-name">${esc(c.name)} ${clientBadge(c)} ${loyaltyBadge(c)}</div>
                 <div class="data-card-sub">${esc(c.email || '')} ${c.phone ? '· ' + esc(c.phone) : ''}</div>
             </div>
             <div class="data-card-right">
@@ -1859,6 +1974,7 @@ async function showClientProfile(clientId) {
                 ${ins.lastVisit ? ' · Dernière visite : ' + ins.lastVisit : (c.lastVisit ? ' · Dernière visite : ' + c.lastVisit.split('T')[0] : '')}
             </div>
             ${insightLines.length ? `<div style="background:var(--bg-surface);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:.85rem;line-height:1.6">${insightLines.join('<br>')}</div>` : ''}
+            ${c.loyalty ? `<div id="loyaltyBox">${loyaltyBoxHtml(clientId, c.loyalty)}</div>` : ''}
             <div class="form-group">
                 <label class="form-label">Notes internes</label>
                 <textarea class="form-input form-input-full" id="clientNotesField" rows="3" placeholder="Allergies, préférences, notes…">${esc(c.notes || '')}</textarea>

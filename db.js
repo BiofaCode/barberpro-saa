@@ -334,6 +334,36 @@ const db = {
         await getDB().collection('clients').updateOne({ _id: id }, { $set: updates });
         return await getDB().collection('clients').findOne({ _id: id });
     },
+    // Carte de fidélité : ajoute un événement seulement si la carte n'a pas
+    // changé entre-temps (évite d'offrir deux fois la même récompense).
+    async addClientLoyaltyEvent(id, event, expectedVersion = 0) {
+        const versionMatch = expectedVersion ? expectedVersion : { $in: [null, 0] };
+        const r = await getDB().collection('clients').updateOne(
+            { _id: id, loyaltyVersion: versionMatch },
+            { $push: { loyaltyEvents: event }, $set: { loyaltyVersion: (expectedVersion || 0) + 1 } },
+        );
+        return r.modifiedCount === 1;
+    },
+    // ---- Apple Wallet : appareils inscrits pour recevoir les mises à jour d'une carte ----
+    async upsertWalletRegistration({ deviceLibraryId, passTypeId, serial, pushToken }) {
+        const _id = `${deviceLibraryId}:${passTypeId}:${serial}`;
+        const r = await getDB().collection('walletRegistrations').updateOne(
+            { _id },
+            { $set: { deviceLibraryId, passTypeId, serial, pushToken, updatedAt: new Date().toISOString() } },
+            { upsert: true },
+        );
+        return r.upsertedCount === 1;
+    },
+    async deleteWalletRegistration({ deviceLibraryId, passTypeId, serial }) {
+        await getDB().collection('walletRegistrations').deleteOne({ _id: `${deviceLibraryId}:${passTypeId}:${serial}` });
+    },
+    async findWalletRegistrations(query = {}) {
+        return await getDB().collection('walletRegistrations').find(query).toArray();
+    },
+    async deleteWalletRegistrationsByToken(pushTokens) {
+        if (!pushTokens.length) return;
+        await getDB().collection('walletRegistrations').deleteMany({ pushToken: { $in: pushTokens } });
+    },
     async countClients(query = {}) {
         return await getDB().collection('clients').countDocuments(query);
     },

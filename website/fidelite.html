@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Ma carte de fidélité</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --primary: #2448e0; --accent: #1a2fa8; }
+    html, body { min-height: 100vh; background: #0a0a0f; color: #f1f1f3; font-family: 'Outfit', system-ui, sans-serif; }
+    main { max-width: 420px; margin: 0 auto; padding: 32px 18px 48px; }
+    .hello { color: #8b8b9e; font-size: 15px; margin-bottom: 14px; text-align: center; }
+    .card {
+      position: relative; overflow: hidden; border-radius: 22px; padding: 22px 20px 20px;
+      background: linear-gradient(140deg, var(--primary), var(--accent));
+      box-shadow: 0 18px 40px rgba(0,0,0,.45); color: #fff;
+    }
+    .card::after { content: ''; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: rgba(255,255,255,.08); }
+    .head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; position: relative; z-index: 1; }
+    .logo { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; background: rgba(255,255,255,.2); }
+    .salon { font-size: 18px; font-weight: 700; line-height: 1.2; }
+    .label { font-size: 12px; opacity: .8; text-transform: uppercase; letter-spacing: .08em; }
+    .head { justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .icon { width: 34px; height: 34px; border-radius: 50%; background: #fff; color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 16px; overflow: hidden; }
+    .icon img { width: 100%; height: 100%; object-fit: cover; }
+    .salon { text-transform: uppercase; letter-spacing: .02em; font-size: 16px; }
+    .sub { font-size: 11px; opacity: .75; }
+    .tally { text-align: right; }
+    .tally .label { font-size: 9px; }
+    .tally strong { font-size: 22px; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; position: relative; z-index: 1; }
+    .foot { display: flex; justify-content: space-between; margin-top: 18px; position: relative; z-index: 1; }
+    .foot .label { font-size: 9px; }
+    .foot div div:last-child { font-weight: 600; font-size: 14px; }
+    .foot .right { text-align: right; }
+    .stamp {
+      aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255,255,255,.45); background: rgba(255,255,255,.08); color: rgba(255,255,255,.8);
+      display: flex; align-items: center; justify-content: center; font-size: 20px;
+    }
+    .stamp.on { border: none; background: #fff; color: var(--primary); box-shadow: 0 4px 10px rgba(0,0,0,.2); }
+    .reward { margin-top: 18px; padding: 16px; border-radius: 16px; background: #13131a; border: 1px solid rgba(255,255,255,.08); text-align: center; font-size: 15px; line-height: 1.5; }
+    .reward.full { border-color: var(--primary); }
+    .reward b { color: #fff; }
+    .wallet { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .wallet a { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 13px; border-radius: 14px; background: #000; color: #fff; text-decoration: none; font-weight: 600; border: 1px solid rgba(255,255,255,.25); }
+    .wallet svg { width: 22px; height: 22px; }
+    .book { display: block; margin-top: 16px; text-align: center; padding: 14px; border-radius: 14px; background: var(--primary); color: #fff; text-decoration: none; font-weight: 600; }
+    .note { margin-top: 14px; text-align: center; font-size: 12px; color: #5b5b6e; }
+    .error { text-align: center; color: #8b8b9e; padding-top: 80px; }
+  </style>
+</head>
+<body>
+<main id="app"><p class="error">Chargement…</p></main>
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var p = window.LOYALTY_CARD || {};
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function color(v) { return /^#[0-9a-fA-F]{3,8}$/.test(v || '') ? v : ''; }
+  function walletButtons(w) {
+    if (!w || (!w.apple && !w.google)) return '';
+    var apple = w.apple ? '<a href="' + esc(w.apple) + '"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.9-1.1-2.9-4.1zM13.9 5.1c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>Ajouter à Apple Wallet</a>' : '';
+    var google = w.google ? '<a href="' + esc(w.google) + '"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M3 6h18v4H3z"/><path fill="#34A853" d="M3 10h18v4H3z"/><path fill="#FBBC04" d="M3 14h18v4H3z"/><path fill="#EA4335" d="M3 4h18v2H3z"/></svg>Ajouter à Google Wallet</a>' : '';
+    // Le bon bouton en premier selon le téléphone.
+    var android = /Android/i.test(navigator.userAgent);
+    return '<div class="wallet">' + (android ? google + apple : apple + google) + '</div>';
+  }
+  function fail() { app.innerHTML = '<p class="error">Cette carte de fidélité est introuvable.<br>Demandez le lien au salon.</p>'; }
+  if (!p.c || !p.s) return fail();
+  fetch('/api/loyalty/' + encodeURIComponent(p.c) + '/' + encodeURIComponent(p.s))
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (!res || !res.success) return fail();
+      var d = res.data, card = d.card, s = d.salon;
+      if (color(s.primaryColor)) document.documentElement.style.setProperty('--primary', s.primaryColor);
+      if (color(s.accentColor)) document.documentElement.style.setProperty('--accent', s.accentColor);
+      else if (color(s.primaryColor)) document.documentElement.style.setProperty('--accent', 'color-mix(in srgb, ' + s.primaryColor + ' 65%, #000)');
+      document.title = 'Carte de fidélité · ' + s.name;
+      var stamps = '';
+      for (var i = 0; i < card.stampsRequired; i++) {
+        var on = i < card.stamps, last = i === card.stampsRequired - 1;
+        stamps += '<div class="stamp' + (on ? ' on' : '') + '">' + (on ? '✂' : (last ? '★' : '')) + '</div>';
+      }
+      var full = card.rewardsAvailable > 0;
+      var msg = full
+        ? 'Bravo, votre carte est pleine !<br><b>' + esc(card.reward) + '</b><br>Présentez cette carte lors de votre prochaine visite.'
+        : (card.remaining === 1 ? '<b>Plus qu\'un tampon</b> avant :<br><b>' : 'Encore <b>' + card.remaining + ' visites</b> avant :<br><b>') + esc(card.reward) + '</b>';
+      app.innerHTML =
+        (d.firstName ? '<p class="hello">Bonjour ' + esc(d.firstName) + ' 👋</p>' : '') +
+        '<div class="card">' +
+          '<div class="head"><div class="brand"><div class="icon">' + (s.logo && /^https:\/\//.test(s.logo) ? '<img src="' + esc(s.logo) + '" alt="">' : '✂') + '</div>' +
+            '<div><div class="salon">' + esc(s.name) + '</div><div class="sub">Carte de fidélité</div></div></div>' +
+            '<div class="tally"><div class="label">Tampons</div><strong>' + card.stamps + '/' + card.stampsRequired + '</strong></div></div>' +
+          '<div class="grid">' + stamps + '</div>' +
+          '<div class="foot"><div><div class="label">Récompense</div><div>' + esc(card.reward) + '</div></div>' +
+            (d.firstName ? '<div class="right"><div class="label">Client</div><div>' + esc(d.firstName) + '</div></div>' : '') + '</div>' +
+        '</div>' +
+        '<div class="reward' + (full ? ' full' : '') + '">' + msg + '</div>' +
+        walletButtons(d.wallet) +
+        (s.slug ? '<a class="book" href="/s/' + encodeURIComponent(s.slug) + '">Réserver mon prochain RDV</a>' : '') +
+        '<p class="note">Un tampon est ajouté après chaque visite. Gardez ce lien pour suivre votre carte.</p>';
+    })
+    .catch(fail);
+})();
+</script>
+</body>
+</html>

@@ -22,7 +22,28 @@ console.log(process.env.RESEND_API_KEY
   : `⚠️  RESEND_API_KEY absente — les emails ne seront pas envoyés`);
 
 // Beautiful HTML email template
-function buildConfirmationEmail(booking, salon, cancelUrl, receiptUrl) {
+// Carte de fidélité dans l'email de confirmation (seulement si le salon l'a activée).
+function buildLoyaltyBlock(loyalty, primaryColor) {
+  const n = Number(loyalty.stampsRequired) || 10;
+  const stamps = Math.min(n, Math.max(0, Number(loyalty.stamps) || 0));
+  const dots = Array.from({ length: n }, (_, i) => `<span style="display:inline-block;width:18px;height:18px;border-radius:50%;margin:2px;${i < stamps ? `background:${primaryColor}` : 'border:2px solid #d4d4d8;box-sizing:border-box'}"></span>`).join('');
+  const text = loyalty.rewardsAvailable > 0
+    ? `Votre carte est pleine : <strong>${escEmail(loyalty.reward)}</strong> vous attend !`
+    : `Encore ${loyalty.remaining} visite${loyalty.remaining > 1 ? 's' : ''} avant : <strong>${escEmail(loyalty.reward)}</strong>`;
+  return `
+      <div style="margin-top:20px;padding:16px;border-radius:12px;background:#fafafa;border:1px solid #e4e4e7;text-align:center">
+        <div style="font-size:13px;font-weight:700;color:#18181b;margin-bottom:8px">🎁 Votre carte de fidélité · ${stamps}/${n}</div>
+        <div style="line-height:0">${dots}</div>
+        <div style="font-size:13px;color:#52525b;margin-top:10px">${text}</div>
+        ${loyalty.url ? `<a href="${escEmail(loyalty.url)}" style="display:inline-block;margin-top:10px;font-size:13px;color:${primaryColor};font-weight:600">Voir ma carte</a>` : ''}
+        ${loyalty.wallet && (loyalty.wallet.apple || loyalty.wallet.google) ? `<div style="margin-top:10px">
+          ${loyalty.wallet.apple ? `<a href="${escEmail(loyalty.wallet.apple)}" style="display:inline-block;margin:4px;padding:9px 14px;border-radius:10px;background:#000;color:#fff;text-decoration:none;font-size:12px;font-weight:600">Ajouter à Apple Wallet</a>` : ''}
+          ${loyalty.wallet.google ? `<a href="${escEmail(loyalty.wallet.google)}" style="display:inline-block;margin:4px;padding:9px 14px;border-radius:10px;background:#000;color:#fff;text-decoration:none;font-size:12px;font-weight:600">Ajouter à Google Wallet</a>` : ''}
+        </div>` : ''}
+      </div>`;
+}
+
+function buildConfirmationEmail(booking, salon, cancelUrl, receiptUrl, loyalty = null) {
   const primaryColor = salon.branding?.primaryColor || '#6366F1';
   const salonName = salon.name || 'Kreno';
 
@@ -88,6 +109,8 @@ function buildConfirmationEmail(booking, salon, cancelUrl, receiptUrl) {
       </div>
       ` : ''}
 
+      ${loyalty ? buildLoyaltyBlock(loyalty, primaryColor) : ''}
+
       <!-- Note -->
       <p style="font-size:13px;color:#71717a;margin:20px 0 0;line-height:1.6">
         Si vous devez modifier votre rendez-vous, veuillez contacter le salon directement.
@@ -119,7 +142,7 @@ function formatDateFR(dateStr) {
 }
 
 // Send confirmation email (non-blocking)
-async function sendBookingConfirmation(booking, salon, cancelUrl, receiptUrl) {
+async function sendBookingConfirmation(booking, salon, cancelUrl, receiptUrl, loyalty = null) {
   const clientEmail = booking.clientEmail;
   if (!clientEmail || !clientEmail.includes('@')) {
     console.log('  ⚠️ Pas d\'email client, confirmation non envoyée');
@@ -137,7 +160,7 @@ async function sendBookingConfirmation(booking, salon, cancelUrl, receiptUrl) {
       from: `${fromName} <${fromEmail}>`,
       to: [clientEmail], // Resend expects an array for multiple recipients, or string for one. Array is safer.
       subject: `✅ RDV confirmé — ${booking.serviceName} le ${formatDateFR(booking.date)} à ${booking.time}`,
-      html: buildConfirmationEmail(booking, salon, cancelUrl, receiptUrl),
+      html: buildConfirmationEmail(booking, salon, cancelUrl, receiptUrl, loyalty),
     });
 
     if (error) {

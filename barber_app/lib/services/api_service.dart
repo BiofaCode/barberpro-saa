@@ -603,6 +603,26 @@ class ApiService {
     return [];
   }
 
+  // ---- Carte de fidélité ----
+  /// action = 'redeem' (récompense offerte) ou 'adjust' (delta = +1 / -1).
+  /// Renvoie la carte à jour, ou le message d'erreur du serveur.
+  static Future<(Map<String, dynamic>?, String?)> loyaltyAction(String clientId, String action, {int? delta}) async {
+    if (_salonId == null) return (null, 'Non connecté');
+    try {
+      final res = await _post(
+        Uri.parse('$_url/api/pro/salon/$_salonId/clients/$clientId/loyalty/$action'),
+        headers: _authHeaders,
+        body: jsonEncode(delta == null ? {} : {'delta': delta}),
+      );
+      final data = jsonDecode(res.body);
+      if (data['success'] == true) return (Map<String, dynamic>.from(data['data']), null);
+      return (null, (data['error'] as String?) ?? 'Erreur');
+    } catch (e) {
+      debugPrint('API Error (loyaltyAction): $e');
+    }
+    return (null, 'Erreur réseau');
+  }
+
   // ---- Mes employés ----
   static Future<List<Map<String, dynamic>>> getMyEmployees() async {
     if (_salonId == null) return [];
