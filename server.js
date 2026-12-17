@@ -4064,7 +4064,51 @@ route('POST', '/api/salon/:slug/my-bookings', async (req, res, params) => {
     const bookings = await db.findBookings({ salon: salon._id, clientEmail: email });
     bookings.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
 
-    json(res, 200, { success: true, data: bookings });
+    // Only what the « Mes rendez-vous » list shows (no internal notes, Stripe ids…).
+    const data = bookings.map(({ _id, status, date, time, duration, serviceName, serviceIcon, employeeName, price }) =>
+        ({ _id, status, date, time, duration, serviceName, serviceIcon, employeeName, price }));
+    // The OTP is single-use: this short-lived pass lets the client cancel and
+    // refresh the list without asking for a new code.
+    json(res, 200, { success: true, data, clientToken: createClientBookingsToken(email, salon._id) });
+});
+
+// « Mes rendez-vous » pass: email + salon, signed, valid 1 hour. Two parts
+// (not a JWT) so it can never be mistaken for a pro/admin token by verifyToken.
+const CLIENT_BOOKINGS_TTL = 60 * 60 * 1000;
+function clientBookingsSig(payload) {
+    return crypto.createHmac('sha256', JWT_SECRET).update('client-bookings:' + payload).digest('base64url');
+}
+function createClientBookingsToken(email, salonId) {
+    const payload = Buffer.from(JSON.stringify({ email, salonId: String(salonId), exp: Date.now() + CLIENT_BOOKINGS_TTL })).toString('base64url');
+    return `${payload}.${clientBookingsSig(payload)}`;
+}
+function verifyClientBookingsToken(token) {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 2 || !safeEqual(clientBookingsSig(parts[0]), parts[1])) return null;
+    try {
+        const data = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
+        if (!data.exp || Date.now() > data.exp || !data.email || !data.salonId) return null;
+        return data;
+    } catch { return null; }
+}
+function clientBookingsAuth(req) {
+    const h = req.headers['x-client-token'] || '';
+    return verifyClientBookingsToken(h);
+}
+
+// Client: refresh « Mes rendez-vous » with the pass (after a cancellation).
+route('GET', '/api/salon/:slug/my-bookings', async (req, res, params) => {
+    const salon = await db.findSalonBySlug(params.slug);
+    if (!salon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
+    const pass = clientBookingsAuth(req);
+    if (!pass || pass.salonId !== String(salon._id)) {
+        return json(res, 401, { success: false, error: 'Session expirée, veuillez redemander un code.' });
+    }
+    const bookings = await db.findBookings({ salon: salon._id, clientEmail: pass.email });
+    bookings.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    const data = bookings.map(({ _id, status, date, time, duration, serviceName, serviceIcon, employeeName, price }) =>
+        ({ _id, status, date, time, duration, serviceName, serviceIcon, employeeName, price }));
+    json(res, 200, { success: true, data });
 });
 
 // Client: cancel a booking (requires cancelToken to prevent IDOR)
@@ -4077,24 +4121,39 @@ route('PUT', '/api/salon/:slug/bookings/:bookingId/cancel', async (req, res, par
         return json(res, 404, { success: false, error: 'RDV non trouvé' });
     }
 
-    // Validate cancelToken to prevent unauthorized cancellation (IDOR)
+    // Who may cancel (IDOR): the holder of the booking's cancelToken (email
+    // link), or a client signed in to « Mes rendez-vous » with the email code
+    // for this salon, for one of their own bookings.
     const url = new URL(req.url, 'http://localhost');
     const body = await parseBody(req);
     const providedToken = url.searchParams.get('token') || body.token;
-    if (!providedToken || !booking.cancelToken || !safeEqual(providedToken, booking.cancelToken)) {
-        return json(res, 403, { success: false, error: 'Token d\'annulation invalide' });
+    const byToken = !!providedToken && !!booking.cancelToken && safeEqual(providedToken, booking.cancelToken);
+    const pass = clientBookingsAuth(req);
+    const byPass = !!pass && pass.salonId === String(salon._id)
+        && String(booking.clientEmail || '').trim().toLowerCase() === pass.email;
+    if (!byToken && !byPass) {
+        return json(res, 403, { success: false, error: pass
+            ? 'Ce rendez-vous ne correspond pas à votre adresse email.'
+            : 'Votre session a expiré. Redemandez un code pour annuler.' });
     }
 
     if (booking.status === 'cancelled') {
-        return json(res, 400, { success: false, error: 'Ce RDV est déjà annulé' });
+        return json(res, 400, { success: false, error: 'Ce rendez-vous est déjà annulé.' });
     }
-    if (booking.status === 'completed') {
-        return json(res, 400, { success: false, error: 'Ce RDV est déjà terminé' });
+    if (booking.status === 'completed' || booking.status === 'no_show') {
+        return json(res, 400, { success: false, error: 'Ce rendez-vous est déjà passé.' });
+    }
+    // Server runs in Europe/Zurich (TZ set at boot): local date + time = salon time.
+    if (new Date(`${booking.date}T${booking.time || '00:00'}:00`) < new Date()) {
+        return json(res, 400, { success: false, error: 'Ce rendez-vous est déjà passé. Contactez le salon.' });
     }
 
-    const updated = await db.updateBooking(params.bookingId, { status: 'cancelled', cancelledBy: 'client', cancelledAt: new Date().toISOString() });
+    await db.updateBooking(params.bookingId, { status: 'cancelled', cancelledBy: 'client', cancelledAt: new Date().toISOString() });
     console.log(`  ❌ RDV annulé par client: ${booking.clientName} - ${booking.serviceName} @ ${booking.date}`);
-    json(res, 200, { success: true, data: updated });
+    json(res, 200, { success: true });
+
+    // Confirmation to the client, like the cancel link in the email.
+    if (booking.clientEmail) sendCancellationConfirmation(booking, salon);
 
     // ---- Non-blocking: alert the salon that a client cancelled ----
     // Web Push (pro portal)

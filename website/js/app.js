@@ -1198,7 +1198,7 @@ function showToast(msg, type = 'info') {
   const borderColor = type === 'error' ? 'var(--color-error)' : 'var(--color-success)';
   const icon = type === 'error' ? '❌' : '✅';
   const displayMsg = msg.startsWith('🔔') ? msg : `${icon} ${msg}`;
-  t.style.cssText = `position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--color-bg-elevated);color:var(--color-text-primary);padding:0.8rem 1.5rem;border-radius:var(--radius-md);border:1px solid ${borderColor};box-shadow:var(--shadow-lg);z-index:9999;animation:fadeInUp 0.3s ease-out;font-size:0.95rem;white-space:nowrap;font-weight:500;`;
+  t.style.cssText = `position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--color-bg-elevated);color:var(--color-text-primary);padding:0.8rem 1.5rem;border-radius:var(--radius-md);border:1px solid ${borderColor};box-shadow:var(--shadow-lg);z-index:9999;animation:fadeInUp 0.3s ease-out;font-size:0.95rem;max-width:calc(100vw - 32px);width:max-content;text-align:center;font-weight:500;`;
   t.innerHTML = displayMsg; document.body.appendChild(t);
   setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.3s ease'; setTimeout(() => t.remove(), 300); }, 4000);
 }
@@ -1286,6 +1286,9 @@ async function requestMyBookingsOtp() {
   }
 }
 
+// « Mes rendez-vous » session after the email code: { email, token }.
+let mbSession = null;
+
 async function verifyMyBookingsOtp() {
   const email = document.getElementById('mbEmail').value.trim();
   const code = document.getElementById('mbOtp').value.trim();
@@ -1318,7 +1321,9 @@ async function verifyMyBookingsOtp() {
       return;
     }
 
-    // Success: render bookings list
+    // Success: render bookings list. The code is single-use: keep the pass
+    // the server gives to cancel and refresh without a new code.
+    mbSession = { email, token: data.clientToken || null };
     document.getElementById('mbOtpView').style.display = 'none';
     renderMyBookings(email, data.data);
   } catch (err) {
@@ -1373,29 +1378,51 @@ function renderMyBookings(email, bookings) {
         
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.05)">
           <div style="font-weight:700">${b.price} CHF</div>
-          ${canCancel ? `<button class="btn btn-sm" style="background:transparent; border:1px solid var(--color-error); color:var(--color-error); padding:6px 12px; font-size:0.8rem" onclick="cancelBooking('${b._id}')">Annuler</button>` : ''}
+          ${canCancel ? `<button class="btn btn-sm" style="background:transparent; border:1px solid var(--color-error); color:var(--color-error); padding:6px 12px; font-size:0.8rem" onclick="cancelBooking('${b._id}', this)">Annuler</button>` : ''}
         </div>
       </div>
     `;
   }).join('');
 }
 
-async function cancelBooking(id) {
+async function cancelBooking(id, btn) {
   if (!confirm('Êtes-vous sûr de vouloir annuler ce rendez-vous ?')) return;
+  if (!mbSession || !mbSession.token) {
+    showToast('Session expirée : redemandez un code pour annuler.', 'error');
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Annulation…'; }
 
   try {
-    const res = await fetch(`/api/salon/${window.SALON_SLUG}/bookings/${id}/cancel`, { method: 'PUT' });
-    const data = await res.json();
+    const res = await fetch(`/api/salon/${window.SALON_SLUG}/bookings/${encodeURIComponent(id)}/cancel`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Client-Token': mbSession.token },
+      body: '{}'
+    });
+    const data = await res.json().catch(() => ({}));
 
     if (data.success) {
-      showToast('Rendez-vous annulé avec succès', 'success');
-      verifyMyBookingsOtp(); // Refresh the list using current email/code
+      showToast('Rendez-vous annulé. Le créneau est libéré.', 'success');
+      await refreshMyBookings();
     } else {
+      if (btn) { btn.disabled = false; btn.textContent = 'Annuler'; }
       showToast(data.error || 'Erreur lors de l\'annulation', 'error');
     }
   } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = 'Annuler'; }
     showToast('Erreur de connexion', 'error');
   }
+}
+
+async function refreshMyBookings() {
+  if (!mbSession || !mbSession.token) return;
+  try {
+    const res = await fetch(`/api/salon/${window.SALON_SLUG}/my-bookings`, {
+      headers: { 'X-Client-Token': mbSession.token }
+    });
+    const data = await res.json();
+    if (data.success) renderMyBookings(mbSession.email, data.data);
+  } catch (e) { /* the toast already confirmed the cancellation */ }
 }
 
 /* ============================================
