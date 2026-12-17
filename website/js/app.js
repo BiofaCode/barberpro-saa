@@ -674,6 +674,9 @@ function initBookingModal() {
     bmState.month--; if (bmState.month < 0) { bmState.month = 11; bmState.year--; } renderBmCalendar();
   });
   document.getElementById('bmCalNext').addEventListener('click', () => {
+    // Pas de mois entièrement au-delà de la limite de réservation du salon.
+    const last = SALON_DATA?.lastBookableDate;
+    if (last && new Date(bmState.year, bmState.month + 1, 1) > new Date(`${last}T12:00:00`)) return;
     bmState.month++; if (bmState.month > 11) { bmState.month = 0; bmState.year++; } renderBmCalendar();
   });
   document.getElementById('bookingModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeBooking(); });
@@ -764,8 +767,23 @@ function isDateClosed(date) {
   return closedDates.some(cd => dateStr >= cd.start && dateStr <= cd.end);
 }
 
+// Ouverture exceptionnelle (portail / app) : cette date est ouverte avec ses
+// propres horaires, même si ce jour de la semaine est fermé d'habitude.
+function openDateOf(date) {
+  const dateStr = localDateStr(date);
+  return (SALON_DATA?.openDates || []).find(od => od && od.date === dateStr) || null;
+}
+
+// Au-delà de la limite choisie par le salon (Réglages → réserver jusqu'à …).
+function isBeyondLimit(date) {
+  const last = SALON_DATA?.lastBookableDate;
+  return !!last && localDateStr(date) > last;
+}
+
 function isDayClosed(date) {
   if (isDateClosed(date)) return true;
+  if (isBeyondLimit(date)) return true;
+  if (openDateOf(date)) return false;
   const dayName = DAY_MAP[date.getDay()];
 
   if (bmState.employee && bmState.employee.id) {
@@ -789,6 +807,8 @@ function normalizeHours(h) {
 }
 
 function getOpenHours(date) {
+  const od = openDateOf(date);
+  if (od) return normalizeHours(od);
   const dayName = DAY_MAP[date.getDay()];
 
   if (bmState.employee && bmState.employee.id) {
@@ -827,6 +847,23 @@ function renderBmCalendar() {
     if (date.getTime() === today.getTime()) el.classList.add('today');
     if (bmState.date && date.getTime() === bmState.date.getTime()) el.classList.add('selected');
     grid.appendChild(el);
+  }
+  // Limite de réservation : on l'écrit sous le calendrier (sinon les jours grisés surprennent).
+  const last = SALON_DATA?.lastBookableDate;
+  let note = document.getElementById('bmCalLimit');
+  if (last && !note) {
+    note = document.createElement('p');
+    note.id = 'bmCalLimit';
+    note.style.cssText = 'font-size:.8rem;color:var(--color-text-muted);text-align:center;margin:.6rem 0 0';
+    grid.insertAdjacentElement('afterend', note);
+  }
+  if (note) {
+    note.hidden = !last;
+    if (last) {
+      note.textContent = `Réservations en ligne ouvertes jusqu'au ${new Date(`${last}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.`;
+    }
+    const nextBtn = document.getElementById('bmCalNext');
+    if (nextBtn) nextBtn.disabled = !!last && new Date(bmState.year, bmState.month + 1, 1) > new Date(`${last}T12:00:00`);
   }
 }
 

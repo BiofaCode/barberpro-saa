@@ -82,8 +82,13 @@ class FreeSlots {
 
     int open = 7 * 60, close = 21 * 60; // repli si horaires inconnus
     List<int>? pause; // pause de midi du jour (breakStart / breakEnd)
-    if (salon != null && salon['hours'] is Map) {
-      final h = (salon['hours'] as Map)[_days[day.weekday - 1]];
+    // Ouverture exceptionnelle de cette date (Réglages → Jours spéciaux), sinon l'horaire de la semaine.
+    final opens = salon?['openDates'];
+    final special = opens is List
+        ? opens.whereType<Map>().where((o) => o['date'] == dateStr).toList()
+        : const <Map>[];
+    if (salon != null && (special.isNotEmpty || salon['hours'] is Map)) {
+      final h = special.isNotEmpty ? special.first : (salon['hours'] as Map)[_days[day.weekday - 1]];
       final isOpen = h is Map &&
           (h['open'] == true || (h['open'] is String && (h['open'] as String).isNotEmpty));
       if (!isOpen) return const FreeSlots([], closed: true);

@@ -581,9 +581,23 @@ function pushDate(ymd) {
 // between two bookings (0 = no rule). Defaults keep the historical 30-min grid.
 const SLOT_INTERVALS = [5, 10, 15, 20, 30, 45, 60];
 const MIN_GAPS = [0, 10, 15, 20, 30, 45, 60];
-const BOOKING_DEFAULTS = { slotInterval: 30, minGap: 0 };
+// maxAdvanceDays: how far ahead clients can book online (0 = no limit, the
+// historical behaviour). The salon itself can still book any date in the app.
+const MAX_ADVANCE_DAYS = [0, 7, 14, 21, 30, 45, 60, 90, 120, 180, 365];
+const BOOKING_DEFAULTS = { slotInterval: 30, minGap: 0, maxAdvanceDays: 0 };
 function bookingSettingsOf(salon) {
     return { ...BOOKING_DEFAULTS, ...((salon && salon.bookingSettings) || {}) };
+}
+// Last date clients can book online (YYYY-MM-DD), or null when there is no limit.
+function lastBookableDate(salon, now = new Date()) {
+    const n = Number(bookingSettingsOf(salon).maxAdvanceDays) || 0;
+    if (n <= 0) return null;
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
+    return localDateStr(d);
+}
+function frLongDate(ymd) {
+    const d = new Date(`${ymd}T12:00:00`);
+    return isNaN(d) ? ymd : d.toLocaleDateString('fr-CH', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 // ---- SMS (paid with the salon's prepaid credits) ----
@@ -638,6 +652,38 @@ function dayBreak(h) {
     if (!h || !HHMM.test(h.breakStart || '') || !HHMM.test(h.breakEnd || '')) return null;
     return timeToMinutes(h.breakEnd) > timeToMinutes(h.breakStart) ? { start: h.breakStart, end: h.breakEnd } : null;
 }
+// ---- Exceptional openings (salon.openDates) ----
+// One date open with its own hours although that weekday is normally closed
+// (or open with other hours), without touching the weekly schedule. Stored in
+// the same shape as a day of `hours`: { date, open: true, openTime, closeTime,
+// breakStart?, breakEnd?, reason }. It applies to the whole salon (every staff
+// member). A closed date (closedDates) on the same day still wins.
+function cleanOpenDates(list) {
+    if (!Array.isArray(list) || list.length > 366) return null;
+    const byDate = new Map();
+    for (const od of list) {
+        if (!isPlainObject(od) || !YMD.test(od.date || '')) return null;
+        if (!HHMM.test(od.openTime || '') || !HHMM.test(od.closeTime || '')) return null;
+        const o = timeToMinutes(od.openTime), c = timeToMinutes(od.closeTime);
+        if (c <= o) return null;
+        const e = { date: od.date, open: true, openTime: od.openTime, closeTime: od.closeTime, reason: str(od.reason, 200) };
+        const b = dayBreak(od);
+        if (b && timeToMinutes(b.start) >= o && timeToMinutes(b.end) <= c) { e.breakStart = b.start; e.breakEnd = b.end; }
+        byDate.set(od.date, e); // one opening per date: the last one sent wins
+    }
+    return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+const isClosedDate = (salon, date) => (salon.closedDates || []).some(cd => cd && date >= cd.start && date <= cd.end);
+const openDateOf = (salon, date) => (salon.openDates || []).find(od => od && od.date === date) || null;
+// Day entry that applies on a date: the exceptional opening, else the weekly
+// hours of the staff member / salon. `configured` false = no hours at all.
+function dayHoursOn(salon, staff, date) {
+    const od = openDateOf(salon, date);
+    if (od) return { configured: true, day: od };
+    const hours = hoursFor(salon, staff);
+    if (!hours) return { configured: false, day: null };
+    return { configured: true, day: hours[WEEKDAYS_FR[new Date(`${date}T12:00:00`).getDay()]] };
+}
 // Saving hours: a day sent WITHOUT break keys keeps its current break (apps
 // installed before the break existed would otherwise wipe it on every save).
 // breakStart: null (or '') removes it; an invalid break is dropped.
@@ -663,9 +709,8 @@ function hoursFor(salon, staff) {
 // The staff member's own hours win, else the salon's. No hours configured at
 // all → nothing enforced (the page then offers 09:00-19:00 anyway).
 function openingHoursError(salon, staff, date, time, duration) {
-    const hours = hoursFor(salon, staff);
-    if (!hours) return null;
-    const day = hours[WEEKDAYS_FR[new Date(`${date}T12:00:00`).getDay()]];
+    const { configured, day } = dayHoursOn(salon, staff, date);
+    if (!configured) return null;
     const w = dayWindow(day);
     if (!w) return 'closed';
     const start = timeToMinutes(time);
@@ -677,6 +722,8 @@ function openingHoursError(salon, staff, date, time, duration) {
 // Checks shared by the public booking routes, run once the service duration is
 // known: past time today, unknown staff member, weekday closed, outside hours.
 async function publicSlotError(salon, body, duration) {
+    const last = lastBookableDate(salon);
+    if (last && body.date > last) return `Les réservations en ligne sont ouvertes jusqu'au ${frLongDate(last)}`;
     const now = new Date();
     if (body.date === localDateStr(now) && timeToMinutes(body.time) < now.getHours() * 60 + now.getMinutes()) {
         return 'Impossible de réserver dans le passé';
@@ -702,10 +749,9 @@ async function publicSlotError(salon, body, duration) {
 const { computeSlots } = require('./website/js/slots.js');
 async function daySlots(salon, { date, duration, employeeId = null, staff = null, excludeId = null, nowMin }) {
     if (!YMD.test(date || '')) return { closed: true, slots: [], others: [] };
-    if ((salon.closedDates || []).some(cd => cd && date >= cd.start && date <= cd.end)) return { closed: true, slots: [], others: [] };
-    const hours = hoursFor(salon, staff);
-    const day = hours ? hours[WEEKDAYS_FR[new Date(`${date}T12:00:00`).getDay()]] : null;
-    const win = hours ? dayWindow(day) : { open: '09:00', close: '19:00' };
+    if (isClosedDate(salon, date)) return { closed: true, slots: [], others: [] };
+    const { configured, day } = dayHoursOn(salon, staff, date);
+    const win = configured ? dayWindow(day) : { open: '09:00', close: '19:00' };
     if (!win) return { closed: true, slots: [], others: [] };
 
     const sameStaff = other => !employeeId || !other || String(other) === String(employeeId);
@@ -1455,6 +1501,11 @@ route('PUT', '/api/pro/salon/:salonId', async (req, res, params) => {
         if (!closedDates) return json(res, 400, { success: false, error: 'Dates de fermeture invalides' });
         updates.closedDates = closedDates;
     }
+    if (body.openDates !== undefined) {
+        const openDates = cleanOpenDates(body.openDates);
+        if (!openDates) return json(res, 400, { success: false, error: 'Ouvertures exceptionnelles invalides' });
+        updates.openDates = openDates;
+    }
     if (body.category !== undefined) updates.category = body.category;
     if (body.bookingSettings && typeof body.bookingSettings === 'object') {
         const cur = bookingSettingsOf(salon);
@@ -1466,6 +1517,10 @@ route('PUT', '/api/pro/salon/:salonId', async (req, res, params) => {
         if ('minGap' in bs) {
             if (!MIN_GAPS.includes(Number(bs.minGap))) return json(res, 400, { success: false, error: 'Trou minimum invalide' });
             cur.minGap = Number(bs.minGap);
+        }
+        if ('maxAdvanceDays' in bs) {
+            if (!MAX_ADVANCE_DAYS.includes(Number(bs.maxAdvanceDays))) return json(res, 400, { success: false, error: 'Limite de réservation invalide' });
+            cur.maxAdvanceDays = Number(bs.maxAdvanceDays);
         }
         updates.bookingSettings = cur;
     }
@@ -1484,6 +1539,19 @@ route('PUT', '/api/pro/salon/:salonId/closed-dates', async (req, res, params) =>
     const closedDates = cleanClosedDates(Array.isArray(body) ? body : body.closedDates);
     if (!closedDates) return json(res, 400, { success: false, error: 'Dates de fermeture invalides' });
     const updated = await db.updateSalon(params.salonId, { closedDates });
+    json(res, 200, { success: true, data: proSalon(updated) });
+});
+
+// Exceptional openings (portal "Ouvertures exceptionnelles" / app): body = the full list.
+route('PUT', '/api/pro/salon/:salonId/open-dates', async (req, res, params) => {
+    const user = verifySalonAccess(req, params.salonId);
+    if (!user || user.role === 'employee') return json(res, 403, { success: false, error: 'Accès refusé' });
+    const salon = await db.findSalonById(params.salonId);
+    if (!salon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
+    const body = await parseBody(req);
+    const openDates = cleanOpenDates(Array.isArray(body) ? body : body.openDates);
+    if (!openDates) return json(res, 400, { success: false, error: 'Ouvertures exceptionnelles invalides (date, heure d\'ouverture et de fermeture)' });
+    const updated = await db.updateSalon(params.salonId, { openDates });
     json(res, 200, { success: true, data: proSalon(updated) });
 });
 
@@ -4094,7 +4162,10 @@ route('GET', '/api/salon/:slug', async (req, res, params) => {
             services: (salon.services || []).filter(s => s.active),
             hours: salon.hours,
             closedDates: salon.closedDates || [],
+            // Only upcoming openings: the page needs nothing else.
+            openDates: (salon.openDates || []).filter(od => od && od.date >= localDateStr()),
             bookingSettings: bookingSettingsOf(salon),
+            lastBookableDate: lastBookableDate(salon),
             testimonials: salon.testimonials || [],
             employees: staff,
             rating: salon.rating, reviewCount: salon.reviewCount,
@@ -4114,6 +4185,11 @@ route('GET', '/api/salon/:slug/available-slots', async (req, res, params) => {
     const date = url.searchParams.get('date');
     const employeeId = url.searchParams.get('employeeId') || null;
     if (!date) return json(res, 400, { success: false, error: 'date requis' });
+    // Beyond the salon's booking limit: nothing to offer (the server refuses the booking too).
+    const last = lastBookableDate(salon);
+    if (last && date > last) {
+        return json(res, 200, { success: true, data: { takenSlots: [], blockedSlots: [], slots: [], closed: true, tooFar: true, lastBookableDate: last } });
+    }
 
     // Same filter as hasConflict (what the server will accept when booking):
     // no staff chosen → every booking counts; else that person's + unassigned ones.
@@ -4131,8 +4207,7 @@ route('GET', '/api/salon/:slug/available-slots', async (req, res, params) => {
     // Daily break (lunch) of the chosen staff member, else of the salon.
     let staff = null;
     if (employeeId) staff = (await bookableStaff(salon)).find(s => String(s._id) === employeeId) || null;
-    const hours = hoursFor(salon, staff);
-    const brk = hours && /^\d{4}-\d{2}-\d{2}$/.test(date) ? dayBreak(hours[WEEKDAYS_FR[new Date(`${date}T12:00:00`).getDay()]]) : null;
+    const brk = /^\d{4}-\d{2}-\d{2}$/.test(date) ? dayBreak(dayHoursOn(salon, staff, date).day) : null;
     if (brk) blocked.push({ start: brk.start, duration: timeToMinutes(brk.end) - timeToMinutes(brk.start), reason: 'Pause' });
 
     const data = { takenSlots: taken, blockedSlots: blocked };
@@ -4187,7 +4262,7 @@ route('POST', '/api/salon/:slug/book', async (req, res, params) => {
     if (body.date < localDateStr()) {
         return json(res, 400, { success: false, error: 'Impossible de réserver dans le passé' });
     }
-    if ((salon.closedDates || []).some(cd => cd && body.date >= cd.start && body.date <= cd.end)) {
+    if (isClosedDate(salon, body.date)) {
         return json(res, 400, { success: false, error: 'Le salon est fermé ce jour-là' });
     }
 
@@ -4299,7 +4374,7 @@ route('POST', '/api/salon/:slug/payment/checkout', async (req, res, params) => {
     if (body.date < localDateStr()) {
         return json(res, 400, { success: false, error: 'Impossible de réserver dans le passé' });
     }
-    if ((salon.closedDates || []).some(cd => cd && body.date >= cd.start && body.date <= cd.end)) {
+    if (isClosedDate(salon, body.date)) {
         return json(res, 400, { success: false, error: 'Le salon est fermé ce jour-là' });
     }
     const duration = service.duration || 30;
@@ -5063,7 +5138,7 @@ async function start() {
 
 // Export for testing
 if (process.env.NODE_ENV === 'test') {
-    module.exports = { server, db, createToken, verifyToken, _test: { publicReviewName, loyaltyCard, loyaltySettingsOf, loyaltySig, applePassAuth, walletRefresh, revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots } };
+    module.exports = { server, db, createToken, verifyToken, _test: { publicReviewName, loyaltyCard, loyaltySettingsOf, loyaltySig, applePassAuth, walletRefresh, revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots, cleanOpenDates, lastBookableDate } };
 } else {
     start();
 }

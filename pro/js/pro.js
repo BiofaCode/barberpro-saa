@@ -3087,6 +3087,13 @@ async function loadSettings() {
                         </select>
                         <p style="font-size:.8rem;color:var(--text-muted);margin-top:6px">Ex. 30 minutes : si une coupe finit à 9h45, le client peut réserver à 9h45 ou à partir de 10h15, mais pas à 10h (15 minutes perdues).</p>
                     </div>
+                    <div class="form-group">
+                        <label class="form-label">Les clients peuvent réserver en ligne jusqu'à</label>
+                        <select class="form-input form-input-full" id="bsMaxAdvance">
+                            ${MAX_ADVANCE_OPTIONS.map(([v, label]) => `<option value="${esc(v)}" ${(salon.bookingSettings?.maxAdvanceDays || 0) === v ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+                        </select>
+                        <p style="font-size:.8rem;color:var(--text-muted);margin-top:6px">Ex. 2 mois : personne ne peut prendre un rendez-vous dans 3 mois, vous gardez la main si vous prenez des vacances. Vous pouvez toujours ajouter un rendez-vous plus loin vous-même.</p>
+                    </div>
                     <button class="btn btn-primary" onclick="saveBookingSettings()">Enregistrer</button>
                 </div>
             </div>
@@ -3112,6 +3119,46 @@ async function loadSettings() {
                         <button class="btn btn-primary btn-sm" onclick="addClosedDate()" style="white-space:nowrap;flex-shrink:0">+ Ajouter</button>
                     </div>
                     <div id="closedDatesList">${renderClosedDates(salon.closedDates || [])}</div>
+                </div>
+            </div>
+
+            <!-- OUVERTURES EXCEPTIONNELLES -->
+            <div class="card" style="margin-bottom:20px">
+                <div class="card-header"><h3>📆 Ouvertures exceptionnelles</h3></div>
+                <div class="card-body">
+                    <p style="font-size:.85rem;color:var(--text-sec);margin-bottom:12px">Ouvrez un jour précis où vous êtes fermé d'habitude (ex. un lundi avant les fêtes). Seule cette date est ouverte : vos horaires de la semaine ne changent pas.</p>
+                    <div class="form-group">
+                        <label class="form-label">Date</label>
+                        <input type="date" class="form-input form-input-full" id="openDateDate">
+                    </div>
+                    <div style="display:flex;gap:10px">
+                        <div class="form-group" style="flex:1">
+                            <label class="form-label">Ouverture</label>
+                            <input type="time" class="form-input form-input-full" id="openDateOpen" value="09:00">
+                        </div>
+                        <div class="form-group" style="flex:1">
+                            <label class="form-label">Fermeture</label>
+                            <input type="time" class="form-input form-input-full" id="openDateClose" value="18:00">
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:10px">
+                        <div class="form-group" style="flex:1">
+                            <label class="form-label">Pause : début (optionnel)</label>
+                            <input type="time" class="form-input form-input-full" id="openDateBreakStart">
+                        </div>
+                        <div class="form-group" style="flex:1">
+                            <label class="form-label">Pause : fin</label>
+                            <input type="time" class="form-input form-input-full" id="openDateBreakEnd">
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:10px;align-items:flex-end;margin-bottom:16px">
+                        <div class="form-group" style="flex:1;margin-bottom:0">
+                            <label class="form-label">Motif (optionnel)</label>
+                            <input class="form-input form-input-full" id="openDateReason" placeholder="Avant Noël...">
+                        </div>
+                        <button class="btn btn-primary btn-sm" onclick="addOpenDate()" style="white-space:nowrap;flex-shrink:0">+ Ajouter</button>
+                    </div>
+                    <div id="openDatesList">${renderOpenDates(salon.openDates || [])}</div>
                 </div>
             </div>
 
@@ -3532,10 +3579,18 @@ async function saveHours() {
     } catch (e) { showToast('Erreur de connexion', 'error'); }
 }
 
+// Limite de réservation en ligne (bookingSettings.maxAdvanceDays, 0 = sans limite).
+const MAX_ADVANCE_OPTIONS = [
+    [0, 'Sans limite'], [7, '1 semaine à l\'avance'], [14, '2 semaines à l\'avance'], [21, '3 semaines à l\'avance'],
+    [30, '1 mois à l\'avance'], [45, '6 semaines à l\'avance'], [60, '2 mois à l\'avance'], [90, '3 mois à l\'avance'],
+    [120, '4 mois à l\'avance'], [180, '6 mois à l\'avance'], [365, '1 an à l\'avance'],
+];
+
 async function saveBookingSettings() {
     const bookingSettings = {
         slotInterval: Number(document.getElementById('bsSlotInterval').value),
         minGap: Number(document.getElementById('bsMinGap').value),
+        maxAdvanceDays: Number(document.getElementById('bsMaxAdvance').value),
     };
     try {
         const res = await apiFetch(`${API}/api/pro/salon/${salonId}`, {
@@ -3616,6 +3671,74 @@ async function removeClosedDate(idx) {
             showToast('Fermeture supprimée');
         }
     } catch (e) { showToast('Erreur de connexion', 'error'); }
+}
+
+// ---- Ouvertures exceptionnelles (salon.openDates) ----
+function renderOpenDates(dates) {
+    if (!dates || dates.length === 0) {
+        return '<div style="font-size:.85rem;color:var(--text-muted);padding:12px;text-align:center">Aucune ouverture exceptionnelle programmée</div>';
+    }
+    const today = localYMD(new Date());
+    return dates.map((d, i) => {
+        const label = new Date(`${d.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+        const isPast = d.date < today;
+        const pause = d.breakStart && d.breakEnd ? ` · pause ${esc(d.breakStart)}–${esc(d.breakEnd)}` : '';
+        return `
+            <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);${isPast ? 'opacity:.5' : ''}">
+                <span style="font-size:1.2rem">📆</span>
+                <div style="flex:1">
+                    <div style="font-weight:600;font-size:.88rem">${esc(label)} · ${esc(d.openTime)}–${esc(d.closeTime)}${pause}</div>
+                    <div style="font-size:.8rem;color:var(--text-muted)">${esc(d.reason || 'Ouverture exceptionnelle')}</div>
+                </div>
+                ${isPast ? '<span class="badge" style="background:var(--bg-alt);color:var(--text-muted);font-size:.7rem">Passé</span>' : '<span class="badge badge-pending" style="font-size:.7rem">À venir</span>'}
+                <button class="btn btn-danger btn-sm" onclick="removeOpenDate(${i})">🗑</button>
+            </div>
+        `;
+    }).join('');
+}
+
+async function saveOpenDates(list, okMsg) {
+    try {
+        const res = await apiFetch(`${API}/api/pro/salon/${salonId}/open-dates`, {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(list)
+        });
+        const data = await res.json();
+        if (data.success) {
+            currentSalon = data.data;
+            document.getElementById('openDatesList').innerHTML = renderOpenDates(currentSalon.openDates || []);
+            showToast(okMsg);
+            return true;
+        }
+        showToast(data.error || 'Erreur', 'error');
+    } catch (e) { showToast('Erreur de connexion', 'error'); }
+    return false;
+}
+
+async function addOpenDate() {
+    const date = document.getElementById('openDateDate').value;
+    const openTime = document.getElementById('openDateOpen').value;
+    const closeTime = document.getElementById('openDateClose').value;
+    const breakStart = document.getElementById('openDateBreakStart').value;
+    const breakEnd = document.getElementById('openDateBreakEnd').value;
+    const reason = document.getElementById('openDateReason').value.trim();
+    if (!date) { showToast('Choisissez la date', 'error'); return; }
+    if (!openTime || !closeTime || closeTime <= openTime) { showToast('L\'heure de fermeture doit être après l\'ouverture', 'error'); return; }
+    if ((breakStart || breakEnd) && !(breakStart && breakEnd && breakEnd > breakStart && breakStart >= openTime && breakEnd <= closeTime)) {
+        showToast('Pause invalide : elle doit être comprise dans les horaires', 'error'); return;
+    }
+    const entry = { date, openTime, closeTime, reason, ...(breakStart && breakEnd ? { breakStart, breakEnd } : {}) };
+    const list = [...(currentSalon.openDates || []).filter(d => d.date !== date), entry];
+    const inHolidays = (currentSalon.closedDates || []).some(c => date >= c.start && date <= c.end);
+    const msg = inHolidays ? 'Ouverture ajoutée, mais cette date est dans vos congés : le salon reste fermé tant que le congé existe' : 'Ouverture ajoutée ✅';
+    if (await saveOpenDates(list, msg)) {
+        ['openDateDate', 'openDateBreakStart', 'openDateBreakEnd', 'openDateReason'].forEach(id => { document.getElementById(id).value = ''; });
+    }
+}
+
+async function removeOpenDate(idx) {
+    const list = (currentSalon.openDates || []).filter((_, i) => i !== idx);
+    await saveOpenDates(list, 'Ouverture supprimée');
 }
 
 // ---- Logo Upload ----
