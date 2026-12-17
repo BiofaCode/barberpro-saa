@@ -66,12 +66,18 @@
     return L > 0.35 ? '#111111' : '#FFFFFF';
   }
 
-  // Statut du jour, d'après les horaires et les fermetures exceptionnelles.
+  // Horaires d'une date : ouverture exceptionnelle, sinon horaire de la semaine.
+  function windowOn(salon, d) {
+    const od = (salon.openDates || []).find(o => o && o.date === ymd(d));
+    return dayWindow(od || (salon.hours && salon.hours[JS_DAY[d.getDay()]]));
+  }
+
+  // Statut du jour, d'après les horaires et les fermetures / ouvertures exceptionnelles.
   function todayStatus(salon, now) {
     now = now || new Date();
     const today = ymd(now);
     const closedToday = (salon.closedDates || []).some(c => c && today >= c.start && today <= c.end);
-    const w = closedToday ? null : dayWindow(salon.hours && salon.hours[JS_DAY[now.getDay()]]);
+    const w = closedToday ? null : windowOn(salon, now);
     const min = now.getHours() * 60 + now.getMinutes();
     const toMin = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
     if (w && min < toMin(w.open)) return { state: 'later', text: `Ouvre aujourd'hui à ${hhmm(w.open)}` };
@@ -81,7 +87,7 @@
       const d = new Date(now); d.setDate(d.getDate() + i);
       const ds = ymd(d);
       if ((salon.closedDates || []).some(c => c && ds >= c.start && ds <= c.end)) continue;
-      const nw = dayWindow(salon.hours && salon.hours[JS_DAY[d.getDay()]]);
+      const nw = windowOn(salon, d);
       if (nw) {
         const when = i === 1 ? 'demain' : DAY_LABEL[JS_DAY[d.getDay()]].toLowerCase();
         return { state: 'closed', text: `Fermé — rouvre ${when} à ${hhmm(nw.open)}` };
@@ -231,9 +237,18 @@
       const limit = ymd(new Date(Date.now() + 60 * 864e5));
       const next = (salon.closedDates || []).filter(c => c && c.end >= today && c.start <= limit)
         .sort((a, b) => a.start.localeCompare(b.start)).slice(0, 3);
+      const opens = (salon.openDates || []).filter(o => o && o.date >= today && o.date <= limit).slice(0, 3);
+      const parts = [];
       if (next.length) {
-        closedEl.textContent = 'Fermeture exceptionnelle : ' + next.map(c =>
-          c.start === c.end ? `le ${dmy(c.start)}` : `du ${dmy(c.start)} au ${dmy(c.end)}`).join(' ; ') + '.';
+        parts.push('Fermeture exceptionnelle : ' + next.map(c =>
+          c.start === c.end ? `le ${dmy(c.start)}` : `du ${dmy(c.start)} au ${dmy(c.end)}`).join(' ; ') + '.');
+      }
+      if (opens.length) {
+        parts.push('Ouverture exceptionnelle : ' + opens.map(o =>
+          `le ${dmy(o.date)} de ${hhmm(o.openTime)} à ${hhmm(o.closeTime)}`).join(' ; ') + '.');
+      }
+      if (parts.length) {
+        closedEl.textContent = parts.join(' ');
         closedEl.hidden = false;
       }
     }

@@ -11,6 +11,7 @@ import 'admin_salons_screen.dart';
 import 'employees_screen.dart';
 import 'services_screen.dart';
 import 'blocks_screen.dart';
+import 'special_days_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -544,6 +545,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 12),
                       _buildScheduleCard(),
+                      const SizedBox(height: 8),
+                      _buildSpecialDaysTile(),
                       const SizedBox(height: 24),
 
                       // Preferences
@@ -781,6 +784,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Ouvertures exceptionnelles, congés et limite de réservation en ligne.
+  Widget _buildSpecialDaysTile() {
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final opens = (_salon?['openDates'] as List? ?? [])
+        .whereType<Map>()
+        .where((o) => '${o['date']}'.compareTo(today) >= 0)
+        .length;
+    final bs = _salon?['bookingSettings'];
+    final maxDays = bs is Map && bs['maxAdvanceDays'] is num ? (bs['maxAdvanceDays'] as num).toInt() : 0;
+    final limit = kMaxAdvanceOptions
+        .firstWhere((o) => o.key == maxDays, orElse: () => kMaxAdvanceOptions.first)
+        .value;
+    final subtitle = [
+      opens == 0 ? 'Ouvrir un jour exceptionnel, congés' : '$opens ouverture${opens > 1 ? 's' : ''} exceptionnelle${opens > 1 ? 's' : ''}',
+      'Réservation : ${limit.toLowerCase()}',
+    ].join(' · ');
+    return GestureDetector(
+      onTap: () async {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => const SpecialDaysScreen()));
+        if (mounted) _loadSalonData();
+      },
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppTheme.bgCard, borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withAlpha(10)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.event_note_rounded, color: AppTheme.primary, size: 20),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Jours spéciaux & réservation', style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
+                  Text(subtitle, style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
+          ],
+        ),
       ),
     );
   }
