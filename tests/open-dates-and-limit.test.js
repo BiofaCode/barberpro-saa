@@ -179,7 +179,7 @@ describe('limite de réservation à l\'avance', () => {
     test('réglage : valeurs autorisées seulement', async () => {
         const put = bs => request(server).put('/api/pro/salon/s1').set('Authorization', owner).send({ bookingSettings: bs });
         expect((await put({ maxAdvanceDays: 60 })).status).toBe(200);
-        expect(db.updateSalon).toHaveBeenLastCalledWith('s1', { bookingSettings: { slotInterval: 45, minGap: 0, maxAdvanceDays: 60 } });
+        expect(db.updateSalon).toHaveBeenLastCalledWith('s1', { bookingSettings: { slotInterval: 45, minGap: 0, maxAdvanceDays: 60, minCancelHours: 0 } });
         expect((await put({ maxAdvanceDays: 61 })).status).toBe(400);
         expect((await put({ maxAdvanceDays: 0 })).status).toBe(200);
     });

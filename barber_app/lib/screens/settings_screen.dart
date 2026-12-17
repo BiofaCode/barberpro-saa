@@ -800,9 +800,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final limit = kMaxAdvanceOptions
         .firstWhere((o) => o.key == maxDays, orElse: () => kMaxAdvanceOptions.first)
         .value;
+    final cancelH = bs is Map && bs['minCancelHours'] is num ? (bs['minCancelHours'] as num).toInt() : 0;
     final subtitle = [
       opens == 0 ? 'Ouvrir un jour exceptionnel, congés' : '$opens ouverture${opens > 1 ? 's' : ''} exceptionnelle${opens > 1 ? 's' : ''}',
       'Réservation : ${limit.toLowerCase()}',
+      if (cancelH > 0) 'Annulation : $cancelH h avant',
     ].join(' · ');
     return GestureDetector(
       onTap: () async {

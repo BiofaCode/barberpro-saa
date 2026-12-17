@@ -194,6 +194,14 @@
     .btn-cancel:active { transform: scale(0.98); }
     .btn-cancel:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
+    .btn-contact {
+      display: block; width: 100%; text-align: center; padding: 13px 20px;
+      border-radius: 12px; border: 1px solid rgba(255,255,255,.18);
+      color: var(--text); font-weight: 600; font-size: 15px; text-decoration: none;
+      font-family: 'Outfit', sans-serif;
+    }
+    .btn-contact:hover { border-color: rgba(255,255,255,.35); }
+
     .btn-keep {
       display: block;
       width: 100%;
@@ -405,6 +413,19 @@
       </div>
     </div>
 
+    <!-- Too late to cancel online (salon's minimum notice) -->
+    <div id="state-too-late" class="state">
+      <div class="state-body">
+        <span class="state-icon">⏰</span>
+        <p class="state-title">Trop tard pour annuler en ligne</p>
+        <p class="state-desc" id="too-late-message">Le délai d'annulation en ligne est dépassé. Contactez le salon.</p>
+        <div id="too-late-contact" style="display:none;margin-top:18px;flex-direction:column;gap:10px"></div>
+      </div>
+      <div class="card-footer">
+        <p class="footer-text">Kreno — Propulsé par Osmo Digital</p>
+      </div>
+    </div>
+
     <!-- Confirmation form state -->
     <div id="state-confirm" class="state">
       <div class="card-header">
@@ -441,6 +462,8 @@
             <span class="detail-value" id="booking-time">—</span>
           </div>
         </div>
+
+        <p id="cancel-rule" style="display:none;font-size:.85rem;margin:0 0 12px;opacity:.85"></p>
 
         <div class="warning-box">
           <strong>Attention :</strong> Cette action est irréversible. Pour reprendre un rendez-vous, vous devrez en créer un nouveau directement avec le salon.
@@ -503,6 +526,28 @@
     }
 
     let currentToken = null;
+    let currentSalon = null;
+
+    // Phone + WhatsApp buttons so the client can reach the salon right away.
+    function showTooLate(message, salon) {
+      document.getElementById('too-late-message').textContent = message || 'Le délai d\'annulation en ligne est dépassé. Contactez le salon.';
+      const box = document.getElementById('too-late-contact');
+      box.innerHTML = '';
+      const phone = (salon && salon.phone || '').trim();
+      if (phone) {
+        const digits = phone.replace(/[^\d+]/g, '');
+        const intl = digits.startsWith('+') ? digits.slice(1) : digits.startsWith('00') ? digits.slice(2) : digits.startsWith('0') ? '41' + digits.slice(1) : digits;
+        const call = document.createElement('a');
+        call.className = 'btn-contact'; call.href = 'tel:' + digits; call.textContent = '📞 Appeler ' + phone;
+        const wa = document.createElement('a');
+        wa.className = 'btn-contact'; wa.href = 'https://wa.me/' + intl; wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = '💬 Écrire sur WhatsApp';
+        box.append(call, wa);
+        box.style.display = 'flex';
+      } else {
+        box.style.display = 'none';
+      }
+      showState('too-late');
+    }
 
     async function init() {
       const token = window.CANCEL_TOKEN;
@@ -537,6 +582,18 @@
           showState('past');
           return;
         }
+
+        // Inside the salon's minimum cancellation notice: the server says so.
+        if (data.data.canCancel === false) {
+          showTooLate(data.data.cancelBlockedReason, salon);
+          return;
+        }
+        if (salon.minCancelHours > 0) {
+          const rule = document.getElementById('cancel-rule');
+          rule.textContent = `ℹ️ Ce salon accepte les annulations en ligne jusqu'à ${salon.minCancelHours} h avant le rendez-vous.`;
+          rule.style.display = 'block';
+        }
+        currentSalon = salon;
 
         // Populate fields
         document.getElementById('salon-name').textContent = salon.name || 'Salon';
@@ -581,7 +638,9 @@
             rebookCta.style.display = 'block';
           }
         } else {
-          if (data.error && data.error.includes('déjà annulé')) {
+          if (data.tooLate && !(data.error || '').includes('passé')) {
+            showTooLate(data.error, currentSalon);
+          } else if (data.error && data.error.includes('déjà annulé')) {
             showState('already-cancelled');
           } else if (data.error && data.error.includes('passé')) {
             showState('past');

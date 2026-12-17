@@ -113,7 +113,7 @@ function buildConfirmationEmail(booking, salon, cancelUrl, receiptUrl, loyalty =
 
       <!-- Note -->
       <p style="font-size:13px;color:#71717a;margin:20px 0 0;line-height:1.6">
-        Si vous devez modifier votre rendez-vous, veuillez contacter le salon directement.
+        Si vous devez modifier votre rendez-vous, veuillez contacter le salon directement.${Number(salon?.bookingSettings?.minCancelHours) > 0 ? `<br>Annulation en ligne possible jusqu'à ${Number(salon.bookingSettings.minCancelHours)} h avant le rendez-vous.` : ''}
       </p>
 
       <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap">
