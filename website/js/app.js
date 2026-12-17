@@ -948,7 +948,21 @@ async function renderBmTimeSlots() {
   }
 }
 
+// « Annulation en ligne possible jusqu'à 24 h avant » (bookingSettings.minCancelHours).
+function cancelRuleText() {
+  const h = Number(SALON_DATA?.bookingSettings?.minCancelHours) || 0;
+  if (h <= 0) return '';
+  const phone = SALON_DATA?.phone ? ` au ${SALON_DATA.phone}` : '';
+  return `Annulation en ligne possible jusqu'à ${h} h avant le rendez-vous. Passé ce délai, contactez le salon${phone}.`;
+}
+
 function populateConfirmation() {
+  const ruleEl = document.getElementById('bmCancelRule');
+  if (ruleEl) {
+    const rule = cancelRuleText();
+    ruleEl.textContent = rule ? 'ℹ️ ' + rule : '';
+    ruleEl.style.display = rule ? 'block' : 'none';
+  }
   document.getElementById('bmConfService').textContent = bmState.service?.name || '-';
   document.getElementById('bmConfDuration').textContent = bmState.service ? bmState.service.duration + ' min' : '-';
 
@@ -1298,7 +1312,12 @@ function renderMyBookings(email, bookings) {
 
   container.innerHTML = bookings.map(b => {
     const st = statusMap[b.status] || { label: b.status, color: 'gray' };
-    const canCancel = (b.status === 'confirmed' || b.status === 'pending');
+    const active = (b.status === 'confirmed' || b.status === 'pending');
+    // The server says when it's too late (salon's minimum notice, or past).
+    const canCancel = active && b.canCancel !== false;
+    const tooLate = active && b.canCancel === false;
+    const phone = (SALON_DATA?.phone || '').trim();
+    const telHref = phone ? 'tel:' + phone.replace(/[^\d+]/g, '') : '';
 
     // Format date string from YYYY-MM-DD to DD/MM/YYYY
     let dateStr = b.date;
@@ -1323,10 +1342,19 @@ function renderMyBookings(email, bookings) {
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.05)">
           <div style="font-weight:700">${b.price} CHF</div>
           ${canCancel ? `<button class="btn btn-sm" style="background:transparent; border:1px solid var(--color-error); color:var(--color-error); padding:6px 12px; font-size:0.8rem" onclick="cancelBooking('${b._id}', this)">Annuler</button>` : ''}
+          ${tooLate ? `<span style="font-size:0.78rem; color:var(--color-text-secondary); text-align:right">Trop tard pour annuler en ligne${telHref ? `<br><a href="${telHref}" style="color:var(--color-primary)">Appeler le salon</a>` : ''}</span>` : ''}
         </div>
       </div>
     `;
   }).join('');
+
+  const rule = cancelRuleText();
+  if (rule) {
+    const p = document.createElement('p');
+    p.style.cssText = 'font-size:0.82rem; color:var(--color-text-secondary); margin:0 0 4px';
+    p.textContent = 'ℹ️ ' + rule;
+    container.prepend(p);
+  }
 }
 
 async function cancelBooking(id, btn) {
@@ -1351,6 +1379,7 @@ async function cancelBooking(id, btn) {
     } else {
       if (btn) { btn.disabled = false; btn.textContent = 'Annuler'; }
       showToast(data.error || 'Erreur lors de l\'annulation', 'error');
+      if (data.tooLate) refreshMyBookings();
     }
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = 'Annuler'; }

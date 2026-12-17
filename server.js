@@ -584,7 +584,11 @@ const MIN_GAPS = [0, 10, 15, 20, 30, 45, 60];
 // maxAdvanceDays: how far ahead clients can book online (0 = no limit, the
 // historical behaviour). The salon itself can still book any date in the app.
 const MAX_ADVANCE_DAYS = [0, 7, 14, 21, 30, 45, 60, 90, 120, 180, 365];
-const BOOKING_DEFAULTS = { slotInterval: 30, minGap: 0, maxAdvanceDays: 0 };
+// minCancelHours: clients can't cancel online less than N hours before the
+// appointment (0 = until the start time, the historical behaviour). The salon
+// itself can always cancel from the portal or the app.
+const MIN_CANCEL_HOURS = [0, 2, 4, 12, 24, 48];
+const BOOKING_DEFAULTS = { slotInterval: 30, minGap: 0, maxAdvanceDays: 0, minCancelHours: 0 };
 function bookingSettingsOf(salon) {
     return { ...BOOKING_DEFAULTS, ...((salon && salon.bookingSettings) || {}) };
 }
@@ -594,6 +598,18 @@ function lastBookableDate(salon, now = new Date()) {
     if (n <= 0) return null;
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
     return localDateStr(d);
+}
+// Why a client can't cancel this booking online any more, or null if they can.
+// Server runs in Europe/Zurich (TZ set at boot): local date + time = salon time.
+function clientCancelBlock(booking, salon, now = new Date()) {
+    const start = new Date(`${booking.date}T${booking.time || '00:00'}:00`);
+    if (isNaN(start) || start < now) return 'Ce rendez-vous est déjà passé. Contactez le salon.';
+    const h = Number(bookingSettingsOf(salon).minCancelHours) || 0;
+    if (h > 0 && start.getTime() - now.getTime() < h * 3600 * 1000) {
+        const contact = salon && salon.phone ? ` au ${salon.phone}` : '';
+        return `Il est trop tard pour annuler en ligne : ${salon?.name || 'le salon'} accepte les annulations jusqu'à ${h} h avant le rendez-vous. Contactez le salon${contact} (téléphone ou WhatsApp).`;
+    }
+    return null;
 }
 function frLongDate(ymd) {
     const d = new Date(`${ymd}T12:00:00`);
@@ -1521,6 +1537,10 @@ route('PUT', '/api/pro/salon/:salonId', async (req, res, params) => {
         if ('maxAdvanceDays' in bs) {
             if (!MAX_ADVANCE_DAYS.includes(Number(bs.maxAdvanceDays))) return json(res, 400, { success: false, error: 'Limite de réservation invalide' });
             cur.maxAdvanceDays = Number(bs.maxAdvanceDays);
+        }
+        if ('minCancelHours' in bs) {
+            if (!MIN_CANCEL_HOURS.includes(Number(bs.minCancelHours))) return json(res, 400, { success: false, error: "Délai d'annulation invalide" });
+            cur.minCancelHours = Number(bs.minCancelHours);
         }
         updates.bookingSettings = cur;
     }
@@ -4525,7 +4545,8 @@ route('POST', '/api/salon/:slug/my-bookings', async (req, res, params) => {
 
     // Only what the « Mes rendez-vous » list shows (no internal notes, Stripe ids…).
     const data = bookings.map(({ _id, status, date, time, duration, serviceName, serviceIcon, employeeName, price }) =>
-        ({ _id, status, date, time, duration, serviceName, serviceIcon, employeeName, price }));
+        ({ _id, status, date, time, duration, serviceName, serviceIcon, employeeName, price,
+            canCancel: !clientCancelBlock({ date, time }, salon) }));
     // The OTP is single-use: this short-lived pass lets the client cancel and
     // refresh the list without asking for a new code.
     json(res, 200, { success: true, data, clientToken: createClientBookingsToken(email, salon._id) });
@@ -4566,7 +4587,8 @@ route('GET', '/api/salon/:slug/my-bookings', async (req, res, params) => {
     const bookings = await db.findBookings({ salon: salon._id, clientEmail: pass.email });
     bookings.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
     const data = bookings.map(({ _id, status, date, time, duration, serviceName, serviceIcon, employeeName, price }) =>
-        ({ _id, status, date, time, duration, serviceName, serviceIcon, employeeName, price }));
+        ({ _id, status, date, time, duration, serviceName, serviceIcon, employeeName, price,
+            canCancel: !clientCancelBlock({ date, time }, salon) }));
     json(res, 200, { success: true, data });
 });
 
@@ -4602,10 +4624,8 @@ route('PUT', '/api/salon/:slug/bookings/:bookingId/cancel', async (req, res, par
     if (booking.status === 'completed' || booking.status === 'no_show') {
         return json(res, 400, { success: false, error: 'Ce rendez-vous est déjà passé.' });
     }
-    // Server runs in Europe/Zurich (TZ set at boot): local date + time = salon time.
-    if (new Date(`${booking.date}T${booking.time || '00:00'}:00`) < new Date()) {
-        return json(res, 400, { success: false, error: 'Ce rendez-vous est déjà passé. Contactez le salon.' });
-    }
+    const blocked = clientCancelBlock(booking, salon);
+    if (blocked) return json(res, 400, { success: false, error: blocked, tooLate: true });
 
     await db.updateBooking(params.bookingId, { status: 'cancelled', cancelledBy: 'client', cancelledAt: new Date().toISOString() });
     console.log(`  ❌ RDV annulé par client: ${booking.clientName} - ${booking.serviceName} @ ${booking.date}`);
@@ -4703,7 +4723,10 @@ route('GET', '/api/cancel-token/:token', async (req, res, params) => {
     const { _id, status, date, time, duration, clientName, serviceName, serviceIcon, employeeName, price } = booking;
     json(res, 200, { success: true, data: {
         booking: { _id, status, date, time, duration, clientName, serviceName, serviceIcon, employeeName, price },
-        salon: { name: salon.name, slug: salon.slug, address: salon.address || '', phone: salon.phone || '', logo: salon.logo || '', branding: salon.branding || {} },
+        salon: { name: salon.name, slug: salon.slug, address: salon.address || '', phone: salon.phone || '', logo: salon.logo || '', branding: salon.branding || {},
+            minCancelHours: Number(bookingSettingsOf(salon).minCancelHours) || 0 },
+        canCancel: !clientCancelBlock(booking, salon),
+        cancelBlockedReason: clientCancelBlock(booking, salon),
     } });
 });
 
@@ -4718,16 +4741,13 @@ route('POST', '/api/cancel-token/:token', async (req, res, params) => {
         return json(res, 400, { success: false, error: 'Ce rendez-vous est déjà annulé' });
     }
 
-    // Check if date is in the past
-    const bookingDate = new Date(booking.date + 'T' + (booking.time || '00:00') + ':00');
-    if (bookingDate < new Date()) {
-        return json(res, 400, { success: false, error: 'Ce rendez-vous est déjà passé' });
-    }
+    // Past, or inside the salon's minimum cancellation notice.
+    const salon = await db.findSalonById(booking.salon);
+    const blocked = clientCancelBlock(booking, salon);
+    if (blocked) return json(res, 400, { success: false, error: blocked, tooLate: true });
 
     await db.updateBooking(booking._id, { status: 'cancelled', cancelledBy: 'client', cancelledAt: new Date().toISOString() });
     console.log(`  ❌ RDV annulé via lien email: ${booking.clientName} - ${booking.serviceName} @ ${booking.date}`);
-
-    const salon = await db.findSalonById(booking.salon);
 
     // Send cancellation emails (non-blocking)
     if (booking.clientEmail) sendCancellationConfirmation(booking, salon || { name: 'Kreno' });
@@ -5197,7 +5217,7 @@ async function start() {
 
 // Export for testing
 if (process.env.NODE_ENV === 'test') {
-    module.exports = { server, db, createToken, verifyToken, _test: { publicReviewName, loyaltyCard, loyaltySettingsOf, loyaltySig, applePassAuth, walletRefresh, revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots, cleanOpenDates, lastBookableDate } };
+    module.exports = { server, db, createToken, verifyToken, _test: { publicReviewName, loyaltyCard, loyaltySettingsOf, loyaltySig, applePassAuth, walletRefresh, revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots, cleanOpenDates, lastBookableDate, clientCancelBlock } };
 } else {
     start();
 }

@@ -36,13 +36,13 @@ describe('bookingSettings', () => {
     test('owner sets interval and min gap', async () => {
         const res = await put({ bookingSettings: { slotInterval: 15, minGap: 30 } });
         expect(res.status).toBe(200);
-        expect(db.updateSalon).toHaveBeenCalledWith('s1', { bookingSettings: { slotInterval: 15, minGap: 30, maxAdvanceDays: 0 } });
+        expect(db.updateSalon).toHaveBeenCalledWith('s1', { bookingSettings: { slotInterval: 15, minGap: 30, maxAdvanceDays: 0, minCancelHours: 0 } });
     });
 
     test('one field alone keeps the other', async () => {
         db.findSalonById.mockResolvedValue({ _id: 's1', bookingSettings: { slotInterval: 15, minGap: 30 } });
         await put({ bookingSettings: { minGap: 0 } });
-        expect(db.updateSalon).toHaveBeenCalledWith('s1', { bookingSettings: { slotInterval: 15, minGap: 0, maxAdvanceDays: 0 } });
+        expect(db.updateSalon).toHaveBeenCalledWith('s1', { bookingSettings: { slotInterval: 15, minGap: 0, maxAdvanceDays: 0, minCancelHours: 0 } });
     });
 
     test('invalid values are refused', async () => {

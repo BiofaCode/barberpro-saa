@@ -13,6 +13,9 @@ import '../theme/app_theme.dart';
 /// - Limite de réservation (`bookingSettings.maxAdvanceDays`, 0 = sans limite) :
 ///   jusqu'à quand les clients peuvent réserver en ligne. Le salon peut
 ///   toujours placer un rendez-vous plus loin depuis l'app.
+/// - Délai d'annulation (`bookingSettings.minCancelHours`, 0 = aucun) : les
+///   clients ne peuvent plus annuler en ligne moins de N heures avant le RDV.
+///   Le salon peut toujours annuler lui-même.
 class SpecialDaysScreen extends StatefulWidget {
   const SpecialDaysScreen({super.key});
 
@@ -35,6 +38,16 @@ const List<MapEntry<int, String>> kMaxAdvanceOptions = [
   MapEntry(365, '1 an à l\'avance'),
 ];
 
+/// Délai minimum d'annulation en ligne (mêmes valeurs que le portail et le serveur).
+const List<MapEntry<int, String>> kMinCancelOptions = [
+  MapEntry(0, 'Jusqu\'à l\'heure du RDV'),
+  MapEntry(2, 'Jusqu\'à 2 h avant'),
+  MapEntry(4, 'Jusqu\'à 4 h avant'),
+  MapEntry(12, 'Jusqu\'à 12 h avant'),
+  MapEntry(24, 'Jusqu\'à 24 h avant'),
+  MapEntry(48, 'Jusqu\'à 48 h avant'),
+];
+
 String _ymd(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
 String _hm(TimeOfDay t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -55,6 +68,7 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
   List<Map<String, dynamic>> _openDates = [];
   List<Map<String, dynamic>> _closedDates = [];
   int _maxAdvance = 0;
+  int _minCancel = 0;
   bool _saving = false;
 
   @override
@@ -79,6 +93,9 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
     final raw = bs is Map ? bs['maxAdvanceDays'] : null;
     final v = raw is num ? raw.toInt() : int.tryParse('${raw ?? ''}') ?? 0;
     _maxAdvance = kMaxAdvanceOptions.any((o) => o.key == v) ? v : 0;
+    final rawC = bs is Map ? bs['minCancelHours'] : null;
+    final c = rawC is num ? rawC.toInt() : int.tryParse('${rawC ?? ''}') ?? 0;
+    _minCancel = kMinCancelOptions.any((o) => o.key == c) ? c : 0;
   }
 
   Future<bool> _save(Map<String, dynamic> updates, String okMsg) async {
@@ -339,6 +356,34 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
               ),
               Text(
                   'Ex. 2 mois : personne ne peut réserver dans 3 mois. Vous pouvez toujours ajouter un rendez-vous plus loin vous-même.',
+                  style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+            ]),
+          ),
+          _card(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Les clients peuvent annuler en ligne',
+                  style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textSecondary)),
+              DropdownButton<int>(
+                value: _minCancel,
+                isExpanded: true,
+                underline: const SizedBox.shrink(),
+                items: kMinCancelOptions
+                    .map((o) => DropdownMenuItem<int>(
+                          value: o.key,
+                          child: Text(o.value,
+                              style: GoogleFonts.dmSans(fontSize: 15, color: AppTheme.textPrimary)),
+                        ))
+                    .toList(),
+                onChanged: _saving
+                    ? null
+                    : (v) {
+                        if (v == null || v == _minCancel) return;
+                        final label = kMinCancelOptions.firstWhere((o) => o.key == v).value;
+                        _save({'bookingSettings': {'minCancelHours': v}}, '✓ Annulation : ${label.toLowerCase()}');
+                      },
+              ),
+              Text(
+                  'Ex. 24 h : un client ne peut plus annuler la veille pour le lendemain, le site lui demande de vous appeler ou de vous écrire sur WhatsApp. Vous pouvez toujours annuler vous-même.',
                   style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
             ]),
           ),

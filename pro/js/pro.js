@@ -3094,6 +3094,13 @@ async function loadSettings() {
                         </select>
                         <p style="font-size:.8rem;color:var(--text-muted);margin-top:6px">Ex. 2 mois : personne ne peut prendre un rendez-vous dans 3 mois, vous gardez la main si vous prenez des vacances. Vous pouvez toujours ajouter un rendez-vous plus loin vous-même.</p>
                     </div>
+                    <div class="form-group">
+                        <label class="form-label">Les clients peuvent annuler en ligne jusqu'à</label>
+                        <select class="form-input form-input-full" id="bsMinCancel">
+                            ${MIN_CANCEL_OPTIONS.map(([v, label]) => `<option value="${esc(v)}" ${(salon.bookingSettings?.minCancelHours || 0) === v ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+                        </select>
+                        <p style="font-size:.8rem;color:var(--text-muted);margin-top:6px">Ex. 24 h : un client ne peut plus annuler la veille au soir pour le lendemain matin. Le site lui demande alors de vous appeler ou de vous écrire sur WhatsApp. Vous pouvez toujours annuler un rendez-vous vous-même.</p>
+                    </div>
                     <button class="btn btn-primary" onclick="saveBookingSettings()">Enregistrer</button>
                 </div>
             </div>
@@ -3586,11 +3593,18 @@ const MAX_ADVANCE_OPTIONS = [
     [120, '4 mois à l\'avance'], [180, '6 mois à l\'avance'], [365, '1 an à l\'avance'],
 ];
 
+// Délai minimum d'annulation en ligne (bookingSettings.minCancelHours, 0 = jusqu'à l'heure du RDV).
+const MIN_CANCEL_OPTIONS = [
+    [0, 'L\'heure du rendez-vous (aucun délai)'], [2, '2 h avant'], [4, '4 h avant'],
+    [12, '12 h avant'], [24, '24 h avant'], [48, '48 h avant'],
+];
+
 async function saveBookingSettings() {
     const bookingSettings = {
         slotInterval: Number(document.getElementById('bsSlotInterval').value),
         minGap: Number(document.getElementById('bsMinGap').value),
         maxAdvanceDays: Number(document.getElementById('bsMaxAdvance').value),
+        minCancelHours: Number(document.getElementById('bsMinCancel').value),
     };
     try {
         const res = await apiFetch(`${API}/api/pro/salon/${salonId}`, {
