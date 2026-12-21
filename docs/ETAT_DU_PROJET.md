@@ -11,6 +11,21 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
 `claude/beautiful-edison-u9lm2z`, en PR à fusionner. Tests : **230 Jest + 9 Flutter**, verts en CI (GitHub Actions,
 `.github/workflows/tests.yml`, sur chaque PR et push sur `main`).
 
+### Fait le 21 décembre 2026 (branche `claude/project-thread-lmqwq2`) — e-mail d'avis + fidélité dans l'app
+- Retour de Divio : l'e-mail « après la prestation » arrivait au nom d'Osmo et menait à la page d'avis Kreno.
+- **Réglage par salon** `salon.emailSettings = { senderName, replyTo, googleReviewUrl }` (`lib/email-settings.js`),
+  portail pro → Avis clients → « ✉️ E-mail après la prestation » (+ bouton « Envoyer un e-mail de test »).
+  Sans `senderName`, chaque e-mail garde l'expéditeur d'avant (autres salons non touchés).
+- From = « Nom du salon <adresse vérifiée Kreno> » + Reply-To = e-mail du salon. L'adresse du salon passe en From
+  seulement si son domaine est dans `RESEND_VERIFIED_DOMAINS` (domaine vérifié chez Resend). S'applique à la
+  confirmation, au rappel, à l'annulation, au report et à l'e-mail d'avis.
+- `googleReviewUrl` (g.page/r/…/review, search.google.com/local/writereview?placeid=…, ou Place ID) :
+  le bouton devient « Laisser un avis sur Google ». Vide = page d'avis Kreno comme avant.
+- App : section « Carte de fidélité » dans Mon Salon (interrupteur + réglages, mêmes données que le portail,
+  employé en lecture seule). Nécessite un nouveau build TestFlight.
+- Wallet : les cartes déjà ajoutées se mettent aussi à jour quand le salon change les réglages de la carte,
+  quand un RDV passé est saisi ou déplacé (`walletRefreshSalon`, `client.walletAdded`).
+
 ### Fait le 12 décembre 2026 (branche `claude/project-thread-q0eugs`) — carte de fidélité (PR 1)
 - **Désactivée par défaut** (`salon.loyalty.enabled`) : sans activation, rien ne change.
 - Le propriétaire l'active dans le portail pro → Clients → « 🎁 Carte de fidélité » : nombre de

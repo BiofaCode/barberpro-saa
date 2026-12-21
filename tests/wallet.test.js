@@ -191,4 +191,33 @@ describe('Google Wallet', () => {
         expect(patch[1].method).toBe('PATCH');
         expect(db.updateClient).toHaveBeenCalledWith('c1', { walletUpdatedAt: expect.any(Number) });
     });
+
+    test('réglages de la carte changés (ex. 8 visites au lieu de 10) : les cartes ajoutées suivent', async () => {
+        const calls = [];
+        global.fetch = jest.fn(async (url, opts) => {
+            calls.push([url, opts]);
+            if (String(url).includes('oauth2')) return { ok: true, json: async () => ({ access_token: 'tok', expires_in: 3600 }) };
+            return { ok: true, status: 200, json: async () => ({}) };
+        });
+        let current = salon;
+        db.findSalonById.mockImplementation(async () => current);
+        db.updateSalon.mockImplementation(async (id, upd) => { current = { ...current, ...upd }; return current; });
+        db.findClients.mockResolvedValue([{ ...client, walletAdded: true }, { _id: 'c2', salon: 's1', name: 'Sans Wallet' }]);
+        const owner = `Bearer ${require('../server').createToken({ ownerId: 'o1', salonId: 's1', role: 'owner' })}`;
+        const r = await request(server).put('/api/pro/salon/s1/loyalty-settings').set('Authorization', owner).send({ stampsRequired: 8 });
+        expect(r.status).toBe(200);
+        await new Promise(res => setTimeout(res, 80));
+        const patches = calls.filter(([u, o]) => String(u).includes('loyaltyObject') && o.method === 'PATCH');
+        expect(patches).toHaveLength(1);
+        expect(String(patches[0][0])).toContain('kreno_client_c1');
+        expect(JSON.parse(patches[0][1].body).loyaltyPoints.balance.string).toBe('6/8');
+        db.findSalonById.mockReset(); db.updateSalon.mockReset().mockResolvedValue({});
+    });
+
+    test('ajout de la carte : le client est marqué « a une carte Wallet »', async () => {
+        db.findClientById.mockResolvedValue({ ...client, walletUpdatedAt: undefined });
+        const r = await request(server).get(`/api/wallet/google/c1/${loyaltySig('c1')}`);
+        expect(r.status).toBe(302);
+        expect(db.updateClient).toHaveBeenCalledWith('c1', { walletAdded: true });
+    });
 });

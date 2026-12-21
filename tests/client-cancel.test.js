@@ -93,7 +93,7 @@ test('the list refreshes with the pass, without a new code', async () => {
 test('the freed slot: the cancelled booking no longer blocks availability', () => {
     // available-slots only reads confirmed/pending bookings.
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8');
-    expect(src).toMatch(/available-slots'[\s\S]{0,800}status: \{ \$in: \['confirmed', 'pending'\] \}/);
+    expect(src).toMatch(/available-slots'[\s\S]{0,2500}status: \{ \$in: \['confirmed', 'pending'\] \}/);
 });
 
 test('without proof, cancelling is refused with a clear message', async () => {

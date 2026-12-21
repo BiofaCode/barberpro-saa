@@ -24,6 +24,7 @@ const googleWallet = require('./lib/wallet/google');
 const { stampStripPng, iconPng } = require('./lib/wallet/image');
 const { salonSeoHead } = require('./lib/salon-seo');
 const siteThemes = require('./lib/site-themes');
+const emailSettingsLib = require('./lib/email-settings');
 
 // Configure Web Push (VAPID)
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
@@ -482,10 +483,12 @@ async function sendPendingReviewRequests() {
             if (now < twoHoursAfter) continue; // appointment not done + 2h yet
             const salon = await db.findSalonById(booking.salon);
             if (!salon) continue;
-            const reviewUrl = booking.cancelToken
+            // Lien d'avis Google renseigné par le salon → le bouton y mène directement.
+            const googleUrl = emailSettingsLib.emailSettingsOf(salon).googleReviewUrl;
+            const reviewUrl = googleUrl || (booking.cancelToken
                 ? `${baseUrl}/review/${booking._id}?t=${booking.cancelToken}`
-                : `${baseUrl}/review/${booking._id}`;
-            await sendReviewRequestEmail(booking, salon, reviewUrl);
+                : `${baseUrl}/review/${booking._id}`);
+            await sendReviewRequestEmail(booking, salon, reviewUrl, { google: !!googleUrl });
             await db.updateBooking(booking._id, { reviewEmailSent: true });
             sent++;
         }
@@ -2325,8 +2328,11 @@ route('PUT', '/api/pro/salon/:salonId/bookings/:bookingId', async (req, res, par
     const booking = await db.updateBooking(params.bookingId, updates);
     if (!booking) return json(res, 404, { success: false });
     json(res, 200, { success: true, data: booking });
-    // La carte de fidélité dans le Wallet suit le statut (visite faite, absent, annulé).
-    if (updates.status && updates.status !== existing.status) walletRefresh(booking.client || existing.client);
+    // La carte de fidélité dans le Wallet suit le statut (visite faite, absent, annulé)
+    // et la date (un RDV déplacé dans le passé compte comme une visite).
+    if ((updates.status && updates.status !== existing.status) || (updates.date && updates.date !== existing.date)) {
+        walletRefresh(booking.client || existing.client);
+    }
 
     // ---- Non-blocking client notifications ----
     const salon = await db.findSalonById(params.salonId);
@@ -2384,6 +2390,8 @@ route('POST', '/api/pro/salon/:salonId/bookings', async (req, res, params) => {
 
     console.log(`  📅 RDV manuel: ${body.clientName} - ${body.serviceName} @ ${body.date} ${body.time}`);
     json(res, 201, { success: true, data: booking });
+    // Visite saisie après coup (date passée) : elle compte tout de suite sur la carte Wallet.
+    if (body.date < localDateStr()) walletRefresh(client._id);
 
     // Non-blocking: email + SMS
     const salon = await db.findSalonById(params.salonId);
@@ -2608,6 +2616,76 @@ async function loyaltyForEmail(salon, clientId) {
     }
 }
 
+// ---- E-mails aux clients : expéditeur et lien d'avis Google (réglage par salon) ----
+// salon.emailSettings = { senderName, replyTo, googleReviewUrl } — voir lib/email-settings.js.
+function emailSettingsView(salon) {
+    const settings = emailSettingsLib.emailSettingsOf(salon);
+    const snd = emailSettingsLib.salonSender(salon);
+    return {
+        ...settings,
+        salonEmail: salon.email || '',
+        // Ce que le client verra (null = expéditeur Kreno par défaut).
+        preview: snd ? { from: snd.from, replyTo: snd.replyTo, ownAddress: snd.ownAddress } : null,
+    };
+}
+
+route('GET', '/api/pro/salon/:salonId/email-settings', async (req, res, params) => {
+    const user = verifySalonAccess(req, params.salonId);
+    if (!user) return json(res, 403, { success: false, error: 'Accès refusé' });
+    const salon = await db.findSalonById(params.salonId);
+    if (!salon) return json(res, 404, { success: false });
+    json(res, 200, { success: true, data: emailSettingsView(salon) });
+});
+
+route('PUT', '/api/pro/salon/:salonId/email-settings', async (req, res, params) => {
+    const user = verifySalonAccess(req, params.salonId);
+    if (!user || user.role === 'employee') return json(res, 403, { success: false, error: 'Accès refusé' });
+    const salon = await db.findSalonById(params.salonId);
+    if (!salon) return json(res, 404, { success: false });
+    const body = await parseBody(req);
+    const next = emailSettingsLib.emailSettingsOf(salon);
+    if (body.senderName !== undefined) {
+        const name = emailSettingsLib.cleanSenderName(body.senderName);
+        if (String(body.senderName || '').trim() && !name) return json(res, 400, { success: false, error: 'Nom d\'expéditeur invalide.' });
+        next.senderName = name;
+    }
+    if (body.replyTo !== undefined) {
+        const r = String(body.replyTo || '').trim();
+        if (r && !emailSettingsLib.MAIL_RE.test(r)) return json(res, 400, { success: false, error: 'Adresse de réponse invalide.' });
+        next.replyTo = r;
+    }
+    if (body.googleReviewUrl !== undefined) {
+        const g = emailSettingsLib.normalizeGoogleReviewUrl(body.googleReviewUrl);
+        if (g === null) return json(res, 400, { success: false, error: 'Le lien d\'avis doit être un lien Google (g.page/…/review, search.google.com/local/writereview?placeid=…) ou un Place ID.' });
+        next.googleReviewUrl = g;
+    }
+    const updated = await db.updateSalon(params.salonId, { emailSettings: next });
+    await db.addSalonLog(params.salonId, 'email_settings_changed', { senderName: next.senderName, replyTo: next.replyTo, googleReviewUrl: next.googleReviewUrl }).catch(() => {});
+    json(res, 200, { success: true, data: emailSettingsView({ ...salon, ...(updated || {}), emailSettings: next }) });
+});
+
+// Envoi de test de l'e-mail « après la prestation » à l'adresse du propriétaire.
+route('POST', '/api/pro/salon/:salonId/email-settings/test', async (req, res, params) => {
+    const user = verifySalonAccess(req, params.salonId);
+    if (!user || user.role === 'employee') return json(res, 403, { success: false, error: 'Accès refusé' });
+    if (rateLimit(`${user.ownerId || user.id || ''}:${params.salonId}`, 'email-test', 5, 60 * 60 * 1000)) {
+        return json(res, 429, { success: false, error: 'Trop d\'envois de test, réessayez dans une heure.' });
+    }
+    const salon = await db.findSalonById(params.salonId);
+    if (!salon) return json(res, 404, { success: false });
+    const owner = user.ownerId ? await db.findOwnerById(user.ownerId) : null;
+    const to = String(owner?.email || salon.email || '').trim();
+    if (!emailSettingsLib.MAIL_RE.test(to)) return json(res, 400, { success: false, error: 'Aucune adresse e-mail de propriétaire pour l\'envoi de test.' });
+    const googleUrl = emailSettingsLib.emailSettingsOf(salon).googleReviewUrl;
+    const reviewUrl = googleUrl || `${SITE_URL}/review/test`;
+    const result = await sendReviewRequestEmail(
+        { clientName: owner?.name || 'Test', clientEmail: to, serviceName: 'Exemple de prestation (test)', date: localDateStr() },
+        salon, reviewUrl, { google: !!googleUrl },
+    );
+    if (!result || result.error) return json(res, 502, { success: false, error: `Envoi refusé : ${(result && result.error) || 'erreur inconnue'}` });
+    json(res, 200, { success: true, data: { to, from: result.from, replyTo: result.replyTo, reviewUrl, google: !!googleUrl } });
+});
+
 route('GET', '/api/pro/salon/:salonId/loyalty-settings', async (req, res, params) => {
     const user = verifySalonAccess(req, params.salonId);
     if (!user) return json(res, 403, { success: false, error: 'Accès refusé' });
@@ -2640,6 +2718,8 @@ route('PUT', '/api/pro/salon/:salonId/loyalty-settings', async (req, res, params
     else if (!current.startDate || current.countPastVisits) next.startDate = localDateStr();
     await db.updateSalon(params.salonId, { loyalty: next });
     json(res, 200, { success: true, data: next });
+    // Nombre de tampons, récompense ou point de départ changés : les cartes Wallet suivent.
+    if (['enabled', 'stampsRequired', 'reward', 'startDate'].some(k => next[k] !== current[k])) walletRefreshSalon(params.salonId);
 });
 
 async function loyaltyClientContext(req, params) {
@@ -2763,6 +2843,20 @@ async function walletRefresh(clientId) {
     }
 }
 
+// Réglages de la carte changés : met à jour toutes les cartes Wallet déjà ajoutées du salon.
+async function walletRefreshSalon(salonId) {
+    try {
+        const apple = appleWallet.appleConfig(), google = googleWallet.googleConfig();
+        if (!apple.enabled && !google.enabled) return;
+        const clients = await db.findClients({ salon: salonId });
+        for (const c of clients) {
+            if (c.walletAdded || c.walletUpdatedAt) await walletRefresh(c._id); // seulement les clients qui ont une carte Wallet
+        }
+    } catch (e) {
+        console.error('  ⚠️ Wallet (mise à jour salon):', e.message);
+    }
+}
+
 function walletSigOk(params) {
     return safeEqual(params.sig, loyaltySig(params.clientId));
 }
@@ -2790,6 +2884,7 @@ route('GET', '/api/wallet/apple-pass/:clientId/:sig', async (req, res, params) =
     if (!appleWallet.appleConfig().enabled || !walletSigOk(params)) return json(res, 404, { success: false });
     const ctx = await loyaltyContextById(params.clientId);
     if (!ctx) return json(res, 404, { success: false });
+    if (!ctx.client.walletAdded) db.updateClient(ctx.client._id, { walletAdded: true }).catch(() => {});
     try { sendApplePass(res, ctx); } catch (e) {
         console.error('  ❌ Apple Wallet (création):', e.message);
         json(res, 500, { success: false, error: 'Carte Wallet indisponible' });
@@ -2802,6 +2897,7 @@ route('GET', '/api/wallet/google/:clientId/:sig', async (req, res, params) => {
     if (!cfg.enabled || !walletSigOk(params)) return json(res, 404, { success: false });
     const ctx = await loyaltyContextById(params.clientId);
     if (!ctx) return json(res, 404, { success: false });
+    if (!ctx.client.walletAdded) db.updateClient(ctx.client._id, { walletAdded: true }).catch(() => {});
     const url = googleWallet.saveUrl({ ...ctx, ...walletImageUrls(ctx), origins: [SITE_URL] }, cfg);
     res.writeHead(302, { Location: url, 'Cache-Control': 'no-store' });
     res.end();

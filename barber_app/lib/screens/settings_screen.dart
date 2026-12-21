@@ -28,6 +28,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<Map<String, dynamic>> _services = [];
   bool _loading = false;
   Map<String, dynamic>? _smsStatus; // { credits, packs, configured, settings }
+  Map<String, dynamic>? _loyalty; // { enabled, stampsRequired, reward, countPastVisits, startDate }
+  bool _loyaltySaving = false;
+  bool get _isEmployee => ApiService.currentUser?['role'] == 'employee';
 
   @override
   void initState() {
@@ -70,6 +73,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // SMS status (non bloquant — la carte affiche un placeholder si null)
     final sms = await ApiService.getSmsStatus();
     if (mounted && sms != null) setState(() => _smsStatus = sms);
+
+    // Carte de fidélité : même réglage que le portail web (lu sur le serveur).
+    final loyalty = await ApiService.getLoyaltySettings();
+    if (mounted && loyalty != null) setState(() => _loyalty = loyalty);
   }
 
   void _requestAccountDeletion() {
@@ -448,6 +455,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _buildSectionTitle('Crédits SMS'),
                       const SizedBox(height: 12),
                       _buildSmsCard(),
+                      const SizedBox(height: 24),
+
+                      // Carte de fidélité
+                      _buildSectionTitle('Carte de fidélité'),
+                      const SizedBox(height: 12),
+                      _buildLoyaltyCard(),
                       const SizedBox(height: 24),
 
                       // Branding
@@ -1049,6 +1062,162 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Erreur lors de la sauvegarde des préférences SMS')));
     }
+  }
+
+  // ---- Carte de fidélité ----
+  Widget _buildLoyaltyCard() {
+    final l = _loyalty;
+    final enabled = l?['enabled'] == true;
+    final n = (l?['stampsRequired'] as num?)?.toInt() ?? 10;
+    final reward = (l?['reward'] ?? '').toString();
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.bgCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withAlpha(10)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('Activer la carte de fidélité',
+                    style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+              ),
+              if (_loyaltySaving)
+                const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              else
+                Switch(
+                  key: const Key('loyaltySwitch'),
+                  value: enabled,
+                  onChanged: (l == null || _isEmployee) ? null : (v) => _toggleLoyalty(v),
+                  activeThumbColor: AppTheme.primary,
+                  activeTrackColor: AppTheme.primary.withAlpha(77),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l == null
+                ? 'Chargement…'
+                : enabled
+                    ? '$n visites → ${reward.isEmpty ? 'récompense' : reward}. Un tampon est ajouté après chaque visite.'
+                    : 'Désactivée. Un tampon par visite, la récompense quand la carte est pleine.',
+            style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
+          ),
+          if (_isEmployee) ...[
+            const SizedBox(height: 6),
+            Text('Seul le propriétaire peut modifier ce réglage.',
+                style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+          ] else if (l != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _editLoyaltySettings(),
+                icon: Icon(Icons.tune_rounded, size: 18, color: AppTheme.primary),
+                label: Text('Modifier les réglages', style: GoogleFonts.dmSans(color: AppTheme.primary, fontWeight: FontWeight.w600)),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _toggleLoyalty(bool value) async {
+    // Activer sans récompense : le serveur refuse, on ouvre directement les réglages.
+    if (value && ((_loyalty?['reward'] ?? '') as String).trim().isEmpty) {
+      _editLoyaltySettings(enable: true);
+      return;
+    }
+    await _saveLoyalty({'enabled': value});
+  }
+
+  Future<bool> _saveLoyalty(Map<String, dynamic> body) async {
+    setState(() => _loyaltySaving = true);
+    final (data, error) = await ApiService.updateLoyaltySettings(body);
+    if (!mounted) return false;
+    setState(() {
+      _loyaltySaving = false;
+      if (data != null) _loyalty = data;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(error ?? (data?['enabled'] == true ? 'Carte de fidélité activée ✓' : 'Réglages enregistrés ✓')),
+    ));
+    return error == null;
+  }
+
+  void _editLoyaltySettings({bool enable = false}) {
+    final l = _loyalty ?? {};
+    final stampsCtrl = TextEditingController(text: '${(l['stampsRequired'] as num?)?.toInt() ?? 10}');
+    final rewardCtrl = TextEditingController(text: (l['reward'] ?? '').toString());
+    bool enabled = enable || l['enabled'] == true;
+    bool countPast = l['countPastVisits'] != false;
+    bool saving = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppTheme.bgCard,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 20, right: 20, top: 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppTheme.textMuted.withAlpha(80), borderRadius: BorderRadius.circular(2)))),
+                const SizedBox(height: 16),
+                Text('Carte de fidélité', style: GoogleFonts.bricolageGrotesque(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                const SizedBox(height: 6),
+                Text('Un tampon est ajouté automatiquement après chaque visite (les RDV annulés ou « Absent » ne comptent pas).',
+                    style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                const SizedBox(height: 12),
+                _buildSmsToggle('Activer la carte de fidélité', enabled, (v) => setModalState(() => enabled = v)),
+                const SizedBox(height: 8),
+                _buildTextField(stampsCtrl, 'Nombre de visites pour la récompense (2 à 50)', Icons.confirmation_number_outlined, keyboardType: TextInputType.number),
+                const SizedBox(height: 12),
+                _buildTextField(rewardCtrl, 'Récompense (ex. 10e coupe offerte)', Icons.card_giftcard_rounded),
+                const SizedBox(height: 8),
+                _buildSmsToggle('Compter aussi les visites déjà faites', countPast, (v) => setModalState(() => countPast = v)),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: saving ? null : () async {
+                      setModalState(() => saving = true);
+                      final ok = await _saveLoyalty({
+                        'enabled': enabled,
+                        'stampsRequired': int.tryParse(stampsCtrl.text.trim()) ?? 0,
+                        'reward': rewardCtrl.text.trim(),
+                        'countPastVisits': countPast,
+                      });
+                      if (!ctx.mounted) return;
+                      if (ok) {
+                        Navigator.pop(ctx);
+                      } else {
+                        setModalState(() => saving = false);
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, padding: const EdgeInsets.symmetric(vertical: 16)),
+                    child: saving
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        : Text('Enregistrer', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildBrandingCard() {
