@@ -30,6 +30,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Map<String, dynamic>? _smsStatus; // { credits, packs, configured, settings }
   Map<String, dynamic>? _loyalty; // { enabled, stampsRequired, reward, countPastVisits, startDate }
   bool _loyaltySaving = false;
+  Map<String, dynamic>? _emailSettings; // { senderName, replyTo, googleReviewUrl, salonEmail, preview }
   bool get _isEmployee => ApiService.currentUser?['role'] == 'employee';
 
   @override
@@ -77,6 +78,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // Carte de fidélité : même réglage que le portail web (lu sur le serveur).
     final loyalty = await ApiService.getLoyaltySettings();
     if (mounted && loyalty != null) setState(() => _loyalty = loyalty);
+
+    // E-mail après la prestation : même réglage que le portail web.
+    final emailSettings = await ApiService.getEmailSettings();
+    if (mounted && emailSettings != null) setState(() => _emailSettings = emailSettings);
   }
 
   void _requestAccountDeletion() {
@@ -455,6 +460,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _buildSectionTitle('Crédits SMS'),
                       const SizedBox(height: 12),
                       _buildSmsCard(),
+                      const SizedBox(height: 24),
+
+                      // E-mail d'avis après la prestation
+                      _buildSectionTitle('E-mail après la prestation'),
+                      const SizedBox(height: 12),
+                      _buildReviewEmailCard(),
                       const SizedBox(height: 24),
 
                       // Carte de fidélité
@@ -1062,6 +1073,164 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Erreur lors de la sauvegarde des préférences SMS')));
     }
+  }
+
+  // ---- E-mail après la prestation (expéditeur + lien d'avis Google) ----
+  Widget _buildReviewEmailCard() {
+    final e = _emailSettings;
+    final preview = (e?['preview'] as Map?)?.cast<String, dynamic>();
+    final google = (e?['googleReviewUrl'] ?? '').toString();
+    final lines = <String>[
+      if (e == null) 'Chargement…'
+      else ...[
+        preview == null
+            ? 'Expéditeur : réglage par défaut de Kreno'
+            : 'Le client voit : ${preview['from']}',
+        if (preview?['replyTo'] != null) 'Réponses vers : ${preview!['replyTo']}',
+        google.isEmpty
+            ? 'Bouton « Laisser un avis » : page d\'avis Kreno (aucun lien Google)'
+            : 'Bouton « Laisser un avis » : avis Google ✓',
+      ],
+    ];
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.bgCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withAlpha(10)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Envoyé environ 2 h après chaque rendez-vous pour demander un avis.',
+              style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+          const SizedBox(height: 10),
+          for (final l in lines)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(l, style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textPrimary)),
+            ),
+          if (_isEmployee) ...[
+            const SizedBox(height: 6),
+            Text('Seul le propriétaire peut modifier ce réglage.',
+                style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+          ] else if (e != null) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('reviewEmailEdit'),
+                onPressed: _editReviewEmailSettings,
+                icon: Icon(Icons.tune_rounded, size: 18, color: AppTheme.primary),
+                label: Text('Modifier / envoyer un test', style: GoogleFonts.dmSans(color: AppTheme.primary, fontWeight: FontWeight.w600)),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _editReviewEmailSettings() {
+    final e = _emailSettings ?? {};
+    final senderCtrl = TextEditingController(text: (e['senderName'] ?? '').toString());
+    final replyCtrl = TextEditingController(text: (e['replyTo'] ?? '').toString());
+    final googleCtrl = TextEditingController(text: (e['googleReviewUrl'] ?? '').toString());
+    final salonName = (_salon?['name'] ?? '').toString();
+    final salonEmail = (e['salonEmail'] ?? '').toString();
+    bool busy = false;
+
+    Future<bool> save(BuildContext ctx, StateSetter setModalState) async {
+      setModalState(() => busy = true);
+      final (data, error) = await ApiService.updateEmailSettings({
+        'senderName': senderCtrl.text.trim(),
+        'replyTo': replyCtrl.text.trim(),
+        'googleReviewUrl': googleCtrl.text.trim(),
+      });
+      if (!mounted) return false;
+      if (ctx.mounted) setModalState(() => busy = false);
+      if (data != null) {
+        setState(() => _emailSettings = data);
+        googleCtrl.text = (data['googleReviewUrl'] ?? '').toString();
+      }
+      if (error != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      return error == null;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppTheme.bgCard,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 20, right: 20, top: 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppTheme.textMuted.withAlpha(80), borderRadius: BorderRadius.circular(2)))),
+                const SizedBox(height: 16),
+                Text('E-mail après la prestation', style: GoogleFonts.bricolageGrotesque(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                const SizedBox(height: 16),
+                _buildTextField(senderCtrl, 'Nom de l\'expéditeur${salonName.isEmpty ? '' : ' (ex. $salonName)'}', Icons.badge_outlined),
+                const SizedBox(height: 12),
+                _buildTextField(replyCtrl, 'E-mail du salon pour les réponses', Icons.alternate_email_rounded, keyboardType: TextInputType.emailAddress),
+                const SizedBox(height: 4),
+                Text('Vide = l\'e-mail du salon (${salonEmail.isEmpty ? 'non renseigné' : salonEmail}).',
+                    style: GoogleFonts.dmSans(fontSize: 11, color: AppTheme.textMuted)),
+                const SizedBox(height: 12),
+                _buildTextField(googleCtrl, 'Lien pour laisser un avis Google', Icons.star_rounded, keyboardType: TextInputType.url),
+                const SizedBox(height: 4),
+                Text('Où le trouver : sur Google, connecté au compte qui gère la fiche du salon, cherchez le salon → « Demander des avis » → copiez le lien (g.page/r/…/review). Vide = page d\'avis Kreno.',
+                    style: GoogleFonts.dmSans(fontSize: 11, color: AppTheme.textMuted)),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: busy ? null : () async {
+                      if (await save(ctx, setModalState) && ctx.mounted) {
+                        Navigator.pop(ctx);
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Réglages enregistrés')));
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, padding: const EdgeInsets.symmetric(vertical: 16)),
+                    child: busy
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        : Text('Enregistrer', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: busy ? null : () async {
+                      if (!await save(ctx, setModalState) || !ctx.mounted) return;
+                      setModalState(() => busy = true);
+                      final (to, error) = await ApiService.sendTestReviewEmail();
+                      if (!mounted) return;
+                      if (ctx.mounted) setModalState(() => busy = false);
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(error ?? 'E-mail de test envoyé à $to ✓'),
+                      ));
+                    },
+                    icon: Icon(Icons.send_rounded, size: 18, color: AppTheme.primary),
+                    label: Text('Envoyer un e-mail de test', style: GoogleFonts.dmSans(color: AppTheme.primary, fontWeight: FontWeight.w600)),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      side: BorderSide(color: AppTheme.primary.withAlpha(120)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   // ---- Carte de fidélité ----

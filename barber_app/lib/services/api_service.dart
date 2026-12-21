@@ -656,6 +656,57 @@ class ApiService {
     return (null, 'Erreur réseau');
   }
 
+  // ---- E-mail après la prestation (expéditeur, lien d'avis Google) ----
+  /// Mêmes réglages que le portail web (Avis clients → E-mail après la prestation).
+  static Future<Map<String, dynamic>?> getEmailSettings() async {
+    if (_salonId == null) return null;
+    try {
+      final res = await _get(Uri.parse('$_url/api/pro/salon/$_salonId/email-settings'), headers: _authHeaders);
+      final data = jsonDecode(res.body);
+      if (data['success'] == true) return Map<String, dynamic>.from(data['data']);
+    } catch (e) {
+      debugPrint('API Error (getEmailSettings): $e');
+    }
+    return null;
+  }
+
+  /// Renvoie les réglages à jour, ou le message d'erreur du serveur.
+  static Future<(Map<String, dynamic>?, String?)> updateEmailSettings(Map<String, dynamic> body) async {
+    if (_salonId == null) return (null, 'Non connecté');
+    try {
+      final res = await _put(
+        Uri.parse('$_url/api/pro/salon/$_salonId/email-settings'),
+        headers: _authHeaders,
+        body: jsonEncode(body),
+      );
+      final data = jsonDecode(res.body);
+      if (data['success'] == true) return (Map<String, dynamic>.from(data['data']), null);
+      if (res.statusCode == 403) return (null, 'Réservé au propriétaire du salon');
+      return (null, (data['error'] as String?) ?? 'Erreur');
+    } catch (e) {
+      debugPrint('API Error (updateEmailSettings): $e');
+    }
+    return (null, 'Erreur réseau');
+  }
+
+  /// Envoie l'e-mail d'avis de test au propriétaire. Renvoie (adresse, erreur).
+  static Future<(String?, String?)> sendTestReviewEmail() async {
+    if (_salonId == null) return (null, 'Non connecté');
+    try {
+      final res = await _post(
+        Uri.parse('$_url/api/pro/salon/$_salonId/email-settings/test'),
+        headers: _authHeaders,
+        body: jsonEncode({}),
+      );
+      final data = jsonDecode(res.body);
+      if (data['success'] == true) return ((data['data']?['to'] as String?) ?? '', null);
+      return (null, (data['error'] as String?) ?? 'Erreur');
+    } catch (e) {
+      debugPrint('API Error (sendTestReviewEmail): $e');
+    }
+    return (null, 'Erreur réseau');
+  }
+
   // ---- Mes employés ----
   static Future<List<Map<String, dynamic>>> getMyEmployees() async {
     if (_salonId == null) return [];
