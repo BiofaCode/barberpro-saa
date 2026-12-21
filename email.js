@@ -21,6 +21,10 @@ console.log(process.env.RESEND_API_KEY
   ? `📧 Email configuré via API Resend`
   : `⚠️  RESEND_API_KEY absente — les emails ne seront pas envoyés`);
 
+
+// Expéditeur au nom du salon (réglage par salon) : voir lib/email-settings.js
+const { senderFields } = require('./lib/email-settings');
+
 // Beautiful HTML email template
 // Carte de fidélité dans l'email de confirmation (seulement si le salon l'a activée).
 function buildLoyaltyBlock(loyalty, primaryColor) {
@@ -157,7 +161,7 @@ async function sendBookingConfirmation(booking, salon, cancelUrl, receiptUrl, lo
 
   try {
     const { data, error } = await resend.emails.send({
-      from: `${fromName} <${fromEmail}>`,
+      ...senderFields(salon, `${fromName} <${fromEmail}>`),
       to: [clientEmail], // Resend expects an array for multiple recipients, or string for one. Array is safer.
       subject: `✅ RDV confirmé — ${booking.serviceName} le ${formatDateFR(booking.date)} à ${booking.time}`,
       html: buildConfirmationEmail(booking, salon, cancelUrl, receiptUrl, loyalty),
@@ -406,7 +410,7 @@ async function sendReminderEmail(booking, salon, { sameDay = false } = {}) {
   const cancelUrl = booking.cancelToken ? `${process.env.BASE_URL || 'https://kreno.ch'}/cancel/${booking.cancelToken}` : null;
   try {
     const { data, error } = await resend.emails.send({
-      from: `${fromName} <${fromEmail}>`,
+      ...senderFields(salon, `${fromName} <${fromEmail}>`),
       to: [booking.clientEmail],
       subject: `⏰ Rappel RDV ${when} — ${booking.serviceName} à ${booking.time}`,
       html: `<!DOCTYPE html>
@@ -475,7 +479,7 @@ async function sendCancellationConfirmation(booking, salon) {
   if (!booking.clientEmail) return;
   try {
     const { data, error } = await resend.emails.send({
-      from: `${fromName} <${fromEmail}>`,
+      ...senderFields(salon, `${fromName} <${fromEmail}>`),
       to: [booking.clientEmail],
       subject: `❌ RDV annulé — ${booking.serviceName} le ${formatDateFR(booking.date)}`,
       html: `<!DOCTYPE html>
@@ -602,7 +606,7 @@ async function sendRescheduleEmail(booking, salon) {
   const cancelUrl = booking.cancelToken ? `${process.env.BASE_URL || 'https://kreno.ch'}/cancel/${booking.cancelToken}` : null;
   try {
     const { data, error } = await resend.emails.send({
-      from: `${fromName} <${fromEmail}>`,
+      ...senderFields(salon, `${fromName} <${fromEmail}>`),
       to: [booking.clientEmail],
       subject: `🔄 RDV reprogrammé — ${booking.serviceName} le ${formatDateFR(booking.date)} à ${booking.time}`,
       html: `<!DOCTYPE html>
@@ -878,7 +882,9 @@ async function sendPaymentFailedEmail(ownerEmail, ownerName, salonName, proUrl) 
 }
 
 // ---- Review request email (sent ~2h after appointment) ----
-async function sendReviewRequestEmail(booking, salon, reviewUrl) {
+// options.google = true : le bouton mène au formulaire d'avis Google du salon.
+// Renvoie { id, from, replyTo } si Resend a accepté l'email, sinon { error }.
+async function sendReviewRequestEmail(booking, salon, reviewUrl, { google = false } = {}) {
   const primaryColor = salon.branding?.primaryColor || '#6366F1';
   const salonName = salon.name || 'Kreno';
   const clientName = booking.clientName?.split(' ')[0] || 'cher client';
@@ -903,12 +909,12 @@ async function sendReviewRequestEmail(booking, salon, reviewUrl) {
         Votre avis nous aide à améliorer notre service et à aider d'autres clients à nous trouver.
       </p>
       <div style="background:#fafafa;border-radius:12px;padding:20px;margin-bottom:24px;text-align:center">
-        <div style="font-size:13px;color:#9ca3af;margin-bottom:4px">${booking.serviceName || 'Prestation'} · ${booking.date || ''}</div>
+        <div style="font-size:13px;color:#9ca3af;margin-bottom:4px">${escEmail(booking.serviceName || 'Prestation')} · ${escEmail(booking.date || '')}</div>
         <div style="font-size:32px;letter-spacing:4px;color:#f59e0b">★★★★★</div>
       </div>
       <div style="text-align:center;margin-bottom:28px">
-        <a href="${reviewUrl}" style="display:inline-block;background:${primaryColor};color:#fff;padding:16px 36px;border-radius:12px;text-decoration:none;font-size:16px;font-weight:700">
-          ⭐ Laisser mon avis
+        <a href="${escEmail(reviewUrl)}" style="display:inline-block;background:${primaryColor};color:#fff;padding:16px 36px;border-radius:12px;text-decoration:none;font-size:16px;font-weight:700">
+          ⭐ ${google ? 'Laisser un avis sur Google' : 'Laisser mon avis'}
         </a>
       </div>
       <p style="margin:0;font-size:12px;color:#d1d5db;text-align:center">
@@ -922,15 +928,22 @@ async function sendReviewRequestEmail(booking, salon, reviewUrl) {
 </body>
 </html>`;
 
+  const sender = senderFields(salon, process.env.RESEND_FROM_EMAIL || `${String(salonName).replace(/[<>"\r\n]/g, '')} <noreply@kreno.ch>`);
   try {
-    await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL || `${String(salonName).replace(/[<>"\r\n]/g, '')} <noreply@kreno.ch>`,
+    const { data, error } = (await resend.emails.send({
+      ...sender,
       to: booking.clientEmail,
       subject: `⭐ Comment s'est passé votre visite chez ${salonName} ?`,
       html,
-    });
+    })) || {};
+    if (error) {
+      console.error('Review request email error:', error.message);
+      return { error: error.message };
+    }
     console.log(`  ⭐ Email avis envoyé à ${booking.clientEmail}`);
+    return { id: data?.id || null, from: sender.from, replyTo: sender.replyTo || null };
   } catch (e) {
     console.error('Review request email error:', e.message);
+    return { error: e.message };
   }
 }

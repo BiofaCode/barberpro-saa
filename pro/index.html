@@ -333,7 +333,10 @@
             <div class="page" id="page-reviews">
                 <div class="page-header">
                     <h2>⭐ Avis clients</h2>
-                    <button class="btn btn-ghost btn-sm" onclick="loadReviews()">🔄</button>
+                    <div style="display:flex;gap:6px">
+                        <button class="btn btn-ghost btn-sm" id="reviewEmailBtn" onclick="showReviewEmailSettings()" title="E-mail envoyé après la prestation">✉️ E-mail après la prestation</button>
+                        <button class="btn btn-ghost btn-sm" onclick="loadReviews()">🔄</button>
+                    </div>
                 </div>
                 <div style="font-size:.83rem;color:var(--text-muted);margin-bottom:14px">
                     Les avis soumis par vos clients après leur rendez-vous. Approuvez ceux que vous souhaitez afficher sur votre site.

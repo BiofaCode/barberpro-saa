@@ -2484,6 +2484,86 @@ async function deleteService(id) {
 let _allReviews = [];
 let _reviewFilter = 'pending';
 
+// ---- E-mail après la prestation : expéditeur et lien d'avis Google (réglage du salon) ----
+function reviewEmailPreviewHtml(d) {
+    const p = d.preview;
+    if (!p) return `<div style="font-size:.8rem;color:var(--text-muted)">Expéditeur actuel : réglage par défaut de Kreno. Renseignez le nom ci-dessus pour envoyer au nom du salon.</div>`;
+    return `<div style="font-size:.8rem;color:var(--text-muted);line-height:1.6">
+        Le client verra : <strong>${esc(p.from)}</strong><br>
+        ${p.replyTo ? `S'il répond, sa réponse arrive à : <strong>${esc(p.replyTo)}</strong>` : (p.ownAddress ? 'Envoyé depuis l\'adresse du salon.' : 'Aucune adresse de réponse : renseignez l\'e-mail du salon.')}
+    </div>`;
+}
+
+async function showReviewEmailSettings() {
+    if (currentUser?.role === 'employee') { showToast('Réservé au propriétaire', 'error'); return; }
+    let d = { senderName: '', replyTo: '', googleReviewUrl: '', salonEmail: '', preview: null };
+    try {
+        const res = await apiFetch(`${API}/api/pro/salon/${salonId}/email-settings`);
+        const data = await res.json();
+        if (data.success) d = data.data;
+    } catch (e) { /* valeurs par défaut */ }
+    const salonName = currentSalon?.name || '';
+    document.getElementById('modalTitle').textContent = '✉️ E-mail après la prestation';
+    document.getElementById('modalBody').innerHTML = `
+        <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:14px;line-height:1.5">
+            Environ 2 h après chaque rendez-vous, le client reçoit un e-mail qui lui demande un avis.
+            Ces réglages ne concernent que votre salon.
+        </p>
+        <div class="form-group">
+            <label class="form-label">Nom de l'expéditeur</label>
+            <input type="text" class="form-input form-input-full" id="reSender" maxlength="60" placeholder="${esc(salonName || 'Nom du salon')}" value="${esc(d.senderName || '')}">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Adresse e-mail du salon (réponses des clients)</label>
+            <input type="email" class="form-input form-input-full" id="reReplyTo" maxlength="120" placeholder="${esc(d.salonEmail || 'contact@monsalon.ch')}" value="${esc(d.replyTo || '')}">
+            <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px">Vide = l'e-mail du salon (${esc(d.salonEmail || 'non renseigné')}).</div>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Lien pour laisser un avis Google</label>
+            <input type="url" class="form-input form-input-full" id="reGoogle" maxlength="500" placeholder="https://g.page/r/…/review" value="${esc(d.googleReviewUrl || '')}">
+            <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px;line-height:1.5">
+                Où le trouver : sur Google, cherchez votre salon (connecté au compte qui gère la fiche) →
+                « Demander des avis » / « Obtenir plus d'avis » → copiez le lien. Un Place ID (ChIJ…) fonctionne aussi.
+                Vide = le bouton mène à la page d'avis Kreno.
+            </div>
+        </div>
+        <div id="rePreview">${reviewEmailPreviewHtml(d)}</div>`;
+    document.getElementById('modalFooter').innerHTML = `
+        <button class="btn btn-ghost" onclick="closeModal()">Fermer</button>
+        <button class="btn btn-ghost" onclick="testReviewEmail()">📨 Envoyer un e-mail de test</button>
+        <button class="btn btn-primary" onclick="saveReviewEmailSettings()">💾 Enregistrer</button>`;
+    document.getElementById('modal').classList.add('active');
+}
+
+async function saveReviewEmailSettings(silent = false) {
+    const body = {
+        senderName: document.getElementById('reSender').value.trim(),
+        replyTo: document.getElementById('reReplyTo').value.trim(),
+        googleReviewUrl: document.getElementById('reGoogle').value.trim(),
+    };
+    try {
+        const res = await apiFetch(`${API}/api/pro/salon/${salonId}/email-settings`, {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!data.success) { showToast(data.error || 'Erreur', 'error'); return false; }
+        document.getElementById('reGoogle').value = data.data.googleReviewUrl || '';
+        document.getElementById('rePreview').innerHTML = reviewEmailPreviewHtml(data.data);
+        if (!silent) showToast('Réglages enregistrés ✅');
+        return true;
+    } catch (e) { showToast('Erreur réseau', 'error'); return false; }
+}
+
+async function testReviewEmail() {
+    if (!(await saveReviewEmailSettings(true))) return;
+    try {
+        const res = await apiFetch(`${API}/api/pro/salon/${salonId}/email-settings/test`, { method: 'POST' });
+        const data = await res.json();
+        if (!data.success) { showToast(data.error || 'Erreur', 'error'); return; }
+        showToast(`E-mail de test envoyé à ${data.data.to} ✅`);
+    } catch (e) { showToast('Erreur réseau', 'error'); }
+}
+
 async function loadReviews() {
     const container = document.getElementById('reviewsList');
     if (container) container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">⏳</div><div class="empty-state-text">Chargement…</div></div>';
