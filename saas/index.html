@@ -51,6 +51,7 @@
     "applicationCategory": "BusinessApplication",
     "operatingSystem": "Web",
     "offers": [
+      { "@type": "Offer", "name": "Fidélité", "price": "20", "priceCurrency": "CHF", "priceSpecification": { "@type": "UnitPriceSpecification", "billingDuration": "P1M" } },
       { "@type": "Offer", "name": "Starter", "price": "39", "priceCurrency": "CHF", "priceSpecification": { "@type": "UnitPriceSpecification", "billingDuration": "P1M" } },
       { "@type": "Offer", "name": "Pro",     "price": "49", "priceCurrency": "CHF", "priceSpecification": { "@type": "UnitPriceSpecification", "billingDuration": "P1M" } },
       { "@type": "Offer", "name": "Premium", "price": "89", "priceCurrency": "CHF", "priceSpecification": { "@type": "UnitPriceSpecification", "billingDuration": "P1M" } }
@@ -688,6 +689,7 @@
           <li><span class="ok">✓</span> 200 rappels SMS / mois inclus (≈ 200 RDV)</li>
           <li><span class="ok">✓</span> Statistiques complètes</li>
           <li><span class="ok">✓</span> Gestion clients avancée</li>
+          <li><span class="ok">✓</span> Carte de fidélité sur le téléphone de vos clients</li>
         </ul>
         <button class="btn btn-primary btn-full" onclick="startCheckout('pro')">Commencer l'essai gratuit</button>
       </div>
@@ -711,6 +713,26 @@
           <li><span class="ok">✓</span> Assistance prioritaire</li>
         </ul>
         <button class="btn btn-outline btn-full" onclick="startCheckout('premium')">Commencer l'essai gratuit</button>
+      </div>
+
+      <!-- Fidélité seule -->
+      <div class="plan plan-wide" data-plan="fidelite">
+        <div>
+          <div class="plan-name">Fidélité</div>
+          <div class="plan-price">
+            <span class="plan-cur">CHF</span>
+            <span class="plan-amt">20</span>
+            <span class="plan-per">/mois</span>
+          </div>
+          <p class="plan-desc">La carte de fidélité seule, pour les salons qui ne prennent pas de réservation en ligne.</p>
+        </div>
+        <ul class="plan-feats">
+          <li><span class="ok">✓</span> Carte à votre logo et vos couleurs</li>
+          <li><span class="ok">✓</span> Dans Apple Wallet ou en page web</li>
+          <li><span class="ok">✓</span> Inscription par QR code au comptoir</li>
+          <li><span class="ok">✓</span> Un tampon en scannant la carte du client</li>
+        </ul>
+        <button class="btn btn-outline" onclick="startCheckout('fidelite')">Commencer l'essai gratuit</button>
       </div>
     </div>
 
@@ -763,7 +785,7 @@
       </details>
       <details class="faq-item reveal">
         <summary>Vraiment zéro commission sur mes réservations ?</summary>
-        <p>Oui. Vous payez uniquement votre abonnement mensuel fixe (CHF 39, 49 ou 89). Zéro commission sur les réservations — aucun pourcentage prélevé sur vos revenus, ni sur vos nouveaux clients.</p>
+        <p>Oui. Vous payez uniquement votre abonnement mensuel fixe (CHF 20, 39, 49 ou 89). Zéro commission sur les réservations — aucun pourcentage prélevé sur vos revenus, ni sur vos nouveaux clients.</p>
       </details>
       <details class="faq-item reveal">
         <summary>Quelle est la différence avec Planity ou Fresha ?</summary>
@@ -1043,7 +1065,7 @@
 
   /* ── Signup modal ── */
   let selectedPlan = 'pro';
-  const planLabels = { starter: 'Pack Starter — 39 CHF/mois', pro: 'Pack Pro — 49 CHF/mois', premium: 'Pack Premium — 89 CHF/mois' };
+  const planLabels = { fidelite: 'Pack Fidélité — 20 CHF/mois', starter: 'Pack Starter — 39 CHF/mois', pro: 'Pack Pro — 49 CHF/mois', premium: 'Pack Premium — 89 CHF/mois' };
   const sectorNames = { coiffure: 'Coiffure / Barber', beaute: 'Institut beauté', epilation: 'Épilation', ongles: 'Ongles', massage: 'Massage', autre: 'Autre' };
   const sectorIcons = { coiffure: '✂️', beaute: '✨', epilation: '🌿', ongles: '💅', massage: '💆', autre: '🏪' };
 

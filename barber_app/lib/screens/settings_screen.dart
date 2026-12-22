@@ -463,10 +463,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(height: 24),
 
                       // E-mail d'avis après la prestation
+                      if (!_loyaltyOnly) ...[
                       _buildSectionTitle('E-mail après la prestation'),
                       const SizedBox(height: 12),
                       _buildReviewEmailCard(),
                       const SizedBox(height: 24),
+                      ],
 
                       // Carte de fidélité
                       _buildSectionTitle('Carte de fidélité'),
@@ -494,6 +496,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(height: 12),
 
                       // Services
+                      if (!_loyaltyOnly) ...[
                       _buildNavCard(
                         icon: Icons.spa_rounded,
                         title: 'Mes prestations',
@@ -516,6 +519,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               MaterialPageRoute(builder: (_) => const BlocksScreen()));
                         },
                       ),
+                      ],
                       const SizedBox(height: 24),
 
                       // Gallery
@@ -930,6 +934,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // Formule « Fidélité » : pas de rendez-vous.
+  bool get _loyaltyOnly => _salon?['subscription']?['plan'] == 'fidelite';
+
   Widget _buildSubscriptionCard() {
     final sub = _salon?['subscription'];
     final plan = sub?['plan'] ?? 'pro';
@@ -1015,8 +1022,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              plan == 'starter'
-                  ? 'Plan Essentiel — aucun SMS inclus, rechargez à la demande.'
+              plan == 'starter' || plan == 'fidelite'
+                  ? 'Aucun SMS inclus dans votre plan, rechargez à la demande.'
                   : plan == 'premium'
                       ? 'Inclus dans votre plan : 400 SMS par mois.'
                       : 'Inclus dans votre plan : 200 SMS par mois.',
@@ -1261,7 +1268,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Switch(
                   key: const Key('loyaltySwitch'),
                   value: enabled,
-                  onChanged: (l == null || _isEmployee) ? null : (v) => _toggleLoyalty(v),
+                  onChanged: (l == null || _isEmployee || l['allowed'] == false) ? null : (v) => _toggleLoyalty(v),
                   activeThumbColor: AppTheme.primary,
                   activeTrackColor: AppTheme.primary.withAlpha(77),
                 ),
@@ -1271,8 +1278,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text(
             l == null
                 ? 'Chargement…'
+                : l['allowed'] == false
+                    ? 'Incluse dans les plans Pro et Premium.'
                 : enabled
-                    ? '$n visites → ${reward.isEmpty ? 'récompense' : reward}. Un tampon est ajouté après chaque visite.'
+                    ? '$n visites → ${reward.isEmpty ? 'récompense' : reward}. ${_loyaltyOnly ? 'Ouvrez la fiche du client pour ajouter un tampon.' : 'Un tampon est ajouté après chaque visite.'}'
                     : 'Désactivée. Un tampon par visite, la récompense quand la carte est pleine.',
             style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
           ),
@@ -2300,7 +2309,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _showTestimonialSheet(Map<String, dynamic>? t) {
     final sub = _salon?['subscription'];
     final plan = sub?['plan'] ?? 'pro';
-    if (plan == 'starter') {
+    if (plan == 'starter' || plan == 'fidelite') {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le Pack Pro est requis pour personnaliser les témoignages.')));
       return;
     }
@@ -2479,7 +2488,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _pickAndUploadPhoto() async {
     final sub = _salon?['subscription'];
     final plan = sub?['plan'] ?? 'pro';
-    if (plan == 'starter') {
+    if (plan == 'starter' || plan == 'fidelite') {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le Pack Pro est requis pour la galerie photo.')));
       return;
     }

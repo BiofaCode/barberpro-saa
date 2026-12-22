@@ -196,7 +196,7 @@ async function loadDashboard() {
     const s = statsRes.data;
     // Compute MRR from salon plans
     const salons = salonsRes.success ? salonsRes.data : [];
-    const planPrices = { starter: 39, pro: 49, premium: 89 };
+    const planPrices = { fidelite: 20, starter: 39, pro: 49, premium: 89 };
     const mrr = salons.reduce((sum, salon) => sum + (planPrices[salon.subscription?.plan || 'pro'] || 49), 0);
     const planCounts = salons.reduce((acc, salon) => {
       const p = salon.subscription?.plan || 'pro';
@@ -232,8 +232,8 @@ async function loadDashboard() {
             </div>
             <div class="stat-card blue" style="font-size:.78rem">
                 <div class="stat-icon">📊</div>
-                <div class="stat-value" style="font-size:1rem">${planCounts.starter||0} / ${planCounts.pro||0} / ${planCounts.premium||0}</div>
-                <div class="stat-label">Starter / Pro / Premium</div>
+                <div class="stat-value" style="font-size:1rem">${planCounts.fidelite||0} / ${planCounts.starter||0} / ${planCounts.pro||0} / ${planCounts.premium||0}</div>
+                <div class="stat-label">Fidélité / Starter / Pro / Premium</div>
             </div>
         `;
   }
@@ -260,8 +260,8 @@ async function loadDashboard() {
 }
 
 // ============ SALONS (tes clients) ============
-const PLAN_PRICES = { starter: 39, pro: 49, premium: 89 };
-const PLAN_LABELS = { starter: '🥉 Starter', pro: '🥈 Pro', premium: '🥇 Premium' };
+const PLAN_PRICES = { fidelite: 20, starter: 39, pro: 49, premium: 89 };
+const PLAN_LABELS = { fidelite: '🎁 Fidélité', starter: '🥉 Starter', pro: '🥈 Pro', premium: '🥇 Premium' };
 
 let _activePlanFilter = '';
 
@@ -320,6 +320,7 @@ function renderSalonCards(salons) {
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
                     <select class="plan-selector" onchange="changePlan('${s._id}', this.value)" style="padding:4px 8px;border-radius:4px;border:1px solid var(--border-color);background:var(--bg-card);color:var(--text-color);font-size:0.82rem;font-weight:600;">
+                        <option value="fidelite" ${plan === 'fidelite' ? 'selected' : ''}>Fidélité</option>
                         <option value="starter" ${plan === 'starter' ? 'selected' : ''}>Starter</option>
                         <option value="pro" ${plan === 'pro' ? 'selected' : ''}>Pro</option>
                         <option value="premium" ${plan === 'premium' ? 'selected' : ''}>Premium</option>
@@ -434,6 +435,7 @@ function openCreateSalonModal() {
         <div class="form-group">
             <label class="form-label">Plan</label>
             <select class="form-input form-input-full" id="mPlan">
+                <option value="fidelite">Fidélité seule (20 CHF/mois)</option>
                 <option value="starter">Starter (39 CHF/mois)</option>
                 <option value="pro" selected>Pro (49 CHF/mois)</option>
                 <option value="premium">Premium (89 CHF/mois)</option>
@@ -652,7 +654,7 @@ async function loadRevenuePage() {
   const res = await api('/api/admin/salons');
   if (!res.success) { el.innerHTML = '<div class="empty-state">Erreur de chargement</div>'; return; }
   const salons = res.data;
-  const prices = { starter: 39, pro: 49, premium: 89 };
+  const prices = { fidelite: 20, starter: 39, pro: 49, premium: 89 };
   const mrr = salons.reduce((s, x) => s + (prices[x.subscription?.plan || 'pro'] || 49), 0);
   const arr = mrr * 12;
   const counts = salons.reduce((a, x) => { const p = x.subscription?.plan || 'pro'; a[p] = (a[p] || 0) + 1; return a; }, {});
@@ -672,7 +674,7 @@ async function loadRevenuePage() {
       <div class="revenue-card">
         <div class="revenue-card-title">Salons actifs</div>
         <div class="revenue-card-value">${salons.length}</div>
-        <div class="revenue-card-sub">${counts.starter||0} Starter · ${counts.pro||0} Pro · ${counts.premium||0} Premium</div>
+        <div class="revenue-card-sub">${counts.fidelite||0} Fidélité · ${counts.starter||0} Starter · ${counts.pro||0} Pro · ${counts.premium||0} Premium</div>
       </div>
       <div class="revenue-card">
         <div class="revenue-card-title">ARPU moyen</div>

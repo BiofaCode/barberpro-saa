@@ -7,8 +7,8 @@ import 'home_screen.dart';
 import 'login_screen.dart';
 
 /// Prix catalogue (CHF/mois), comme `PLAN_PRICES` côté serveur.
-const _planPrices = {'starter': 39.0, 'pro': 49.0, 'premium': 89.0};
-const _planLabels = {'starter': 'Starter', 'pro': 'Pro', 'premium': 'Premium'};
+const _planPrices = {'fidelite': 20.0, 'starter': 39.0, 'pro': 49.0, 'premium': 89.0};
+const _planLabels = {'fidelite': 'Fidélité', 'starter': 'Starter', 'pro': 'Pro', 'premium': 'Premium'};
 
 String _plan(Map<String, dynamic> s) => (s['subscription']?['plan'] ?? 'pro').toString();
 
@@ -187,7 +187,7 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
         ),
         const SizedBox(height: 12),
         _section('Abonnements', Row(children: [
-          for (final p in ['starter', 'pro', 'premium'])
+          for (final p in ['fidelite', 'starter', 'pro', 'premium'])
             Expanded(
               child: Column(children: [
                 Text('${counts[p] ?? 0}',
@@ -544,7 +544,7 @@ class _CreateSalonScreenState extends State<_CreateSalonScreen> {
             DropdownButtonFormField<String>(
               initialValue: _plan,
               decoration: _dec('Abonnement'),
-              items: ['starter', 'pro', 'premium']
+              items: ['fidelite', 'starter', 'pro', 'premium']
                   .map((p) => DropdownMenuItem(
                       value: p, child: Text('${_planLabels[p]} · ${_planPrices[p]!.toStringAsFixed(0)} CHF/mois')))
                   .toList(),

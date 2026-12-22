@@ -217,8 +217,9 @@ async function sendWelcomeEmail(email, ownerName, salonName, plan, baseUrl) {
   baseUrl = baseUrl || process.env.BASE_URL || 'https://kreno.ch';
   const fromName = process.env.SMTP_FROM_NAME || 'Kreno';
   const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-  const planLabel = { starter: 'Starter', pro: 'Pro ⭐', premium: 'Premium 🚀' }[plan] || plan;
+  const planLabel = { fidelite: 'Fidélité', starter: 'Starter', pro: 'Pro ⭐', premium: 'Premium 🚀' }[plan] || plan;
   const trialDays = plan === 'starter' ? null : 14;
+  const loyaltyOnly = plan === 'fidelite';
 
   try {
     const { data, error } = await resend.emails.send({
@@ -274,7 +275,7 @@ async function sendWelcomeEmail(email, ownerName, salonName, plan, baseUrl) {
           </td>
           <td style="vertical-align:top;padding:12px 0 12px 14px;border-bottom:1px solid #f4f4f5">
             <strong style="color:#18181b;font-size:14px;display:block;margin-bottom:3px">Personnalisez votre profil</strong>
-            <span style="color:#71717a;font-size:13px">Ajoutez votre logo, couleurs, adresse et horaires d'ouverture.</span>
+            <span style="color:#71717a;font-size:13px">${loyaltyOnly ? 'Ajoutez votre logo et vos couleurs : la carte de fidélité les reprend.' : 'Ajoutez votre logo, couleurs, adresse et horaires d\'ouverture.'}</span>
           </td>
         </tr>
         <tr>
@@ -282,8 +283,8 @@ async function sendWelcomeEmail(email, ownerName, salonName, plan, baseUrl) {
             <div style="width:32px;height:32px;background:#EEF2FF;border-radius:50%;text-align:center;line-height:32px;font-weight:700;color:#6366F1;font-size:14px">2</div>
           </td>
           <td style="vertical-align:top;padding:12px 0 12px 14px;border-bottom:1px solid #f4f4f5">
-            <strong style="color:#18181b;font-size:14px;display:block;margin-bottom:3px">Ajoutez vos services</strong>
-            <span style="color:#71717a;font-size:13px">Définissez prix, durées et options de paiement en ligne si souhaité.</span>
+            <strong style="color:#18181b;font-size:14px;display:block;margin-bottom:3px">${loyaltyOnly ? 'Choisissez votre récompense' : 'Ajoutez vos services'}</strong>
+            <span style="color:#71717a;font-size:13px">${loyaltyOnly ? 'Nombre de visites et cadeau, dans Mes Clients → Carte de fidélité.' : 'Définissez prix, durées et options de paiement en ligne si souhaité.'}</span>
           </td>
         </tr>
         <tr>
@@ -291,8 +292,8 @@ async function sendWelcomeEmail(email, ownerName, salonName, plan, baseUrl) {
             <div style="width:32px;height:32px;background:#EEF2FF;border-radius:50%;text-align:center;line-height:32px;font-weight:700;color:#6366F1;font-size:14px">3</div>
           </td>
           <td style="vertical-align:top;padding:12px 0 12px 14px">
-            <strong style="color:#18181b;font-size:14px;display:block;margin-bottom:3px">Partagez votre lien de réservation</strong>
-            <span style="color:#71717a;font-size:13px">Copiez votre URL personnalisée et partagez-la sur Instagram, WhatsApp ou votre site.</span>
+            <strong style="color:#18181b;font-size:14px;display:block;margin-bottom:3px">${loyaltyOnly ? 'Affichez votre QR code au comptoir' : 'Partagez votre lien de réservation'}</strong>
+            <span style="color:#71717a;font-size:13px">${loyaltyOnly ? 'Vos clients le scannent et reçoivent leur carte sur leur téléphone.' : 'Copiez votre URL personnalisée et partagez-la sur Instagram, WhatsApp ou votre site.'}</span>
           </td>
         </tr>
       </table>
@@ -659,7 +660,7 @@ async function sendRescheduleEmail(booking, salon) {
 async function sendAdminNewSubscriptionEmail(adminEmail, { salonName, ownerEmail, plan, salonId, baseUrl }) {
   const fromName = process.env.SMTP_FROM_NAME || 'Kreno';
   const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-  const planLabel = { starter: 'Starter', pro: 'Pro ⭐', premium: 'Premium 🚀' }[plan] || plan;
+  const planLabel = { fidelite: 'Fidélité', starter: 'Starter', pro: 'Pro ⭐', premium: 'Premium 🚀' }[plan] || plan;
   const adminUrl = (baseUrl || process.env.BASE_URL || 'https://kreno.ch') + '/admin';
   const now = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
 

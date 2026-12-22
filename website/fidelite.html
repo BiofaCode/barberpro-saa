@@ -30,6 +30,8 @@
     .foot { margin-top: 18px; font-size: 15px; line-height: 1.4; }
     .foot strong { display: block; font-size: 18px; overflow-wrap: anywhere; }
     .full { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: #e7f6ec; color: #14532d; font-size: 15px; line-height: 1.45; }
+    .scan { margin-top: 14px; padding: 16px; border-radius: 16px; background: #fff; text-align: center; font-size: 15px; line-height: 1.45; }
+    .scan img { display: block; width: 180px; height: 180px; margin: 0 auto 8px; }
     .wallet { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
     .wallet a { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 12px; border-radius: 14px; background: #000; color: #fff; text-decoration: none; font-weight: 600; }
     .wallet svg { width: 22px; height: 22px; }
@@ -92,9 +94,10 @@
             '<strong>' + esc(card.reward) + '</strong></div>' +
         '</div>' +
         (full ? '<div class="full">Montrez cette carte au salon lors de votre prochaine visite pour recevoir votre récompense.</div>' : '') +
+        (d.booking === false ? '<div class="scan"><img src="/api/loyalty/' + encodeURIComponent(p.c) + '/' + encodeURIComponent(p.s) + '/qr.svg" alt="QR code de votre carte">Montrez ce code au salon à chaque visite pour recevoir votre tampon.</div>' : '') +
         walletButtons(d.wallet) +
-        (s.slug ? '<a class="book" href="/s/' + encodeURIComponent(s.slug) + '">Prendre rendez-vous</a>' : '') +
-        '<p class="note">Un tampon s\'ajoute tout seul après chaque visite.</p>';
+        (s.slug && d.booking !== false ? '<a class="book" href="/s/' + encodeURIComponent(s.slug) + '">Prendre rendez-vous</a>' : '') +
+        (d.booking === false ? '' : '<p class="note">Un tampon s\'ajoute tout seul après chaque visite.</p>');
       // Logo illisible : on affiche le nom du salon.
       var img = app.querySelector('.logo');
       if (img) img.onerror = function () { document.getElementById('brand').innerHTML = name; };

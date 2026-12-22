@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Carte de fidélité</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    /* Couleurs de la carte : remplacées par celles du salon (theme renvoyé par le serveur). */
+    :root { --bg: #2448e0; --fg: #fff; --stamp: #fff; --stamp-icon: #2448e0; }
+    html, body { min-height: 100vh; background: #f4f4f2; color: #18181b; font-family: 'Outfit', system-ui, sans-serif; }
+    main { max-width: 420px; margin: 0 auto; padding: 28px 18px 48px; }
+    .card { border-radius: 20px; padding: 20px; background: linear-gradient(150deg, var(--bg) 40%, color-mix(in srgb, var(--bg) 82%, var(--stamp))); color: var(--fg); box-shadow: 0 12px 28px rgba(24,24,27,.18); }
+    .logo { height: 60px; max-width: 170px; object-fit: contain; object-position: left center; display: block; }
+    .salon { font-size: 19px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+    .foot { margin-top: 18px; font-size: 15px; line-height: 1.4; }
+    .foot strong { display: block; font-size: 18px; overflow-wrap: anywhere; }
+    a:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+    .error { text-align: center; color: #57575f; padding-top: 80px; line-height: 1.5; }
+    .hello { font-size: 20px; font-weight: 600; }
+    .card .foot { margin-top: 16px; }
+    form { margin-top: 20px; display: grid; gap: 14px; }
+    label { display: grid; gap: 6px; font-size: 15px; font-weight: 500; }
+    label small { font-size: 14px; font-weight: 400; color: #57575f; }
+    input { font: inherit; font-size: 17px; font-weight: 400; min-height: 50px; padding: 12px 14px; border-radius: 12px; border: 1.5px solid #8a8a92; background: #fff; color: #18181b; width: 100%; }
+    input:focus { outline: 3px solid #2563eb; outline-offset: 1px; }
+    button { font: inherit; font-weight: 600; font-size: 17px; min-height: 52px; border: 0; border-radius: 14px; background: #18181b; color: #fff; cursor: pointer; }
+    button:disabled { opacity: .6; }
+    button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+    .note { font-size: 14px; line-height: 1.5; color: #57575f; }
+    .note a { color: inherit; }
+    .msg { padding: 14px 16px; border-radius: 14px; font-size: 15px; line-height: 1.45; background: #fdecec; color: #7f1d1d; }
+    .msg.ok { margin-top: 20px; background: #e7f6ec; color: #14532d; }
+    .msg:empty { display: none; }
+  </style>
+</head>
+<body>
+<main id="app"><p class="error">Chargement…</p></main>
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var slug = location.pathname.split('/').filter(Boolean)[1] || '';
+  var base = '/api/salon/' + encodeURIComponent(slug) + '/loyalty';
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fail() { app.innerHTML = '<p class="error">Ce salon ne propose pas de carte de fidélité pour le moment.</p>'; }
+  fetch(base).then(function (r) { return r.json(); }).then(function (res) {
+    if (!res || !res.success) return fail();
+    var d = res.data, s = d.salon, t = d.theme || {};
+    ['bg', 'fg', 'stamp'].forEach(function (k) { if (/^#[0-9a-f]{6}$/i.test(t[k] || '')) document.documentElement.style.setProperty('--' + k, t[k]); });
+    document.title = 'Carte de fidélité · ' + s.name;
+    var name = '<div class="salon">' + esc(s.name) + '</div>';
+    app.innerHTML =
+      '<div class="card"><div id="brand">' + (/^(https:\/\/|\/uploads\/)/.test(s.logo) ? '<img class="logo" src="' + esc(s.logo) + '" alt="' + esc(s.name) + '">' : name) + '</div>' +
+        '<div class="foot">Après ' + d.stampsRequired + ' visites :<strong>' + esc(d.reward) + '</strong></div></div>' +
+      '<form id="f" novalidate>' +
+        '<h1 class="hello" style="margin:0">Créez votre carte de fidélité</h1>' +
+        '<label>Prénom et nom<input name="name" autocomplete="name" maxlength="80"></label>' +
+        '<label>Téléphone<input name="phone" type="tel" autocomplete="tel" maxlength="30"></label>' +
+        '<label><span>E-mail <small>(facultatif, pour recevoir votre carte)</small></span><input name="email" type="email" autocomplete="email" maxlength="120"></label>' +
+        '<div class="msg" id="err" role="alert"></div>' +
+        '<button>Créer ma carte</button>' +
+        '<p class="note">Vos coordonnées servent au salon à gérer votre carte. <a href="/privacy">Confidentialité</a></p>' +
+      '</form>';
+    var img = app.querySelector('.logo');
+    if (img) img.onerror = function () { document.getElementById('brand').innerHTML = name; };
+    var f = document.getElementById('f'), err = document.getElementById('err'), btn = f.querySelector('button');
+    f.onsubmit = function (e) {
+      e.preventDefault(); err.textContent = ''; btn.disabled = true;
+      fetch(base + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.elements.name.value, phone: f.elements.phone.value, email: f.elements.email.value }) })
+        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          btn.disabled = false;
+          if (!r.success) { err.textContent = r.error || 'Une erreur est survenue, réessayez.'; return; }
+          if (r.data.url) { location.href = r.data.url; return; }
+          f.outerHTML = '<div class="msg ok">Vous avez déjà une carte ici. ' + (r.data.emailed ? 'Nous venons de vous envoyer le lien par e-mail.' : 'Demandez au salon de vous renvoyer le lien.') + '</div>';
+        })
+        .catch(function () { btn.disabled = false; err.textContent = 'Pas de connexion, réessayez.'; });
+    };
+  }).catch(fail);
+})();
+</script>
+</body>
+</html>

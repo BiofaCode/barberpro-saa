@@ -87,6 +87,7 @@
                         <input type="text" id="salonSearch" class="form-input" placeholder="🔍 Rechercher…" style="flex:1;min-width:200px;max-width:380px" oninput="filterSalons(this.value)">
                         <div style="display:flex;gap:6px;flex-wrap:wrap" id="planFilterBtns">
                           <button class="plan-filter-btn active" data-plan="" onclick="filterByPlan('')">Tous</button>
+                          <button class="plan-filter-btn" data-plan="fidelite" onclick="filterByPlan('fidelite')">🎁 Fidélité</button>
                           <button class="plan-filter-btn" data-plan="starter" onclick="filterByPlan('starter')">🥉 Starter</button>
                           <button class="plan-filter-btn" data-plan="pro" onclick="filterByPlan('pro')">🥈 Pro</button>
                           <button class="plan-filter-btn" data-plan="premium" onclick="filterByPlan('premium')">🥇 Premium</button>
