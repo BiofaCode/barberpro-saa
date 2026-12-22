@@ -1338,6 +1338,8 @@ h1, h2, h3, h4 {
   position: relative;
   transition: border-color .2s, box-shadow .2s, transform .2s;
 }
+.plan-wide { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 28px; align-items: center; }
+.plan-wide .plan-feats, .plan-wide .plan-desc { margin-bottom: 0; }
 .plan:hover { border-color: var(--border-2); box-shadow: var(--shadow); transform: translateY(-3px); }
 .plan-featured {
   border-color: var(--primary);
@@ -1659,6 +1661,7 @@ h1, h2, h3, h4 {
   .feat-large { grid-column: span 1; }
   .steps-row { grid-template-columns: 1fr; gap: 32px; }
   .plans { grid-template-columns: 1fr; }
+  .plan-wide { grid-template-columns: 1fr; gap: 20px; }
   .plan.featured { transform: none; } /* avoid overflow from scale on mobile */
   .testis-grid { grid-template-columns: 1fr; }
   .testis-card { min-height: 0; }

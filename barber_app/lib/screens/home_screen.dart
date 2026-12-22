@@ -24,7 +24,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _currentIndex = 0;
+  // Formule « Fidélité » : pas de rendez-vous, seulement les clients et le salon.
+  final bool _loyaltyOnly = (ApiService.currentSalon?['subscription'] as Map?)?['plan'] == 'fidelite';
+  late int _currentIndex = _loyaltyOnly ? 2 : 0;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final _dashboardKey = GlobalKey<DashboardScreenState>();
   final _appointmentsKey = GlobalKey<AppointmentsScreenState>();
@@ -112,9 +114,11 @@ class _HomeScreenState extends State<HomeScreen> {
           top: false,
           child: Row(
             children: [
-              _NavItem(icon: Icons.dashboard_rounded, label: 'Accueil', index: 0, current: _currentIndex, onTap: _onTap),
-              _NavItem(icon: Icons.calendar_month_rounded, label: 'RDV', index: 1, current: _currentIndex, onTap: _onTap),
-              _NewButton(onTap: _onNewTap),
+              if (!_loyaltyOnly) ...[
+                _NavItem(icon: Icons.dashboard_rounded, label: 'Accueil', index: 0, current: _currentIndex, onTap: _onTap),
+                _NavItem(icon: Icons.calendar_month_rounded, label: 'RDV', index: 1, current: _currentIndex, onTap: _onTap),
+                _NewButton(onTap: _onNewTap),
+              ],
               _NavItem(icon: Icons.people_rounded, label: 'Clients', index: 2, current: _currentIndex, onTap: _onTap),
               _NavItem(icon: Icons.storefront_rounded, label: 'Salon', index: 3, current: _currentIndex, onTap: _onTap),
             ],
@@ -182,6 +186,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EmployeesScreen()));
               },
             ),
+            if (!_loyaltyOnly) ...[
             _DrawerItem(
               icon: Icons.spa_rounded,
               label: 'Services',
@@ -206,6 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReviewsScreen()));
               },
             ),
+            ],
             const Spacer(),
             const Divider(),
             _DrawerItem(

@@ -22,6 +22,8 @@ const { getCORSHeaders, SECURITY_HEADERS, getClientIP } = require('./lib/securit
 const appleWallet = require('./lib/wallet/apple');
 const googleWallet = require('./lib/wallet/google');
 const { stampStripPng, iconPng, trimLogo } = require('./lib/wallet/image');
+const qrcode = require('qrcode-generator');
+const { PLANS: PLAN_PRICES, PLAN_CHF, planOf, hasBooking, mayUseLoyalty } = require('./lib/plans');
 const { cardTheme, CARD_STYLES } = require('./lib/wallet/theme');
 const { salonSeoHead } = require('./lib/salon-seo');
 const siteThemes = require('./lib/site-themes');
@@ -343,6 +345,8 @@ function cleanBookingText(body) {
 }
 
 // Salon as sent to the pro portal / app: internal admin notes stay internal.
+const isBasicPlan = salon => ['starter', 'fidelite'].includes(planOf(salon));
+
 function proSalon(salon) {
     if (!salon) return salon;
     const { adminNotes, ...rest } = salon;
@@ -955,7 +959,7 @@ route('GET', '/sitemap.xml', async (req, res) => {
             `<url><loc>${baseUrl}/faq</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>`,
         ];
 
-        const salonUrls = salons.filter(s => s.slug && !s.demoSeed && !s.hideFromSearch).map(s =>
+        const salonUrls = salons.filter(s => s.slug && !s.demoSeed && !s.hideFromSearch && hasBooking(s)).map(s =>
             `<url><loc>${baseUrl}/s/${encodeURIComponent(s.slug)}</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>`
         );
 
@@ -1048,6 +1052,7 @@ route('POST', '/api/admin/salons', async (req, res) => {
             status: 'active',
             price: (PLAN_PRICES[body.subscription?.plan || 'pro']?.amount || 4900) / 100,
         },
+        ...(body.subscription?.plan === 'fidelite' ? { loyalty: LOYALTY_START } : {}),
         smsReminders: { enabled: false, status: 'En développement' },
         rating: 0,
         reviewCount: 0,
@@ -1168,13 +1173,15 @@ route('PUT', '/api/admin/salons/:id/plan', async (req, res, params) => {
     const salon = await db.findSalonById(params.id);
     if (!salon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
 
-    if (!['starter', 'pro', 'premium'].includes(body.plan)) {
+    if (!pick(PLAN_PRICES, body.plan)) {
         return json(res, 400, { success: false, error: 'Plan invalide' });
     }
 
     const oldPlan = salon.subscription?.plan || 'starter';
     const subscription = { ...(salon.subscription || {}), plan: body.plan };
-    await db.updateSalon(params.id, { subscription });
+    // Retour à une formule sans fidélité : la carte s'arrête (les tampons restent enregistrés).
+    const losesLoyalty = PLAN_PRICES[planOf(salon)].loyalty && !PLAN_PRICES[body.plan].loyalty && salon.loyalty?.enabled;
+    await db.updateSalon(params.id, { subscription, ...(losesLoyalty ? { loyalty: { ...salon.loyalty, enabled: false, kept: false } } : {}) });
     await db.addSalonLog(params.id, 'plan_change', { from: oldPlan, to: body.plan });
     json(res, 200, { success: true, message: 'Plan mis à jour', data: subscription });
 });
@@ -1196,11 +1203,10 @@ route('PUT', '/api/admin/salons/:id/notes', async (req, res, params) => {
 route('GET', '/api/admin/salons/export-csv', async (req, res) => {
     const salons = await db.findSalons({});
     const rows = [['Nom', 'Email', 'Slug', 'Plan', 'Statut', 'Date création', 'MRR estimé (CHF)']];
-    const MRR = { starter: 39, pro: 49, premium: 89 };
     for (const s of salons) {
         const plan = s.subscription?.plan || 'starter';
         const status = s.subscription?.status || 'unknown';
-        const mrr = (status === 'active' || status === 'trial') ? (MRR[plan] || 0) : 0;
+        const mrr = (status === 'active' || status === 'trial') ? (PLAN_CHF[plan] || 0) : 0;
         const ownerEmail = s.owner?.email || '';
         const created = s.createdAt ? new Date(s.createdAt).toLocaleDateString('fr-FR') : '';
         rows.push([
@@ -1956,7 +1962,7 @@ route('POST', '/api/pro/salon/:salonId/gallery', async (req, res, params) => {
     if (!user || user.role === 'employee') return json(res, 403, { success: false, error: 'Accès refusé' });
     const salon = await db.findSalonById(params.salonId);
     if (!salon) return json(res, 404, { success: false });
-    if (salon.subscription?.plan === 'starter' || salon.plan === 'starter') return json(res, 403, { success: false, error: 'Fonctionnalité non disponible avec le plan Starter' });
+    if (isBasicPlan(salon)) return json(res, 403, { success: false, error: 'Fonctionnalité disponible sur les plans Pro et Premium uniquement' });
 
     // Parse multipart for image upload
     const { fields, fileBuffer, fileExt } = await parseMultipart(req);
@@ -1985,7 +1991,7 @@ route('DELETE', '/api/pro/salon/:salonId/gallery/:photoId', async (req, res, par
     if (!user || user.role === 'employee') return json(res, 403, { success: false, error: 'Accès refusé' });
     const salon = await db.findSalonById(params.salonId);
     if (!salon) return json(res, 404, { success: false });
-    if (salon.subscription?.plan === 'starter' || salon.plan === 'starter') return json(res, 403, { success: false, error: 'Fonctionnalité non disponible avec le plan Starter' });
+    if (isBasicPlan(salon)) return json(res, 403, { success: false, error: 'Fonctionnalité disponible sur les plans Pro et Premium uniquement' });
 
     const gallery = (salon.gallery || []).filter(p => p._id !== params.photoId);
     await db.updateSalon(params.salonId, { gallery });
@@ -2048,7 +2054,7 @@ route('POST', '/api/pro/salon/:salonId/testimonials', async (req, res, params) =
     if (!user || user.role === 'employee') return json(res, 403, { success: false, error: 'Accès refusé' });
     const salon = await db.findSalonById(params.salonId);
     if (!salon) return json(res, 404, { success: false });
-    if (salon.subscription?.plan === 'starter' || salon.plan === 'starter') return json(res, 403, { success: false, error: 'Fonctionnalité non disponible avec le plan Starter' });
+    if (isBasicPlan(salon)) return json(res, 403, { success: false, error: 'Fonctionnalité disponible sur les plans Pro et Premium uniquement' });
     const body = await parseBody(req);
 
     const testimonials = salon.testimonials || [];
@@ -2069,7 +2075,7 @@ route('PUT', '/api/pro/salon/:salonId/testimonials/:tid', async (req, res, param
     if (!user || user.role === 'employee') return json(res, 403, { success: false, error: 'Accès refusé' });
     const salon = await db.findSalonById(params.salonId);
     if (!salon) return json(res, 404, { success: false });
-    if (salon.subscription?.plan === 'starter' || salon.plan === 'starter') return json(res, 403, { success: false, error: 'Fonctionnalité non disponible avec le plan Starter' });
+    if (isBasicPlan(salon)) return json(res, 403, { success: false, error: 'Fonctionnalité disponible sur les plans Pro et Premium uniquement' });
     const body = await parseBody(req);
 
     const testimonials = (salon.testimonials || []).map(t =>
@@ -2084,7 +2090,7 @@ route('DELETE', '/api/pro/salon/:salonId/testimonials/:tid', async (req, res, pa
     if (!user || user.role === 'employee') return json(res, 403, { success: false, error: 'Accès refusé' });
     const salon = await db.findSalonById(params.salonId);
     if (!salon) return json(res, 404, { success: false });
-    if (salon.subscription?.plan === 'starter' || salon.plan === 'starter') return json(res, 403, { success: false, error: 'Fonctionnalité non disponible avec le plan Starter' });
+    if (isBasicPlan(salon)) return json(res, 403, { success: false, error: 'Fonctionnalité disponible sur les plans Pro et Premium uniquement' });
 
     const testimonials = (salon.testimonials || []).filter(t => t._id !== params.tid);
     await db.updateSalon(params.salonId, { testimonials });
@@ -2130,6 +2136,9 @@ route('POST', '/api/pro/salon/:salonId/employees', async (req, res, params) => {
     if (body.role !== 'owner') {
         if (plan === 'starter' && empCount >= 1) {
             return json(res, 403, { success: false, error: 'Limite atteinte : le pack Starter inclut vous + 1 employé. Passez au pack Pro pour en ajouter.' });
+        }
+        if (plan === 'fidelite' && empCount >= 1) {
+            return json(res, 403, { success: false, error: 'Limite atteinte : le pack Fidélité inclut vous + 1 employé. Passez au pack Pro pour en ajouter.' });
         }
         if (plan === 'pro' && empCount >= 5) {
             return json(res, 403, { success: false, error: 'Limite atteinte : le pack Pro inclut vous + 5 employés. Passez au pack Premium pour en ajouter.' });
@@ -2364,6 +2373,9 @@ route('POST', '/api/pro/salon/:salonId/bookings', async (req, res, params) => {
     if (!user) return json(res, 401, { success: false, error: 'Non autorisé' });
     const body = cleanBookingText(await parseBody(req));
     if (!body.clientName) return json(res, 400, { success: false, error: 'Nom du client requis' });
+    if (!hasBooking(await db.findSalonById(params.salonId))) {
+        return json(res, 403, { success: false, error: 'Les rendez-vous ne sont pas inclus dans le pack Fidélité. Passez au pack Starter ou Pro.' });
+    }
 
     const client = await db.findOrCreateClient(params.salonId, {
         name: body.clientName, email: body.clientEmail || '', phone: body.clientPhone || '',
@@ -2551,6 +2563,8 @@ function groupBookingsByClient(bookings) {
 //   client.loyaltyVersion = compteur pour éviter deux récompenses offertes en double
 // Un tampon = une visite faite (pas annulée, pas « Absent »), depuis startDate.
 const LOYALTY_DEFAULTS = { enabled: false, stampsRequired: 10, reward: '', countPastVisits: true, startDate: null, cardStyle: 'site' };
+// Formule « Fidélité » : la carte marche dès l'inscription, le salon change la récompense quand il veut.
+const LOYALTY_START = { ...LOYALTY_DEFAULTS, enabled: true, reward: 'Une prestation offerte' };
 
 function loyaltySettingsOf(salon) {
     const l = (salon && isPlainObject(salon.loyalty)) ? salon.loyalty : {};
@@ -2603,6 +2617,20 @@ function loyaltySig(clientId) {
 }
 function loyaltyUrl(clientId) {
     return `${SITE_URL}/fidelite/${encodeURIComponent(String(clientId))}/${loyaltySig(clientId)}`;
+}
+
+// Page d'inscription du salon (QR code au comptoir).
+const loyaltyJoinUrl = salon => (salon.slug ? `${SITE_URL}/carte/${encodeURIComponent(salon.slug)}` : null);
+// QR code sur la carte du client, pour les salons sans réservation (ailleurs, les tampons
+// viennent des rendez-vous) : scanné avec le téléphone du salon, il ouvre sa fiche.
+const loyaltyScanUrl = (salon, clientId) => (hasBooking(salon) ? null : `${SITE_URL}/pro?carte=${encodeURIComponent(String(clientId))}`);
+
+function sendQrSvg(res, text) {
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
+    res.end(qr.createSvgTag({ cellSize: 8, margin: 32, scalable: true }));
 }
 
 // Pour l'email de confirmation : null si la carte n'est pas activée (ou en cas d'erreur).
@@ -2692,12 +2720,19 @@ route('POST', '/api/pro/salon/:salonId/email-settings/test', async (req, res, pa
     json(res, 200, { success: true, data: { to, from: result.from, replyTo: result.replyTo, reviewUrl, google: !!googleUrl } });
 });
 
+const loyaltySettingsView = salon => ({
+    ...loyaltySettingsOf(salon),
+    allowed: mayUseLoyalty(salon), // false : carte réservée à Pro et Premium
+    booking: hasBooking(salon),
+    joinUrl: loyaltyJoinUrl(salon),
+});
+
 route('GET', '/api/pro/salon/:salonId/loyalty-settings', async (req, res, params) => {
     const user = verifySalonAccess(req, params.salonId);
     if (!user) return json(res, 403, { success: false, error: 'Accès refusé' });
     const salon = await db.findSalonById(params.salonId);
     if (!salon) return json(res, 404, { success: false });
-    json(res, 200, { success: true, data: loyaltySettingsOf(salon) });
+    json(res, 200, { success: true, data: loyaltySettingsView(salon) });
 });
 
 route('PUT', '/api/pro/salon/:salonId/loyalty-settings', async (req, res, params) => {
@@ -2708,7 +2743,11 @@ route('PUT', '/api/pro/salon/:salonId/loyalty-settings', async (req, res, params
     const body = await parseBody(req);
     const current = loyaltySettingsOf(salon);
     const next = { ...current };
+    if (body.enabled === true && !mayUseLoyalty(salon)) {
+        return json(res, 403, { success: false, error: 'La carte de fidélité est incluse dès le plan Pro. Changez de plan pour l\'activer.' });
+    }
     if (typeof body.enabled === 'boolean') next.enabled = body.enabled;
+    if (!PLAN_PRICES[planOf(salon)].loyalty && mayUseLoyalty(salon)) next.kept = true;
     if (body.stampsRequired !== undefined) {
         const n = parseInt(body.stampsRequired, 10);
         if (!(n >= 2 && n <= 50)) return json(res, 400, { success: false, error: 'Le nombre de tampons doit être entre 2 et 50.' });
@@ -2724,7 +2763,7 @@ route('PUT', '/api/pro/salon/:salonId/loyalty-settings', async (req, res, params
     if (next.countPastVisits) next.startDate = null;
     else if (!current.startDate || current.countPastVisits) next.startDate = localDateStr();
     await db.updateSalon(params.salonId, { loyalty: next });
-    json(res, 200, { success: true, data: next });
+    json(res, 200, { success: true, data: loyaltySettingsView({ ...salon, loyalty: next }) });
     // Nombre de tampons, récompense ou point de départ changés : les cartes Wallet suivent.
     if (['enabled', 'stampsRequired', 'reward', 'startDate', 'cardStyle'].some(k => next[k] !== current[k])) walletRefreshSalon(params.salonId);
 });
@@ -2780,12 +2819,17 @@ function loyaltyShareText(salon, client) {
     const firstName = String(client.name || '').trim().split(/\s+/)[0];
     return `Bonjour${firstName ? ` ${firstName}` : ''} ! Voici votre carte de fidélité ${salon.name || ''} 🎁\nOuvrez le lien et ajoutez-la à votre téléphone : ${loyaltyUrl(client._id)}`;
 }
-function loyaltyWhatsappUrl(salon, client) {
-    let n = String(client.phone || '').replace(/\(0\)/g, '').replace(/[^\d+]/g, '');
+// Chiffres au format international sans « + » (0… = numéro suisse), ou null.
+function intlPhone(phone) {
+    let n = String(phone || '').replace(/\(0\)/g, '').replace(/[^\d+]/g, '');
     if (n.startsWith('+')) n = n.slice(1);
     else if (n.startsWith('00')) n = n.slice(2);
-    else if (n.startsWith('0')) n = `41${n.slice(1)}`; // numéro suisse
-    if (!/^\d{8,15}$/.test(n)) return null;
+    else if (n.startsWith('0')) n = `41${n.slice(1)}`;
+    return /^\d{8,15}$/.test(n) ? n : null;
+}
+function loyaltyWhatsappUrl(salon, client) {
+    const n = intlPhone(client.phone);
+    if (!n) return null;
     return `https://wa.me/${n}?text=${encodeURIComponent(loyaltyShareText(salon, client))}`;
 }
 
@@ -2826,6 +2870,63 @@ route('POST', '/api/pro/salon/:salonId/clients/:clientId/loyalty/send', async (r
     return done({});
 });
 
+// ---- Inscription du client à la carte (QR code au comptoir) ----
+async function joinableSalon(slug) {
+    const salon = await db.findSalonBySlug(slug);
+    return salon && salon.active && loyaltySettingsOf(salon).enabled ? salon : null;
+}
+
+route('GET', '/api/salon/:slug/loyalty', async (req, res, params) => {
+    const salon = await joinableSalon(params.slug);
+    if (!salon) return json(res, 404, { success: false, error: 'Carte introuvable' });
+    const s = loyaltySettingsOf(salon);
+    json(res, 200, { success: true, data: { salon: { name: salon.name || '', logo: salon.logo || '' }, theme: cardTheme(salon), stampsRequired: s.stampsRequired, reward: s.reward } });
+});
+
+route('GET', '/api/salon/:slug/loyalty/qr.svg', async (req, res, params) => {
+    const salon = await joinableSalon(params.slug);
+    if (!salon) return json(res, 404, { success: false });
+    sendQrSvg(res, loyaltyJoinUrl(salon));
+});
+
+route('POST', '/api/salon/:slug/loyalty/join', async (req, res, params) => {
+    // Limite large : tous les clients peuvent être sur le même wifi du salon.
+    if (rateLimit(getClientIP(req), 'loyalty-join', 30, 60 * 60 * 1000)) {
+        return json(res, 429, { success: false, error: 'Trop d\'inscriptions, réessayez dans une heure.' });
+    }
+    const salon = await joinableSalon(params.slug);
+    if (!salon) return json(res, 404, { success: false, error: 'Carte introuvable' });
+    const body = await parseBody(req);
+    const name = str(body.name, 80).trim(), email = str(body.email, 120).trim().toLowerCase(), phone = str(body.phone, 30).trim();
+    const number = intlPhone(phone);
+    if (!name) return json(res, 400, { success: false, error: 'Indiquez votre prénom et votre nom.' });
+    if (!number) return json(res, 400, { success: false, error: 'Indiquez un numéro de téléphone valable.' });
+    if (email && !emailSettingsLib.MAIL_RE.test(email)) return json(res, 400, { success: false, error: 'Adresse e-mail invalide.' });
+
+    const existing = (await db.findClients({ salon: salon._id })).find(c => intlPhone(c.phone) === number || (email && String(c.email || '').toLowerCase() === email));
+    if (existing) {
+        // Jamais le lien d'une carte existante à l'écran : n'importe qui pourrait saisir ce numéro.
+        // Il part seulement à l'adresse déjà enregistrée.
+        const canMail = emailSettingsLib.MAIL_RE.test(String(existing.email || ''));
+        if (canMail && !rateLimit(String(existing._id), 'loyalty-send', 5, 60 * 60 * 1000)) {
+            const card = loyaltyCard(await db.findBookings({ salon: salon._id, client: existing._id }), existing, loyaltySettingsOf(salon));
+            await sendLoyaltyCardEmail(existing, salon, { ...card, url: loyaltyUrl(existing._id), wallet: walletLinks(existing._id) });
+        }
+        return json(res, 200, { success: true, data: { existing: true, emailed: canMail } });
+    }
+    const client = await db.createClient(salon._id, { name, email, phone });
+    json(res, 201, { success: true, data: { url: loyaltyUrl(client._id) } });
+    if (email) {
+        const card = loyaltyCard([], client, loyaltySettingsOf(salon));
+        sendLoyaltyCardEmail(client, salon, { ...card, url: loyaltyUrl(client._id), wallet: walletLinks(client._id) }).catch(() => {});
+    }
+});
+
+route('GET', '/api/loyalty/:clientId/:sig/qr.svg', async (req, res, params) => {
+    if (!safeEqual(params.sig, loyaltySig(params.clientId))) return json(res, 404, { success: false });
+    sendQrSvg(res, `${SITE_URL}/pro?carte=${encodeURIComponent(params.clientId)}`);
+});
+
 // Carte vue par le client (lien personnel signé, sans connexion).
 route('GET', '/api/loyalty/:clientId/:sig', async (req, res, params) => {
     if (!safeEqual(params.sig, loyaltySig(params.clientId))) return json(res, 404, { success: false, error: 'Carte introuvable' });
@@ -2840,7 +2941,7 @@ route('GET', '/api/loyalty/:clientId/:sig', async (req, res, params) => {
         success: true,
         data: {
             salon: { name: salon.name || '', slug: salon.slug || '', logo: salon.logo || '' },
-            theme: cardTheme(salon),
+            theme: cardTheme(salon), booking: hasBooking(salon),
             firstName: String(client.name || '').trim().split(/\s+/)[0] || '',
             card,
             wallet: walletLinks(client._id),
@@ -2915,6 +3016,7 @@ function walletImageUrls(ctx) {
     // Change avec les couleurs ou le logo : Google recharge alors les images.
     const v = crypto.createHash('sha1').update(JSON.stringify([cardTheme(ctx.salon), ctx.salon.logo || ''])).digest('hex').slice(0, 8);
     return {
+        scanUrl: loyaltyScanUrl(ctx.salon, ctx.client._id),
         stripUrl: `${SITE_URL}/api/wallet/strip/${id}/${sig}?v=${ctx.card.stamps}-${ctx.card.stampsRequired}-${v}`,
         logoUrl: `${SITE_URL}/api/wallet/icon/${encodeURIComponent(String(ctx.salon._id))}?v=${v}`,
         cardUrl: loyaltyUrl(ctx.client._id),
@@ -2965,7 +3067,7 @@ async function sendApplePass(res, ctx) {
     const pkpass = await appleWallet.buildPass({
         cfg, salon: ctx.salon, firstName: ctx.firstName, card: ctx.card, serial,
         authToken: applePassAuth(serial), webServiceURL: `${SITE_URL}/api/wallet/apple`,
-        cardUrl: loyaltyUrl(serial), bookUrl: ctx.salon.slug ? `${SITE_URL}/s/${ctx.salon.slug}` : '',
+        cardUrl: loyaltyUrl(serial), scanUrl: loyaltyScanUrl(ctx.salon, serial), bookUrl: ctx.salon.slug && hasBooking(ctx.salon) ? `${SITE_URL}/s/${ctx.salon.slug}` : '',
         logo: await salonLogo(ctx.salon),
     });
     const lastMod = new Date((ctx.client.walletUpdatedAt || Math.floor(Date.now() / 1000)) * 1000).toUTCString();
@@ -3259,12 +3361,6 @@ route('POST', '/api/pro/sms/buy', async (req, res) => {
 
 const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
 
-const PLAN_PRICES = {
-    starter: { amount: 3900, name: 'Pack Starter', employees: 1 },
-    pro: { amount: 4900, name: 'Pack Pro', employees: 5 },
-    premium: { amount: 8900, name: 'Pack Premium', employees: 999 }
-};
-
 route('POST', '/api/stripe/create-checkout', async (req, res) => {
     if (!stripe) return json(res, 500, { success: false, error: 'Stripe non configuré' });
     const body = await parseBody(req);
@@ -3539,6 +3635,7 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
                 samedi: { open: '09:00', close: '18:00' },
             },
             subscription: { plan: plan || 'pro', status: 'pending_payment' },
+            ...(plan === 'fidelite' ? { loyalty: LOYALTY_START } : {}),
             smsReminders: { enabled: false, status: 'En développement' },
             rating: 0,
             reviewCount: 0,
@@ -3696,7 +3793,7 @@ route('POST', '/api/stripe/webhook', async (req, res) => {
             // Determine trial length (30j if referred, 14j otherwise)
             const trialDays = refCode ? 30 : 14;
             const trialEnd = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString();
-            const SMS_CREDITS_BY_PLAN = { starter: 0, pro: 200, premium: 400 };
+            const SMS_CREDITS_BY_PLAN = { fidelite: 0, starter: 0, pro: 200, premium: 400 };
             const initialSms = SMS_CREDITS_BY_PLAN[plan] || 0;
             await db.updateSalon(salonId, {
                 active: true,
@@ -3736,7 +3833,7 @@ route('POST', '/api/stripe/webhook', async (req, res) => {
             if (salons.length > 0) {
                 const salon = salons[0];
                 const plan = salon.subscription?.plan || 'pro';
-                const SMS_MONTHLY = { starter: 0, pro: 200, premium: 400 };
+                const SMS_MONTHLY = { fidelite: 0, starter: 0, pro: 200, premium: 400 };
                 const monthlyCredits = SMS_MONTHLY[plan] || 0;
                 if (monthlyCredits > 0) {
                     // Unused plan credits don't roll over, but purchased/offered ones do
@@ -3852,7 +3949,7 @@ route('POST', '/api/pro/stripe/connect/onboard', async (req, res) => {
     if (!user || user.role !== 'owner') return json(res, 401, { success: false, error: 'Non autorisé' });
     const salon = await db.findSalonById(user.salonId);
     if (!salon) return json(res, 404, { success: false, error: 'Salon non trouvé' });
-    if (salon.subscription?.plan === 'starter') return json(res, 403, { success: false, error: 'Fonctionnalité disponible sur les plans Pro et Premium uniquement' });
+    if (isBasicPlan(salon)) return json(res, 403, { success: false, error: 'Fonctionnalité disponible sur les plans Pro et Premium uniquement' });
 
     try {
         let accountId = salon.stripeConnect?.accountId;
@@ -4313,7 +4410,7 @@ route('GET', '/api/salons/public', async (req, res) => {
     const city = (url.searchParams.get('city') || '').trim().toLowerCase();
     const category = (url.searchParams.get('category') || '').trim();
 
-    let salons = await db.findSalons({ active: true });
+    let salons = (await db.findSalons({ active: true })).filter(hasBooking);
 
     if (q) salons = salons.filter(s =>
         (s.name || '').toLowerCase().includes(q) ||
@@ -4381,6 +4478,7 @@ route('GET', '/api/salon/:slug', async (req, res, params) => {
 route('GET', '/api/salon/:slug/available-slots', async (req, res, params) => {
     const salon = await db.findSalonBySlug(params.slug);
     if (!salon) return json(res, 404, { success: false });
+    if (!hasBooking(salon)) return json(res, 403, { success: false, error: 'Ce salon ne prend pas de réservation en ligne.' });
     const url = new URL(req.url, 'http://localhost');
     const date = url.searchParams.get('date');
     const employeeId = url.searchParams.get('employeeId') || null;
@@ -4451,6 +4549,7 @@ route('POST', '/api/salon/:slug/book', async (req, res, params) => {
     }
     const salon = await db.findSalonBySlug(params.slug);
     if (!salon || !salon.active) return json(res, 404, { success: false, error: 'Salon non trouvé' });
+    if (!hasBooking(salon)) return json(res, 403, { success: false, error: 'Ce salon ne prend pas de réservation en ligne.' });
     const body = cleanBookingText(await parseBody(req));
 
     if (!body.clientName || !String(body.clientName).trim()) {
@@ -4552,6 +4651,7 @@ route('POST', '/api/salon/:slug/payment/checkout', async (req, res, params) => {
     }
     const salon = await db.findSalonBySlug(params.slug);
     if (!salon || !salon.active) return json(res, 404, { success: false, error: 'Salon non trouvé' });
+    if (!hasBooking(salon)) return json(res, 403, { success: false, error: 'Ce salon ne prend pas de réservation en ligne.' });
 
     const connectId = salon.stripeConnect?.accountId;
     if (!connectId || salon.stripeConnect?.status !== 'connected') {
@@ -5251,6 +5351,9 @@ tr+tr td{border-top:1px solid #f0f0f0}
         });
         return;
     }
+    else if (/^\/carte\/[a-z0-9-]+\/?$/.test(pathname)) {
+        filePath = path.join(__dirname, 'website', 'carte.html');
+    }
     else if (pathname.startsWith('/cancel/')) {
         const filePath = path.join(__dirname, 'website', 'cancel.html');
         const rawToken = pathname.split('/cancel/')[1]?.split('?')[0] || '';
@@ -5329,6 +5432,11 @@ tr+tr td{border-top:1px solid #f0f0f0}
 
                 // Async: fetch salon for server-side SEO injection
                 db.findSalonBySlug(salonSlug).then(salon => {
+                    // Formule sans réservation : la page du salon est l'inscription à la carte.
+                    if (salon && !hasBooking(salon)) {
+                        res.writeHead(302, { Location: `/carte/${salonSlug}` });
+                        return res.end();
+                    }
                     if (salon) {
                         const seoHead = salonSeoHead(salon, { slug: salonSlug, baseUrl: SITE_URL });
                         const img = /^https:\/\/[^\s"'<>]+$/i.test(salon.logo || '') ? salon.logo : '';

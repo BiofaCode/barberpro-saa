@@ -185,8 +185,8 @@ function initApp() {
                 const el = document.getElementById(id);
                 if (el) el.style.display = 'none';
             });
-            activatePage('bookings');
-            setTimeout(loadBookings, 0);
+            if (isLoyaltyOnly()) { activatePage('clients'); setTimeout(loadClients, 0); }
+            else { activatePage('bookings'); setTimeout(loadBookings, 0); }
         } else {
             // Afficher les items standard
             Array.from(sidebarNav.querySelectorAll('a')).forEach(a => {
@@ -201,15 +201,50 @@ function initApp() {
             if (navBranches) navBranches.style.display = isPremium ? 'flex' : 'none';
             if (navIntegrations) navIntegrations.style.display = isPremium ? 'flex' : 'none';
 
-            activatePage('dashboard');
-            setTimeout(loadDashboard, 0);
+            if (isLoyaltyOnly()) {
+                activatePage('clients');
+                setTimeout(loadClients, 0);
+            } else {
+                activatePage('dashboard');
+                setTimeout(loadDashboard, 0);
+            }
         }
     }
+
+    applyLoyaltyOnly();
+    openScannedCard();
 
     // Setup push notifications (owner only, non-blocking)
     if (currentUser?.role !== 'employee') {
         setTimeout(setupPushNotifications, 3000);
     }
+}
+
+// ---- Formule « Fidélité » (sans rendez-vous) ----
+const isLoyaltyOnly = () => currentSalon?.subscription?.plan === 'fidelite';
+
+// Cache ce qui concerne les rendez-vous ; les employés gardent les clients pour donner les tampons.
+function applyLoyaltyOnly() {
+    const on = isLoyaltyOnly();
+    document.body.classList.toggle('loyalty-only', on);
+    if (!on) return;
+    document.querySelectorAll('.sidebar-nav a.nav-item').forEach(a => {
+        const oc = a.getAttribute('onclick') || '';
+        if (oc.includes("'clients'")) a.style.display = 'flex';
+        else if (['dashboard', 'bookings', 'services', 'reviews'].some(p => oc.includes(`'${p}'`))) a.style.display = 'none';
+    });
+    const c = document.getElementById('bnav-clients');
+    if (c) c.style.display = '';
+    const site = document.querySelector('.topbar [onclick="openWebsite()"]');
+    if (site) site.textContent = 'Page d\'inscription';
+}
+
+// Carte scannée avec l'appareil photo (QR code du client → /pro?carte=<id>) : ouvre sa fiche.
+function openScannedCard() {
+    const id = new URLSearchParams(location.search).get('carte');
+    if (!id || !/^[\w-]{1,64}$/.test(id)) return;
+    history.replaceState(null, '', location.pathname);
+    setTimeout(() => showClientProfile(id), 0);
 }
 
 // ---- Push Notifications ----
@@ -288,7 +323,7 @@ function copyShareLink() {
 
 function openWebsite() {
     if (currentSalon?.slug) {
-        window.open(`/s/${currentSalon.slug}`, '_blank');
+        window.open(`/${isLoyaltyOnly() ? 'carte' : 's'}/${currentSalon.slug}`, '_blank');
     } else {
         alert('Impossible d\'ouvrir le site - aucun slug trouvé');
     }
@@ -545,7 +580,7 @@ async function loadDashboard(_retry = 0) {
         let subBanner = '';
         const sub = currentSalon?.subscription;
         if (sub) {
-            const planNames = { starter: 'Starter', pro: 'Pro', premium: 'Premium' };
+            const planNames = { fidelite: 'Fidélité', starter: 'Starter', pro: 'Pro', premium: 'Premium' };
             const statusColors = {
                 trial: 'rgba(99,102,241,0.15)',
                 active: 'rgba(34,197,94,0.12)',
@@ -1786,7 +1821,7 @@ function loyaltyBoxHtml(clientId, l) {
             </div>
             <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
                 ${full ? `<button class="btn btn-primary btn-sm" onclick="redeemLoyalty('${id}')">✅ Récompense offerte</button>` : ''}
-                <button class="btn btn-ghost btn-sm" onclick="adjustLoyalty('${id}', 1)">+1 tampon</button>
+                <button class="btn ${isLoyaltyOnly() && !full ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="adjustLoyalty('${id}', 1)">+1 tampon</button>
                 <button class="btn btn-ghost btn-sm" onclick="adjustLoyalty('${id}', -1)">−1 tampon</button>
             </div>
             ${l.rewardsRedeemed ? `<div style="font-size:.75rem;color:var(--text-muted);margin-top:6px">${l.rewardsRedeemed} récompense${l.rewardsRedeemed > 1 ? 's' : ''} déjà offerte${l.rewardsRedeemed > 1 ? 's' : ''}</div>` : ''}
@@ -1848,6 +1883,33 @@ function copyLoyaltyLink(url) {
     navigator.clipboard?.writeText(url).then(() => showToast('Lien copié ✅'), () => prompt('Lien de la carte :', url));
 }
 
+// QR code à poser au comptoir : le client le scanne et crée sa carte.
+function showLoyaltyQr() {
+    const slug = encodeURIComponent(currentSalon?.slug || '');
+    document.getElementById('modalTitle').textContent = 'QR code pour vos clients';
+    document.getElementById('modalBody').innerHTML = `
+        <div style="text-align:center">
+            <img src="/api/salon/${slug}/loyalty/qr.svg" alt="QR code d'inscription à la carte de fidélité" style="width:240px;max-width:100%;border-radius:12px;background:#fff"
+                onerror="this.replaceWith('Activez d\\'abord la carte de fidélité.')">
+            <p style="font-size:.9rem;line-height:1.5;margin-top:12px">Imprimez-le et posez-le au comptoir. Le client le scanne avec son téléphone et crée sa carte.</p>
+        </div>`;
+    document.getElementById('modalFooter').innerHTML = `
+        <a class="btn btn-ghost" href="/carte/${slug}" target="_blank" rel="noopener">Ouvrir la page</a>
+        <button class="btn btn-primary" onclick="printLoyaltyQr()">Imprimer</button>`;
+    document.getElementById('modal').classList.add('active');
+}
+function printLoyaltyQr() {
+    const w = window.open('', '_blank');
+    if (!w) { showToast('Autorisez les fenêtres pour imprimer', 'error'); return; }
+    const src = `${location.origin}/api/salon/${encodeURIComponent(currentSalon.slug)}/loyalty/qr.svg`;
+    w.document.write(`<!DOCTYPE html><title>QR code</title><body style="font-family:sans-serif;text-align:center;padding:40px">
+        <h1 style="font-size:34px;margin:0 0 8px">${esc(currentSalon.name || '')}</h1>
+        <p style="font-size:22px;margin:0 0 20px">Scannez pour créer votre carte de fidélité</p>
+        <img src="${esc(src)}" style="width:420px;max-width:100%">`);
+    w.document.close();
+    w.document.querySelector('img').onload = () => w.print();
+}
+
 async function showLoyaltySettings() {
     if (currentUser?.role === 'employee') { showToast('Réservé au propriétaire', 'error'); return; }
     let s = { enabled: false, stampsRequired: 10, reward: '', countPastVisits: true };
@@ -1859,12 +1921,15 @@ async function showLoyaltySettings() {
     document.getElementById('modalTitle').textContent = '🎁 Carte de fidélité';
     document.getElementById('modalBody').innerHTML = `
         <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:14px;line-height:1.5">
-            Un tampon est ajouté automatiquement après chaque visite (les RDV annulés ou « Absent » ne comptent pas).
+            ${s.booking === false
+                ? 'À chaque visite, scannez la carte du client avec l\'appareil photo de votre téléphone, puis appuyez sur « +1 tampon ».'
+                : 'Un tampon est ajouté automatiquement après chaque visite (les RDV annulés ou « Absent » ne comptent pas).'}
             Quand la carte est pleine, la fiche du client affiche « Récompense à offrir ».
         </p>
         <label style="display:flex;gap:8px;align-items:center;margin-bottom:14px;font-weight:600">
-            <input type="checkbox" id="loyEnabled" ${s.enabled ? 'checked' : ''}> Activer la carte de fidélité
+            <input type="checkbox" id="loyEnabled" ${s.enabled ? 'checked' : ''} ${s.allowed === false ? 'disabled' : ''}> Activer la carte de fidélité
         </label>
+        ${s.allowed === false ? '<p style="font-size:.85rem;line-height:1.5;margin-bottom:14px">La carte de fidélité est incluse dans les plans Pro et Premium. <a href="/#pricing" target="_blank" rel="noopener">Voir les plans</a></p>' : ''}
         <div class="form-group">
             <label class="form-label">Nombre de visites pour la récompense</label>
             <input type="number" class="form-input" id="loyStamps" min="2" max="50" value="${Number(s.stampsRequired) || 10}">
@@ -1873,7 +1938,7 @@ async function showLoyaltySettings() {
             <label class="form-label">Récompense</label>
             <input type="text" class="form-input form-input-full" id="loyReward" maxlength="120" placeholder="Ex. 10e coupe offerte" value="${esc(s.reward || '')}">
         </div>
-        <label style="display:flex;gap:8px;align-items:flex-start;font-size:.85rem">
+        <label style="display:${s.booking === false ? 'none' : 'flex'};gap:8px;align-items:flex-start;font-size:.85rem">
             <input type="checkbox" id="loyPast" ${s.countPastVisits ? 'checked' : ''}>
             <span>Compter aussi les visites déjà faites (sinon, les cartes démarrent à zéro aujourd'hui)</span>
         </label>
@@ -1954,7 +2019,7 @@ function _renderClientsList(clients) {
                 <div class="data-card-name">${esc(c.name)} ${clientBadge(c)} ${loyaltyBadge(c)}</div>
                 <div class="data-card-sub">${esc(c.email || '')} ${c.phone ? '· ' + esc(c.phone) : ''}</div>
             </div>
-            <div class="data-card-right">
+            <div class="data-card-right booking-only">
                 <div class="data-card-value">${visits}</div>
                 <div class="data-card-label">visite${visits === 1 ? '' : 's'}</div>
             </div>
@@ -2004,7 +2069,7 @@ async function showClientProfile(clientId) {
 
         document.getElementById('modalTitle').textContent = `👤 ${c.name}`;
         document.getElementById('modalBody').innerHTML = `
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px">
+            <div class="booking-only" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px">
                 <div style="background:var(--bg-surface);border-radius:10px;padding:12px;text-align:center">
                     <div style="font-size:20px;font-weight:700;color:var(--primary)">${visits}</div>
                     <div style="font-size:11px;color:var(--text-muted)">Visites</div>
@@ -2080,7 +2145,7 @@ async function loadEmployees() {
 
         // Limits count employees only: the owner is bookable on top (same rule as the server).
         let limit = 999;
-        if (plan === 'starter') limit = 1;
+        if (plan === 'starter' || plan === 'fidelite') limit = 1;
         if (plan === 'pro') limit = 5;
         const employeeCount = emps.filter(e => e.role !== 'owner').length;
 
@@ -3088,7 +3153,7 @@ async function loadSettings() {
             </div>
 
             <!-- SECTION AVANCÉE : domaine, galerie, témoignages -->
-            <div style="margin-bottom:8px">
+            <div class="booking-only" style="margin-bottom:8px">
                 <button type="button" onclick="toggleAdvancedSections()" style="background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:10px;padding:10px 16px;width:100%;display:flex;align-items:center;justify-content:space-between;cursor:pointer;color:var(--text-sec);font-size:.88rem">
                     <span>🔧 Fonctionnalités avancées (domaine, galerie, témoignages)</span>
                     <span id="advancedSectionsArrow" style="transition:transform .2s">▼</span>
@@ -3190,7 +3255,7 @@ async function loadSettings() {
             </div><!-- end advancedSectionsContent -->
 
             <!-- HORAIRES -->
-            <div class="card" style="margin-bottom:20px">
+            <div class="card booking-only" style="margin-bottom:20px">
                 <div class="card-header"><h3>🕐 Horaires d'ouverture</h3></div>
                 <div class="card-body">
                     ${hoursRows}
@@ -3199,7 +3264,7 @@ async function loadSettings() {
             </div>
 
             <!-- CRÉNEAUX DE RÉSERVATION -->
-            <div class="card" style="margin-bottom:20px">
+            <div class="card booking-only" style="margin-bottom:20px">
                 <div class="card-header"><h3>📅 Créneaux de réservation en ligne</h3></div>
                 <div class="card-body">
                     <p style="font-size:.85rem;color:var(--text-sec);margin-bottom:12px">La durée de chaque prestation se règle dans « Prestations ». Ici, vous choisissez quels horaires sont proposés à vos clients.</p>
@@ -3228,7 +3293,7 @@ async function loadSettings() {
             </div>
 
             <!-- CONGÉS / VACANCES -->
-            <div class="card" style="margin-bottom:20px">
+            <div class="card booking-only" style="margin-bottom:20px">
                 <div class="card-header"><h3>🏖 Congés & Fermetures</h3></div>
                 <div class="card-body">
                     <p style="font-size:.85rem;color:var(--text-sec);margin-bottom:12px">Ajoutez les jours de fermeture exceptionnelle (vacances, jours fériés...). Ces jours seront grisés dans le calendrier de réservation.</p>
@@ -3252,7 +3317,7 @@ async function loadSettings() {
             </div>
 
             <!-- OUVERTURES EXCEPTIONNELLES -->
-            <div class="card" style="margin-bottom:20px">
+            <div class="card booking-only" style="margin-bottom:20px">
                 <div class="card-header"><h3>📆 Ouvertures exceptionnelles</h3></div>
                 <div class="card-body">
                     <p style="font-size:.85rem;color:var(--text-sec);margin-bottom:12px">Ouvrez un jour précis où vous êtes fermé d'habitude (ex. un lundi avant les fêtes). Seule cette date est ouverte : vos horaires de la semaine ne changent pas.</p>
@@ -3292,7 +3357,7 @@ async function loadSettings() {
             </div>
 
             <!-- PAIEMENTS EN LIGNE -->
-            <div class="card" style="margin-bottom:20px" id="stripeConnectCard">
+            <div class="card booking-only" style="margin-bottom:20px" id="stripeConnectCard">
                 <div class="card-header"><h3>💳 Paiements en ligne</h3></div>
                 <div class="card-body" id="stripeConnectBody">
                     <div style="text-align:center;color:var(--text-muted);font-size:.85rem">Chargement…</div>

@@ -971,3 +971,7 @@ body {
 .be-color { display: flex; align-items: center; gap: 10px; font-size: .85rem; cursor: pointer; }
 .be-color input { width: 46px; height: 38px; border: none; border-radius: 8px; cursor: pointer; background: none; }
 .be-color small { color: var(--text-muted); font-family: monospace; }
+
+/* Formule « Fidélité » : rien sur les rendez-vous */
+.loyalty-only #bnav-dashboard, .loyalty-only #bnav-bookings, .loyalty-only #bnav-new,
+.loyalty-only #clientSegments, .loyalty-only .booking-only { display: none !important; }

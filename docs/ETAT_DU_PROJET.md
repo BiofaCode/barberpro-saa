@@ -11,6 +11,15 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
 `claude/beautiful-edison-u9lm2z`, en PR à fusionner. Tests : **230 Jest + 9 Flutter**, verts en CI (GitHub Actions,
 `.github/workflows/tests.yml`, sur chaque PR et push sur `main`).
 
+### Offre « Fidélité » à 20 CHF (22 décembre 2026)
+
+- Prix et contenu des formules : `lib/plans.js` (fidelite 20, starter 39, pro 49, premium 89). La carte de fidélité
+  est incluse dans Fidélité, Pro et Premium. Un salon Starter qui l'utilisait déjà la garde (`loyalty.kept`).
+- Formule `fidelite` : aucune réservation (site, portail, app) ; `/s/<slug>` mène à `/carte/<slug>`.
+- `/carte/<slug>` : le client crée sa carte (QR code du portail → Mes Clients → QR code). Si le numéro ou l'e-mail
+  existe déjà, le lien n'est jamais affiché : il part à l'adresse enregistrée.
+- Tampon : le QR code de la carte du client ouvre sa fiche dans le portail (`/pro?carte=<id>`), puis « +1 tampon ».
+
 ### Fait le 22 décembre 2026 (branche `claude/project-thread-q0eugs`) — carte de fidélité : design + envoi
 
 - Look tiré du salon (`lib/wallet/theme.js`) : même thème pour Wallet, page client, portail et app. Fond du site
