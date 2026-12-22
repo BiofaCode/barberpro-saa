@@ -1325,6 +1325,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final rewardCtrl = TextEditingController(text: (l['reward'] ?? '').toString());
     bool enabled = enable || l['enabled'] == true;
     bool countPast = l['countPastVisits'] != false;
+    bool colorBg = l['cardStyle'] == 'color';
     bool saving = false;
 
     showModalBottomSheet(
@@ -1355,6 +1356,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildTextField(rewardCtrl, 'Récompense (ex. 10e coupe offerte)', Icons.card_giftcard_rounded),
                 const SizedBox(height: 8),
                 _buildSmsToggle('Compter aussi les visites déjà faites', countPast, (v) => setModalState(() => countPast = v)),
+                const SizedBox(height: 8),
+                _buildSmsToggle('Fond de la carte dans votre couleur principale', colorBg, (v) => setModalState(() => colorBg = v)),
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
@@ -1366,6 +1369,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         'stampsRequired': int.tryParse(stampsCtrl.text.trim()) ?? 0,
                         'reward': rewardCtrl.text.trim(),
                         'countPastVisits': countPast,
+                        'cardStyle': colorBg ? 'color' : 'site',
                       });
                       if (!ctx.mounted) return;
                       if (ok) {

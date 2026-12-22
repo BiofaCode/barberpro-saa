@@ -11,6 +11,15 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
 `claude/beautiful-edison-u9lm2z`, en PR à fusionner. Tests : **230 Jest + 9 Flutter**, verts en CI (GitHub Actions,
 `.github/workflows/tests.yml`, sur chaque PR et push sur `main`).
 
+### Fait le 22 décembre 2026 (branche `claude/project-thread-q0eugs`) — carte de fidélité : design + envoi
+
+- Look tiré du salon (`lib/wallet/theme.js`) : même thème pour Wallet, page client, portail et app. Fond du site
+  par défaut, ou fond dans la couleur principale (`salon.loyalty.cardStyle` = `site` / `color`).
+- Logo du salon dans la carte (`salonLogo`, cache 1 h) ; logo absent ou illisible = nom du salon.
+- Images des tampons faites avec `sharp`.
+- Fiche client → « Envoyer la carte au client » : WhatsApp (message prérempli, le salon appuie sur Envoyer),
+  e-mail, SMS (1 crédit). Route `POST …/clients/:id/loyalty/send`, date dans `client.loyaltySentAt`.
+
 ### Fait le 21 décembre 2026 (branche `claude/project-thread-lmqwq2`) — e-mail d'avis + fidélité dans l'app
 - Retour de Divio : l'e-mail « après la prestation » arrivait au nom d'Osmo et menait à la page d'avis Kreno.
 - **Réglage par salon** `salon.emailSettings = { senderName, replyTo, googleReviewUrl }` (`lib/email-settings.js`),

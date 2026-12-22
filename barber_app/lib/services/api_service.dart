@@ -623,6 +623,24 @@ class ApiService {
     return (null, 'Erreur réseau');
   }
 
+  /// Envoie sa carte au client. channel = 'whatsapp' (renvoie `url`, à ouvrir), 'email' ou 'sms'.
+  static Future<(Map<String, dynamic>?, String?)> sendLoyaltyCard(String clientId, String channel) async {
+    if (_salonId == null) return (null, 'Non connecté');
+    try {
+      final res = await _post(
+        Uri.parse('$_url/api/pro/salon/$_salonId/clients/$clientId/loyalty/send'),
+        headers: _authHeaders,
+        body: jsonEncode({'channel': channel}),
+      );
+      final data = jsonDecode(res.body);
+      if (data['success'] == true) return (Map<String, dynamic>.from(data['data']), null);
+      return (null, (data['error'] as String?) ?? 'Erreur');
+    } catch (e) {
+      debugPrint('API Error (sendLoyaltyCard): $e');
+    }
+    return (null, 'Erreur réseau');
+  }
+
   /// Réglages de la carte de fidélité (mêmes données que le portail web).
   static Future<Map<String, dynamic>?> getLoyaltySettings() async {
     if (_salonId == null) return null;

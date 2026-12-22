@@ -9,6 +9,9 @@ jest.mock('../db', () => ({
     updateSalon: jest.fn().mockResolvedValue({}),
     findClients: jest.fn().mockResolvedValue([]),
     findClientById: jest.fn(),
+    updateClient: jest.fn().mockResolvedValue({}),
+    consumeSmsCredit: jest.fn(),
+    refundSmsCredit: jest.fn().mockResolvedValue(),
     addClientLoyaltyEvent: jest.fn().mockResolvedValue(true),
     findBookings: jest.fn().mockResolvedValue([]),
     findBlocks: jest.fn().mockResolvedValue([]),
@@ -172,5 +175,80 @@ describe('routes', () => {
         const r = await request(server).get(`/fidelite/c1/${loyaltySig('c1')}`);
         expect(r.status).toBe(200);
         expect(r.text).toContain('LOYALTY_CARD');
+    });
+});
+
+describe('envoyer la carte au client', () => {
+    const email = require('../email');
+    const sms = require('../sms');
+    const send = (channel, clientId = 'c1') => request(server).post(`/api/pro/salon/s1/clients/${clientId}/loyalty/send`).set('Authorization', employee()).send({ channel });
+    const withClient = c => db.findClientById.mockResolvedValue({ _id: 'c1', salon: 's1', name: 'Nico Rossi', ...c });
+    beforeEach(() => {
+        db.findSalonById.mockResolvedValue(salon(ON));
+        db.findBookings.mockResolvedValue([]);
+    });
+
+    test('WhatsApp : numéro au format international, message avec le lien', async () => {
+        for (const [phone, wanted] of [['079 123 45 67', '41791234567'], ['+33 6 12 34 56 78', '33612345678'], ['0041 79 123 45 67', '41791234567'], ['+41 (0)79 123 45 67', '41791234567']]) {
+            withClient({ phone });
+            const r = await send('whatsapp');
+            expect(r.status).toBe(200);
+            const url = new URL(r.body.data.url);
+            expect(url.origin + url.pathname).toBe(`https://wa.me/${wanted}`);
+            expect(url.searchParams.get('text')).toContain(`/fidelite/c1/${loyaltySig('c1')}`);
+            expect(url.searchParams.get('text')).toContain('Bonjour Nico');
+        }
+        expect(db.updateClient).toHaveBeenCalledWith('c1', { loyaltySentAt: expect.any(String) });
+    });
+
+    test('sans numéro ou sans e-mail : message clair, rien n\'est envoyé', async () => {
+        withClient({});
+        for (const ch of ['whatsapp', 'email', 'sms']) expect((await send(ch)).status).toBe(400);
+        expect((await send('pigeon')).status).toBe(400);
+        expect(db.consumeSmsCredit).not.toHaveBeenCalled();
+        expect(db.updateClient).not.toHaveBeenCalled();
+    });
+
+    test('e-mail envoyé avec la carte', async () => {
+        withClient({ email: 'nico@example.com' });
+        email.sendLoyaltyCardEmail.mockResolvedValueOnce({ id: 'm1' });
+        expect((await send('email')).status).toBe(200);
+        expect(email.sendLoyaltyCardEmail).toHaveBeenCalledWith(expect.objectContaining({ email: 'nico@example.com' }), expect.objectContaining({ name: 'Da Cutzz' }), expect.objectContaining({ url: expect.stringContaining('/fidelite/c1/') }));
+        email.sendLoyaltyCardEmail.mockResolvedValueOnce({ error: 'x' });
+        expect((await send('email')).status).toBe(502);
+    });
+
+    test('SMS : un crédit, rendu si l\'envoi échoue, refusé sans crédit', async () => {
+        db.findClientById.mockImplementation(async id => ({ _id: id, salon: 's1', name: 'Nico', phone: '0791234567' }));
+        db.consumeSmsCredit.mockResolvedValue(true);
+        sms.sendSMSLoyaltyCard.mockResolvedValueOnce({ success: true });
+        expect((await send('sms', 'c2')).status).toBe(200);
+        expect(db.refundSmsCredit).not.toHaveBeenCalled();
+        sms.sendSMSLoyaltyCard.mockResolvedValueOnce({ success: false });
+        expect((await send('sms', 'c2')).status).toBe(502);
+        expect(db.refundSmsCredit).toHaveBeenCalledTimes(1);
+        db.consumeSmsCredit.mockResolvedValue(false);
+        expect((await send('sms', 'c2')).status).toBe(402);
+    });
+
+    test('au plus 5 envois par heure et par client', async () => {
+        db.findClientById.mockImplementation(async id => ({ _id: id, salon: 's1', name: 'Nico', email: 'nico@example.com' }));
+        email.sendLoyaltyCardEmail.mockResolvedValue({ id: 'm' });
+        const codes = [];
+        for (let i = 0; i < 6; i++) codes.push((await send('email', 'c3')).status);
+        expect(codes).toEqual([200, 200, 200, 200, 200, 429]);
+    });
+
+    test('client d\'un autre salon : refusé', async () => {
+        db.findClientById.mockResolvedValue({ _id: 'c1', salon: 's2', phone: '0791234567' });
+        expect((await send('whatsapp')).status).toBe(404);
+    });
+
+    test('le SMS tient en un seul message, lien entier', () => {
+        const { buildSMS, toGSM7 } = jest.requireActual('../sms');
+        const url = `https://kreno.ch/fidelite/${'a'.repeat(24)}/${'b'.repeat(32)}`;
+        const text = buildSMS([`${toGSM7('Un nom de salon vraiment très très long').slice(0, 30)} : votre carte de fidélité`, url]);
+        expect(text.length).toBeLessThanOrEqual(160);
+        expect(text).toContain(url);
     });
 });

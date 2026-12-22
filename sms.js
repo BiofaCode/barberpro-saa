@@ -221,6 +221,14 @@ async function sendSMSOwnerNotification(booking, salon, ownerPhone) {
     return sendSMS(ownerPhone, body);
 }
 
+// ---- SMS avec le lien de la carte de fidélité ----
+async function sendSMSLoyaltyCard(client, salon, url) {
+    if (!client.phone) return { success: false, reason: 'no_phone' };
+    // Le lien ne doit jamais être coupé : c'est le nom du salon qui raccourcit (1 seul SMS).
+    const name = toGSM7(salon.name || 'Kreno').slice(0, 30);
+    return sendSMS(client.phone, buildSMS([`${name} : votre carte de fidélité`, url]), salon);
+}
+
 // The demo salon never sends SMS (lib/demo.js).
 const { skipForDemo } = require('./lib/demo');
 module.exports = {
@@ -230,4 +238,5 @@ module.exports = {
     sendSMSCancellation: skipForDemo(sendSMSCancellation),
     sendSMSReschedule: skipForDemo(sendSMSReschedule),
     sendSMSOwnerNotification: skipForDemo(sendSMSOwnerNotification),
+    sendSMSLoyaltyCard: skipForDemo(sendSMSLoyaltyCard),
 };
