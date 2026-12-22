@@ -755,6 +755,37 @@ async function sendEmail({ to, subject, html }) {
   }
 }
 
+// La carte de fidélité envoyée depuis la fiche client.
+async function sendLoyaltyCardEmail(client, salon, loyalty) {
+  const primaryColor = salon.branding?.primaryColor || '#6366F1';
+  const salonName = String(salon.name || 'Kreno').replace(/[\r\n]/g, ' ');
+  const firstName = String(client.name || '').trim().split(/\s+/)[0];
+  const html = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:'Segoe UI',Roboto,Arial,sans-serif;">
+  <div style="max-width:560px;margin:32px auto;background:#fff;border-radius:16px;overflow:hidden">
+    <div style="padding:32px 28px">
+      <h1 style="margin:0 0 12px;font-size:20px;color:#18181b">Bonjour${firstName ? ` ${escEmail(firstName)}` : ''},</h1>
+      <p style="margin:0;font-size:15px;line-height:1.6;color:#52525b">Voici votre carte de fidélité <strong>${escEmail(salonName)}</strong>. Un tampon s'ajoute après chaque visite.</p>
+      ${buildLoyaltyBlock(loyalty, primaryColor)}
+    </div>
+  </div>
+</body></html>`;
+  try {
+    const { data, error } = (await resend.emails.send({
+      ...senderFields(salon, process.env.RESEND_FROM_EMAIL || `${salonName.replace(/[<>"]/g, '')} <noreply@kreno.ch>`),
+      to: [client.email],
+      subject: `🎁 Votre carte de fidélité ${salonName}`,
+      html,
+    })) || {};
+    if (error) { console.error('Loyalty card email error:', error.message); return { error: error.message }; }
+    return { id: data?.id || null };
+  } catch (e) {
+    console.error('Loyalty card email error:', e.message);
+    return { error: e.message };
+  }
+}
+
 // Messages about a booking of the demo salon are never sent (lib/demo.js).
 // OTP, welcome and password e-mails go to the address the user typed himself.
 const { skipForDemo } = require('./lib/demo');
@@ -766,6 +797,7 @@ module.exports = {
   sendCancellationAlertToOwner: skipForDemo(sendCancellationAlertToOwner),
   sendRescheduleEmail: skipForDemo(sendRescheduleEmail),
   sendReviewRequestEmail: skipForDemo(sendReviewRequestEmail),
+  sendLoyaltyCardEmail: skipForDemo(sendLoyaltyCardEmail),
   sendEmployeeBookingNotification: skipForDemo(sendEmployeeBookingNotification),
 };
 

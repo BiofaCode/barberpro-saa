@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
@@ -555,13 +556,32 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
     setState(() {
       _loyaltyBusy = false;
       if (card != null) {
-        final prevUrl = (widget.client['loyalty'] as Map?)?['url'];
-        widget.client['loyalty'] = {...card, 'url': ?prevUrl};
+        // Garde le lien et les couleurs, que cette réponse ne contient pas.
+        widget.client['loyalty'] = {...?(widget.client['loyalty'] as Map?), ...card};
       }
     });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(error ?? (action == 'redeem' ? 'Récompense offerte, nouvelle carte ✅' : 'Carte mise à jour ✅')),
     ));
+  }
+
+  Future<void> _sendLoyalty(String channel) async {
+    final id = widget.client['_id']?.toString();
+    if (id == null || _loyaltyBusy) return;
+    setState(() => _loyaltyBusy = true);
+    final (data, error) = await ApiService.sendLoyaltyCard(id, channel);
+    var message = error ?? 'Carte envoyée ✅';
+    if (error == null && channel == 'whatsapp') {
+      final uri = Uri.tryParse((data?['url'] as String?) ?? '');
+      var opened = false;
+      try {
+        opened = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {}
+      message = opened ? '' : 'Impossible d\'ouvrir WhatsApp';
+    }
+    if (!mounted) return;
+    setState(() => _loyaltyBusy = false);
+    if (message.isNotEmpty) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -669,6 +689,9 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
                 busy: _loyaltyBusy,
                 onRedeem: () => _loyalty('redeem'),
                 onAdjust: (d) => _loyalty('adjust', delta: d),
+                onSend: _sendLoyalty,
+                hasPhone: phone.isNotEmpty,
+                hasEmail: email.isNotEmpty,
               ),
             ),
           const SizedBox(height: 16),
@@ -822,15 +845,34 @@ String? _infoLine(Map<String, dynamic> client) {
   return ('🎟️ ${l['stamps']}/${l['stampsRequired']}', AppTheme.textSecondary);
 }
 
-/// Carte de fidélité, même look que la page client (tampons ciseaux, étoile à la fin).
+Color _hexColor(dynamic hex, Color fallback) {
+  final v = hex is String && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex) ? int.tryParse(hex.substring(1), radix: 16) : null;
+  return v == null ? fallback : Color(0xFF000000 | v);
+}
+
+/// Carte de fidélité aux couleurs du salon (`theme` renvoyé par le serveur), avec
+/// les boutons pour l'envoyer au client.
 class LoyaltyCardView extends StatelessWidget {
   final Map<String, dynamic> card;
   final String clientName;
   final bool busy;
   final VoidCallback onRedeem;
   final void Function(int delta) onAdjust;
+  final void Function(String channel) onSend;
+  final bool hasPhone;
+  final bool hasEmail;
 
-  const LoyaltyCardView({super.key, required this.card, required this.clientName, required this.busy, required this.onRedeem, required this.onAdjust});
+  const LoyaltyCardView({
+    super.key,
+    required this.card,
+    required this.clientName,
+    required this.busy,
+    required this.onRedeem,
+    required this.onAdjust,
+    required this.onSend,
+    this.hasPhone = false,
+    this.hasEmail = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -840,12 +882,19 @@ class LoyaltyCardView extends StatelessWidget {
     final full = ((card['rewardsAvailable'] ?? 0) as num) > 0;
     final reward = (card['reward'] as String?) ?? '';
     final url = card['url'] as String?;
-    final label = GoogleFonts.dmSans(fontSize: 9, letterSpacing: .8, color: Colors.white70);
+    final theme = card['theme'] is Map ? card['theme'] as Map : const {};
+    final bg = _hexColor(theme['bg'], const Color(0xFF2448E0));
+    final fg = _hexColor(theme['fg'], Colors.white);
+    final stampColor = _hexColor(theme['stamp'], Colors.white);
+    final stampIcon = _hexColor(theme['stampIcon'], const Color(0xFF2448E0));
+    final visitIcon = theme['icon'] == 'check' ? Icons.check_rounded : Icons.content_cut_rounded;
+    final sendStyle = OutlinedButton.styleFrom(foregroundColor: fg, side: BorderSide(color: fg.withAlpha(110)));
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF2448E0), Color(0xFF1A2FA8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        color: bg,
+        border: Border.all(color: Colors.white.withAlpha(20)),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -853,9 +902,9 @@ class LoyaltyCardView extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('CARTE DE FIDÉLITÉ', style: label),
+              Text('Carte de fidélité', style: GoogleFonts.dmSans(fontSize: 13, color: fg)),
               const Spacer(),
-              Text('$stamps/$n', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+              Text('$stamps/$n', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: fg)),
             ],
           ),
           const SizedBox(height: 10),
@@ -864,22 +913,22 @@ class LoyaltyCardView extends StatelessWidget {
             runSpacing: 8,
             children: List.generate(n, (i) {
               final on = i < stamps;
+              final last = i == n - 1;
               return Container(
                 width: 34, height: 34,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: on ? Colors.white : Colors.white.withAlpha(20),
-                  border: on ? null : Border.all(color: Colors.white.withAlpha(110), width: 2),
+                  color: on ? stampColor : null,
+                  border: on ? null : Border.all(color: last ? stampColor : fg.withAlpha(90), width: 2),
                 ),
-                child: Icon(on ? Icons.content_cut_rounded : (i == n - 1 ? Icons.star_rounded : null),
-                    size: 16, color: on ? const Color(0xFF2448E0) : Colors.white70),
+                child: Icon(last ? Icons.card_giftcard_rounded : (on ? visitIcon : null), size: 16, color: on ? stampIcon : stampColor),
               );
             }),
           ),
           const SizedBox(height: 10),
           Text(
             full ? 'Carte pleine : $reward' : (remaining == 1 ? 'Plus qu\'un tampon avant : $reward' : 'Encore $remaining visites avant : $reward'),
-            style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+            style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: fg),
           ),
           const SizedBox(height: 10),
           Row(
@@ -887,7 +936,7 @@ class LoyaltyCardView extends StatelessWidget {
               if (full)
                 ElevatedButton(
                   onPressed: busy ? null : onRedeem,
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF1A2FA8)),
+                  style: ElevatedButton.styleFrom(backgroundColor: stampColor, foregroundColor: stampIcon),
                   child: const Text('Récompense offerte'),
                 ),
               const Spacer(),
@@ -898,20 +947,39 @@ class LoyaltyCardView extends StatelessWidget {
                     Clipboard.setData(ClipboardData(text: url));
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lien de la carte copié ✅')));
                   },
-                  icon: const Icon(Icons.link_rounded, color: Colors.white),
+                  icon: Icon(Icons.link_rounded, color: fg),
                 ),
               IconButton(
                 tooltip: 'Retirer un tampon',
                 onPressed: busy || stamps == 0 ? null : () => onAdjust(-1),
-                icon: const Icon(Icons.remove_circle_outline_rounded, color: Colors.white),
+                icon: Icon(Icons.remove_circle_outline_rounded, color: fg),
               ),
               IconButton(
                 tooltip: 'Ajouter un tampon',
                 onPressed: busy ? null : () => onAdjust(1),
-                icon: const Icon(Icons.add_circle_outline_rounded, color: Colors.white),
+                icon: Icon(Icons.add_circle_outline_rounded, color: fg),
               ),
             ],
           ),
+          if (hasPhone || hasEmail) ...[
+            const SizedBox(height: 6),
+            Text('Envoyer la carte au client', style: GoogleFonts.dmSans(fontSize: 13, color: fg)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                if (hasPhone)
+                  ElevatedButton(
+                    onPressed: busy ? null : () => onSend('whatsapp'),
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: const Color(0xFF0B2B17)),
+                    child: const Text('WhatsApp'),
+                  ),
+                if (hasEmail) OutlinedButton(onPressed: busy ? null : () => onSend('email'), style: sendStyle, child: const Text('E-mail')),
+                if (hasPhone) OutlinedButton(onPressed: busy ? null : () => onSend('sms'), style: sendStyle, child: const Text('SMS (1 crédit)')),
+              ],
+            ),
+          ],
         ],
       ),
     );

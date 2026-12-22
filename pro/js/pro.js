@@ -1756,33 +1756,63 @@ function loyaltyBadge(c) {
     return `<span class="badge" style="background:var(--bg-surface);color:var(--text-muted)" title="Carte de fidélité">🎟️ ${l.stamps}/${l.stampsRequired}</span>`;
 }
 
+const LOYALTY_ICONS = { scissors: '✂', check: '✓' };
+const _loyaltyHex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : d);
+
 function loyaltyBoxHtml(clientId, l) {
+    const t = l.theme || {};
+    const bg = _loyaltyHex(t.bg, '#2448e0'), fg = _loyaltyHex(t.fg, '#ffffff');
+    const stamp = _loyaltyHex(t.stamp, '#ffffff'), stampIcon = _loyaltyHex(t.stampIcon, '#2448e0');
     let dots = '';
     for (let i = 0; i < l.stampsRequired; i++) {
-        const on = i < l.stamps;
-        dots += `<span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;margin:2px;font-size:12px;${on ? 'background:var(--primary);color:#fff' : 'border:2px dashed var(--border)'}">${on ? '✂' : (i === l.stampsRequired - 1 ? '🎁' : '')}</span>`;
+        const on = i < l.stamps, last = i === l.stampsRequired - 1;
+        dots += `<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;margin:2px;font-size:13px;vertical-align:middle;box-sizing:border-box;${on ? `background:${stamp};color:${stampIcon}` : `border:2px solid ${last ? stamp : `${fg}59`}`}">${last ? '🎁' : (on ? (LOYALTY_ICONS[t.icon] || '✓') : '')}</span>`;
     }
     const full = l.rewardsAvailable > 0;
     const msg = full
-        ? `<strong style="color:#22c55e">Carte pleine : ${esc(l.reward)}</strong>`
-        : `Encore ${l.remaining} visite${l.remaining > 1 ? 's' : ''} avant : ${esc(l.reward)}`;
+        ? `<strong>Carte pleine : ${esc(l.reward)}</strong>`
+        : `Encore ${l.remaining} visite${l.remaining > 1 ? 's' : ''} avant : <strong>${esc(l.reward)}</strong>`;
+    const c = _currentLoyaltyClient && _currentLoyaltyClient._id === clientId ? _currentLoyaltyClient : {};
+    const id = esc(clientId);
+    const sent = l.sentAt ? `Dernier envoi le ${new Date(l.sentAt).toLocaleDateString('fr-CH')}` : '';
     return `
         <div style="background:var(--bg-surface);border-radius:12px;padding:12px;margin-bottom:14px">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px">🎁 Carte de fidélité · ${l.stamps}/${l.stampsRequired}</div>
-                <div style="display:flex;gap:4px">
-                    <button class="btn btn-ghost btn-sm" title="Retirer un tampon" onclick="adjustLoyalty('${esc(clientId)}', -1)">−1</button>
-                    <button class="btn btn-ghost btn-sm" title="Ajouter un tampon" onclick="adjustLoyalty('${esc(clientId)}', 1)">+1</button>
+            <div style="background:${bg};color:${fg};border-radius:12px;padding:14px">
+                <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-size:.85rem">
+                    <span>Carte de fidélité</span><strong style="font-size:1.1rem">${l.stamps}/${l.stampsRequired}</strong>
                 </div>
+                <div style="line-height:0">${dots}</div>
+                <div style="font-size:.85rem;margin-top:10px">${msg}</div>
             </div>
-            <div style="line-height:0">${dots}</div>
-            <div style="font-size:.85rem;margin-top:8px">${msg}</div>
-            ${l.rewardsRedeemed ? `<div style="font-size:.75rem;color:var(--text-muted);margin-top:4px">${l.rewardsRedeemed} récompense${l.rewardsRedeemed > 1 ? 's' : ''} déjà offerte${l.rewardsRedeemed > 1 ? 's' : ''}</div>` : ''}
             <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
-                ${full ? `<button class="btn btn-primary btn-sm" onclick="redeemLoyalty('${esc(clientId)}')">✅ Récompense offerte</button>` : ''}
-                ${l.url ? `<button class="btn btn-ghost btn-sm" onclick="copyLoyaltyLink('${esc(l.url)}')">🔗 Copier le lien de sa carte</button>` : ''}
+                ${full ? `<button class="btn btn-primary btn-sm" onclick="redeemLoyalty('${id}')">✅ Récompense offerte</button>` : ''}
+                <button class="btn btn-ghost btn-sm" onclick="adjustLoyalty('${id}', 1)">+1 tampon</button>
+                <button class="btn btn-ghost btn-sm" onclick="adjustLoyalty('${id}', -1)">−1 tampon</button>
             </div>
+            ${l.rewardsRedeemed ? `<div style="font-size:.75rem;color:var(--text-muted);margin-top:6px">${l.rewardsRedeemed} récompense${l.rewardsRedeemed > 1 ? 's' : ''} déjà offerte${l.rewardsRedeemed > 1 ? 's' : ''}</div>` : ''}
+            ${l.url ? `<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+                <div style="font-size:.85rem;font-weight:600;margin-bottom:8px">Envoyer la carte au client</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    ${l.whatsapp ? `<a class="btn btn-sm" style="background:#25d366;color:#0b2b17;text-decoration:none" href="${esc(l.whatsapp)}" target="_blank" rel="noopener" onclick="sendLoyaltyCard('${id}', 'whatsapp')">WhatsApp</a>` : ''}
+                    ${c.email ? `<button class="btn btn-ghost btn-sm" onclick="sendLoyaltyCard('${id}', 'email', this)">E-mail</button>` : ''}
+                    ${c.phone ? `<button class="btn btn-ghost btn-sm" onclick="sendLoyaltyCard('${id}', 'sms', this)">SMS (1 crédit)</button>` : ''}
+                    <button class="btn btn-ghost btn-sm" onclick="copyLoyaltyLink('${esc(l.url)}')">Copier le lien</button>
+                </div>
+                <div style="font-size:.75rem;color:var(--text-muted);margin-top:6px">${sent || (l.whatsapp ? 'WhatsApp s\'ouvre avec le message déjà écrit, il reste à appuyer sur Envoyer.' : '')}</div>
+            </div>` : ''}
         </div>`;
+}
+
+// Client dont la fiche est ouverte (lien, couleurs et contacts de sa carte).
+let _currentLoyaltyClient = null;
+function _updateLoyalty(clientId, patch) {
+    const row = _allClientsCache.find(c => c._id === clientId);
+    if (row) row.loyalty = { ...row.loyalty, ...patch };
+    const cur = _currentLoyaltyClient;
+    if (!cur || cur._id !== clientId) return;
+    cur.loyalty = { ...cur.loyalty, ...patch };
+    const box = document.getElementById('loyaltyBox');
+    if (box) box.innerHTML = loyaltyBoxHtml(clientId, cur.loyalty);
 }
 
 async function _loyaltyAction(clientId, action, body) {
@@ -1792,19 +1822,28 @@ async function _loyaltyAction(clientId, action, body) {
         });
         const data = await res.json();
         if (!data.success) { showToast(data.error || 'Erreur', 'error'); return; }
-        const box = document.getElementById('loyaltyBox');
-        const prev = _allClientsCache.find(c => c._id === clientId);
-        if (prev) prev.loyalty = { ...data.data, url: prev.loyalty?.url };
-        if (box) {
-            const url = box.querySelector('[onclick^="copyLoyaltyLink"]')?.getAttribute('onclick')?.match(/'(.*)'/)?.[1];
-            box.innerHTML = loyaltyBoxHtml(clientId, { ...data.data, url });
-        }
+        _updateLoyalty(clientId, data.data);
         filterClients();
         showToast(action === 'redeem' ? 'Récompense offerte, nouvelle carte ✅' : 'Carte mise à jour ✅');
     } catch (e) { showToast('Erreur réseau', 'error'); }
 }
 function redeemLoyalty(clientId) { _loyaltyAction(clientId, 'redeem'); }
 function adjustLoyalty(clientId, delta) { _loyaltyAction(clientId, 'adjust', { delta }); }
+// WhatsApp : le lien du bouton ouvre la discussion, cet appel note seulement la date.
+async function sendLoyaltyCard(clientId, channel, btn) {
+    if (btn) btn.disabled = true;
+    try {
+        const res = await apiFetch(`${API}/api/pro/salon/${salonId}/clients/${clientId}/loyalty/send`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel }),
+        });
+        const data = await res.json();
+        if (data.success) {
+            _updateLoyalty(clientId, { sentAt: data.data.sentAt });
+            if (channel !== 'whatsapp') showToast(channel === 'sms' ? 'Carte envoyée par SMS ✅' : 'Carte envoyée par e-mail ✅');
+        } else if (channel !== 'whatsapp') showToast(data.error || 'Erreur', 'error');
+    } catch (e) { if (channel !== 'whatsapp') showToast('Erreur réseau', 'error'); }
+    if (btn) btn.disabled = false;
+}
 function copyLoyaltyLink(url) {
     navigator.clipboard?.writeText(url).then(() => showToast('Lien copié ✅'), () => prompt('Lien de la carte :', url));
 }
@@ -1837,7 +1876,15 @@ async function showLoyaltySettings() {
         <label style="display:flex;gap:8px;align-items:flex-start;font-size:.85rem">
             <input type="checkbox" id="loyPast" ${s.countPastVisits ? 'checked' : ''}>
             <span>Compter aussi les visites déjà faites (sinon, les cartes démarrent à zéro aujourd'hui)</span>
-        </label>`;
+        </label>
+        <div class="form-group" style="margin-top:14px">
+            <label class="form-label" for="loyStyle">Couleur de la carte</label>
+            <select class="form-input" id="loyStyle">
+                <option value="site" ${s.cardStyle !== 'color' ? 'selected' : ''}>Fond de votre site, tampons dans votre couleur</option>
+                <option value="color" ${s.cardStyle === 'color' ? 'selected' : ''}>Fond dans votre couleur principale</option>
+            </select>
+            <div style="font-size:.75rem;color:var(--text-muted);margin-top:6px">Le logo et les couleurs viennent de votre page « Mon Salon ».</div>
+        </div>`;
     document.getElementById('modalFooter').innerHTML = `
         <button class="btn btn-ghost" onclick="closeModal()">Annuler</button>
         <button class="btn btn-primary" onclick="saveLoyaltySettings()">💾 Enregistrer</button>`;
@@ -1850,6 +1897,7 @@ async function saveLoyaltySettings() {
         stampsRequired: Number(document.getElementById('loyStamps').value),
         reward: document.getElementById('loyReward').value.trim(),
         countPastVisits: document.getElementById('loyPast').checked,
+        cardStyle: document.getElementById('loyStyle').value,
     };
     try {
         const res = await apiFetch(`${API}/api/pro/salon/${salonId}/loyalty-settings`, {
@@ -1945,6 +1993,7 @@ async function showClientProfile(clientId) {
         const data = await res.json();
         if (!data.success) { showToast('Client introuvable', 'error'); closeModal(); return; }
         const c = data.data;
+        _currentLoyaltyClient = c;
         const ins = c.insights || {};
         const visits = c.insights ? ins.visits : (c.totalBookings || 0);
         const loyaltyLabel = clientBadge(c) || '—';

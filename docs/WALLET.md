@@ -59,3 +59,9 @@ créés au moment où le client ajoute la carte ; ensuite mis à jour par `PATCH
 ## Retour arrière
 Supprimer les variables dans Render : les boutons disparaissent. Les cartes déjà ajoutées
 restent dans les téléphones mais ne se mettent plus à jour.
+
+## Look de la carte
+
+Couleurs, icône et logo viennent du salon (Mon Salon) : voir `lib/wallet/theme.js`. Un logo PNG à fond
+transparent rend le mieux. Une carte déjà ajoutée prend le nouveau look à sa prochaine mise à jour (nouveau
+tampon, ou changement de logo, de couleurs ou de réglages).

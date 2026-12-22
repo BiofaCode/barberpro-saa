@@ -12,16 +12,17 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const db = require('./db');
-const { sendBookingConfirmation, sendOTPEmail, sendPasswordResetEmail, sendWelcomeEmail, sendReminderEmail, sendCancellationConfirmation, sendCancellationAlertToOwner, sendRescheduleEmail, sendAdminNewSubscriptionEmail, sendReviewRequestEmail, sendEmployeeBookingNotification, sendReferralRewardEmail, sendPaymentFailedEmail, sendEmail } = require('./email');
+const { sendBookingConfirmation, sendOTPEmail, sendPasswordResetEmail, sendWelcomeEmail, sendReminderEmail, sendCancellationConfirmation, sendCancellationAlertToOwner, sendRescheduleEmail, sendAdminNewSubscriptionEmail, sendReviewRequestEmail, sendEmployeeBookingNotification, sendReferralRewardEmail, sendPaymentFailedEmail, sendLoyaltyCardEmail, sendEmail } = require('./email');
 const cloudinary = require('cloudinary').v2;
 const webpush = require('web-push');
-const { sendSMSConfirmation, sendSMSReminder, sendSMSCancellation, sendSMSReschedule, sendSMSOwnerNotification, SMS_PACKS, smsSenderName, isProtectedSenderName, senderNameFor } = require('./sms');
+const { sendSMSConfirmation, sendSMSReminder, sendSMSCancellation, sendSMSReschedule, sendSMSOwnerNotification, sendSMSLoyaltyCard, SMS_PACKS, smsSenderName, isProtectedSenderName, senderNameFor } = require('./sms');
 const { sendToSalon: sendFcmToSalon, init: initFcm } = require('./push');
 initFcm(); // eager init so the log appears at startup
 const { getCORSHeaders, SECURITY_HEADERS, getClientIP } = require('./lib/security');
 const appleWallet = require('./lib/wallet/apple');
 const googleWallet = require('./lib/wallet/google');
-const { stampStripPng, iconPng } = require('./lib/wallet/image');
+const { stampStripPng, iconPng, trimLogo } = require('./lib/wallet/image');
+const { cardTheme, CARD_STYLES } = require('./lib/wallet/theme');
 const { salonSeoHead } = require('./lib/salon-seo');
 const siteThemes = require('./lib/site-themes');
 const emailSettingsLib = require('./lib/email-settings');
@@ -1530,6 +1531,9 @@ route('PUT', '/api/pro/salon/:salonId', async (req, res, params) => {
 
     const updated = await db.updateSalon(params.salonId, updates);
     json(res, 200, { success: true, data: proSalon(updated) });
+    // Nom ou couleurs changés : les cartes Wallet déjà ajoutées suivent.
+    const look = x => JSON.stringify([x?.name, cardTheme(x)]);
+    if (updated && look(updated) !== look(salon)) walletRefreshSalon(params.salonId);
 });
 
 // Closed dates (web portal "Fermetures exceptionnelles"): body = the full list.
@@ -1583,6 +1587,7 @@ route('POST', '/api/pro/salon/:salonId/logo', async (req, res, params) => {
         }
 
         await db.updateSalon(params.salonId, { logo: logoUrl });
+        walletRefreshSalon(params.salonId);
         return json(res, 200, { success: true, data: { logo: logoUrl } });
     } catch (err) {
         return json(res, 500, { success: false, error: 'Erreur pendant upload' });
@@ -2545,7 +2550,7 @@ function groupBookingsByClient(bookings) {
 //   client.loyaltyEvents = [{ type: 'redeem'|'adjust', stamps, at, by, note }]
 //   client.loyaltyVersion = compteur pour éviter deux récompenses offertes en double
 // Un tampon = une visite faite (pas annulée, pas « Absent »), depuis startDate.
-const LOYALTY_DEFAULTS = { enabled: false, stampsRequired: 10, reward: '', countPastVisits: true, startDate: null };
+const LOYALTY_DEFAULTS = { enabled: false, stampsRequired: 10, reward: '', countPastVisits: true, startDate: null, cardStyle: 'site' };
 
 function loyaltySettingsOf(salon) {
     const l = (salon && isPlainObject(salon.loyalty)) ? salon.loyalty : {};
@@ -2555,6 +2560,7 @@ function loyaltySettingsOf(salon) {
         stampsRequired: n >= 2 && n <= 50 ? n : LOYALTY_DEFAULTS.stampsRequired,
         reward: typeof l.reward === 'string' ? l.reward : '',
         countPastVisits: l.countPastVisits !== false,
+        cardStyle: CARD_STYLES.includes(l.cardStyle) ? l.cardStyle : LOYALTY_DEFAULTS.cardStyle,
         startDate: typeof l.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.startDate) ? l.startDate : null,
     };
 }
@@ -2709,6 +2715,7 @@ route('PUT', '/api/pro/salon/:salonId/loyalty-settings', async (req, res, params
         next.stampsRequired = n;
     }
     if (body.reward !== undefined) next.reward = str(body.reward, 120);
+    if (CARD_STYLES.includes(body.cardStyle)) next.cardStyle = body.cardStyle;
     if (typeof body.countPastVisits === 'boolean') next.countPastVisits = body.countPastVisits;
     if (next.enabled && !next.reward.trim()) {
         return json(res, 400, { success: false, error: 'Indiquez la récompense (ex. « 10e coupe offerte »).' });
@@ -2719,7 +2726,7 @@ route('PUT', '/api/pro/salon/:salonId/loyalty-settings', async (req, res, params
     await db.updateSalon(params.salonId, { loyalty: next });
     json(res, 200, { success: true, data: next });
     // Nombre de tampons, récompense ou point de départ changés : les cartes Wallet suivent.
-    if (['enabled', 'stampsRequired', 'reward', 'startDate'].some(k => next[k] !== current[k])) walletRefreshSalon(params.salonId);
+    if (['enabled', 'stampsRequired', 'reward', 'startDate', 'cardStyle'].some(k => next[k] !== current[k])) walletRefreshSalon(params.salonId);
 });
 
 async function loyaltyClientContext(req, params) {
@@ -2766,6 +2773,59 @@ route('POST', '/api/pro/salon/:salonId/clients/:clientId/loyalty/adjust', async 
     json(res, 200, { success: true, data: loyaltyCard(bookings, client, ctx.settings) });
 });
 
+// ---- Envoyer sa carte au client ----
+// WhatsApp : lien wa.me avec le message déjà écrit, envoyé depuis le WhatsApp du salon
+// (un envoi 100 % automatique demanderait l'API WhatsApp Business, payante).
+function loyaltyShareText(salon, client) {
+    const firstName = String(client.name || '').trim().split(/\s+/)[0];
+    return `Bonjour${firstName ? ` ${firstName}` : ''} ! Voici votre carte de fidélité ${salon.name || ''} 🎁\nOuvrez le lien et ajoutez-la à votre téléphone : ${loyaltyUrl(client._id)}`;
+}
+function loyaltyWhatsappUrl(salon, client) {
+    let n = String(client.phone || '').replace(/\(0\)/g, '').replace(/[^\d+]/g, '');
+    if (n.startsWith('+')) n = n.slice(1);
+    else if (n.startsWith('00')) n = n.slice(2);
+    else if (n.startsWith('0')) n = `41${n.slice(1)}`; // numéro suisse
+    if (!/^\d{8,15}$/.test(n)) return null;
+    return `https://wa.me/${n}?text=${encodeURIComponent(loyaltyShareText(salon, client))}`;
+}
+
+route('POST', '/api/pro/salon/:salonId/clients/:clientId/loyalty/send', async (req, res, params) => {
+    const ctx = await loyaltyClientContext(req, params);
+    if (ctx.error) return json(res, ctx.error[0], { success: false, error: ctx.error[1] });
+    const { channel } = await parseBody(req);
+    const { salon, client } = ctx;
+    const done = async data => {
+        const sentAt = new Date().toISOString();
+        await db.updateClient(params.clientId, { loyaltySentAt: sentAt });
+        json(res, 200, { success: true, data: { ...data, sentAt } });
+    };
+
+    if (channel === 'whatsapp') {
+        const url = loyaltyWhatsappUrl(salon, client);
+        if (!url) return json(res, 400, { success: false, error: 'Ce client n\'a pas de numéro de téléphone valable.' });
+        return done({ url });
+    }
+    if (channel !== 'email' && channel !== 'sms') return json(res, 400, { success: false, error: 'Moyen d\'envoi invalide.' });
+    if (channel === 'email' && !emailSettingsLib.MAIL_RE.test(String(client.email || ''))) return json(res, 400, { success: false, error: 'Ce client n\'a pas d\'adresse e-mail.' });
+    if (channel === 'sms' && !client.phone) return json(res, 400, { success: false, error: 'Ce client n\'a pas de numéro de téléphone.' });
+    if (rateLimit(String(params.clientId), 'loyalty-send', 5, 60 * 60 * 1000)) {
+        return json(res, 429, { success: false, error: 'Carte déjà envoyée plusieurs fois à ce client, réessayez dans une heure.' });
+    }
+
+    if (channel === 'email') {
+        const r = await sendLoyaltyCardEmail(client, salon, { ...ctx.card, url: loyaltyUrl(client._id), wallet: walletLinks(client._id) });
+        if (!r || r.error) return json(res, 502, { success: false, error: 'L\'e-mail n\'a pas pu être envoyé.' });
+        return done({});
+    }
+    // SMS : un crédit réservé avant l'envoi, rendu si l'envoi échoue.
+    if (!(await db.consumeSmsCredit(params.salonId))) return json(res, 402, { success: false, error: 'Plus de crédit SMS. Rechargez dans « Crédits SMS », ou envoyez par WhatsApp ou e-mail.' });
+    let r;
+    try { r = await sendSMSLoyaltyCard(client, salon, loyaltyUrl(client._id)); } catch (e) { r = { success: false, error: e.message }; }
+    if (!r || !r.success || r.test) await db.refundSmsCredit(params.salonId);
+    if (!r || !r.success) return json(res, 502, { success: false, error: 'Le SMS n\'a pas pu être envoyé.' });
+    return done({});
+});
+
 // Carte vue par le client (lien personnel signé, sans connexion).
 route('GET', '/api/loyalty/:clientId/:sig', async (req, res, params) => {
     if (!safeEqual(params.sig, loyaltySig(params.clientId))) return json(res, 404, { success: false, error: 'Carte introuvable' });
@@ -2776,11 +2836,11 @@ route('GET', '/api/loyalty/:clientId/:sig', async (req, res, params) => {
     if (!salon || !settings.enabled) return json(res, 404, { success: false, error: 'Carte introuvable' });
     const bookings = await db.findBookings({ salon: salon._id, client: client._id });
     const { version, visits, lastRedeemedAt, ...card } = loyaltyCard(bookings, client, settings);
-    const b = salon.branding || {};
     json(res, 200, {
         success: true,
         data: {
-            salon: { name: salon.name || '', slug: salon.slug || '', logo: salon.logo || '', primaryColor: b.primaryColor || '', accentColor: b.accentColor || '' },
+            salon: { name: salon.name || '', slug: salon.slug || '', logo: salon.logo || '' },
+            theme: cardTheme(salon),
             firstName: String(client.name || '').trim().split(/\s+/)[0] || '',
             card,
             wallet: walletLinks(client._id),
@@ -2813,12 +2873,50 @@ async function loyaltyContextById(clientId) {
     return { client, salon, settings, card, firstName };
 }
 
+// Logo du salon prêt pour la carte (marges retirées), gardé 1 h en mémoire. null si absent
+// ou illisible : la carte utilise alors l'icône par défaut.
+const logoCache = new Map();
+const LOGO_MAX_BYTES = 5 * 1024 * 1024;
+async function fetchLogo(logo) {
+    if (/^\/uploads\/[\w.-]+$/.test(logo)) return fs.promises.readFile(path.join(UPLOAD_DIR, path.basename(logo)));
+    // Adresse saisie par le salon : jamais vers le réseau interne (mêmes règles que les webhooks).
+    if (!(await isPublicWebhookUrl(logo))) return null;
+    return new Promise((resolve, reject) => {
+        const req = require('https').get(logo, { lookup: webhookLookup, agent: false }, r => {
+            if (r.statusCode !== 200) { r.destroy(); return finish(new Error(`HTTP ${r.statusCode}`)); }
+            const chunks = []; let size = 0;
+            r.on('data', c => { size += c.length; if (size > LOGO_MAX_BYTES) req.destroy(new Error('logo trop lourd')); else chunks.push(c); });
+            r.on('end', () => finish(null, Buffer.concat(chunks)));
+            r.on('error', finish);
+        });
+        const timer = setTimeout(() => req.destroy(new Error('délai dépassé')), 5000);
+        function finish(err, buf) { clearTimeout(timer); err ? reject(err) : resolve(buf); }
+        req.on('error', finish);
+    });
+}
+function salonLogo(salon) {
+    const logo = typeof salon?.logo === 'string' ? salon.logo : '';
+    if (!logo) return Promise.resolve(null);
+    const hit = logoCache.get(logo);
+    if (hit && hit.exp > Date.now()) return hit.promise;
+    if (logoCache.size > 200) logoCache.clear();
+    const entry = { exp: Date.now() + 60 * 60 * 1000 };
+    entry.promise = fetchLogo(logo).then(b => (b ? trimLogo(b) : null)).catch(e => {
+        console.error('  ⚠️ Logo du salon (Wallet):', e.message);
+        return null;
+    }).then(png => { if (!png) entry.exp = Date.now() + 5 * 60 * 1000; return png; });
+    logoCache.set(logo, entry);
+    return entry.promise;
+}
+
 function walletImageUrls(ctx) {
     const sig = loyaltySig(ctx.client._id);
     const id = encodeURIComponent(String(ctx.client._id));
+    // Change avec les couleurs ou le logo : Google recharge alors les images.
+    const v = crypto.createHash('sha1').update(JSON.stringify([cardTheme(ctx.salon), ctx.salon.logo || ''])).digest('hex').slice(0, 8);
     return {
-        stripUrl: `${SITE_URL}/api/wallet/strip/${id}/${sig}?v=${ctx.card.stamps}-${ctx.card.stampsRequired}`,
-        logoUrl: /^https:\/\//.test(ctx.salon.logo || '') ? ctx.salon.logo : `${SITE_URL}/api/wallet/icon/${encodeURIComponent(String(ctx.salon._id))}`,
+        stripUrl: `${SITE_URL}/api/wallet/strip/${id}/${sig}?v=${ctx.card.stamps}-${ctx.card.stampsRequired}-${v}`,
+        logoUrl: `${SITE_URL}/api/wallet/icon/${encodeURIComponent(String(ctx.salon._id))}?v=${v}`,
         cardUrl: loyaltyUrl(ctx.client._id),
     };
 }
@@ -2861,13 +2959,14 @@ function walletSigOk(params) {
     return safeEqual(params.sig, loyaltySig(params.clientId));
 }
 
-function sendApplePass(res, ctx) {
+async function sendApplePass(res, ctx) {
     const cfg = appleWallet.appleConfig();
     const serial = String(ctx.client._id);
-    const pkpass = appleWallet.buildPass({
+    const pkpass = await appleWallet.buildPass({
         cfg, salon: ctx.salon, firstName: ctx.firstName, card: ctx.card, serial,
         authToken: applePassAuth(serial), webServiceURL: `${SITE_URL}/api/wallet/apple`,
-        cardUrl: loyaltyUrl(serial),
+        cardUrl: loyaltyUrl(serial), bookUrl: ctx.salon.slug ? `${SITE_URL}/s/${ctx.salon.slug}` : '',
+        logo: await salonLogo(ctx.salon),
     });
     const lastMod = new Date((ctx.client.walletUpdatedAt || Math.floor(Date.now() / 1000)) * 1000).toUTCString();
     res.writeHead(200, {
@@ -2885,7 +2984,7 @@ route('GET', '/api/wallet/apple-pass/:clientId/:sig', async (req, res, params) =
     const ctx = await loyaltyContextById(params.clientId);
     if (!ctx) return json(res, 404, { success: false });
     if (!ctx.client.walletAdded) db.updateClient(ctx.client._id, { walletAdded: true }).catch(() => {});
-    try { sendApplePass(res, ctx); } catch (e) {
+    try { await sendApplePass(res, ctx); } catch (e) {
         console.error('  ❌ Apple Wallet (création):', e.message);
         json(res, 500, { success: false, error: 'Carte Wallet indisponible' });
     }
@@ -2908,15 +3007,18 @@ route('GET', '/api/wallet/strip/:clientId/:sig', async (req, res, params) => {
     if (!walletSigOk(params)) return json(res, 404, { success: false });
     const ctx = await loyaltyContextById(params.clientId);
     if (!ctx) return json(res, 404, { success: false });
-    const png = stampStripPng({ stamps: ctx.card.stamps, stampsRequired: ctx.card.stampsRequired, color: ctx.salon.branding?.primaryColor, scale: 3 });
+    // Format conseillé par Google pour l'image de la carte : 1032 × 336.
+    const png = await stampStripPng({ stamps: ctx.card.stamps, stampsRequired: ctx.card.stampsRequired, theme: cardTheme(ctx.salon), width: 344, height: 112, scale: 3 });
     res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300' });
     res.end(png);
 });
 route('GET', '/api/wallet/icon/:salonId', async (req, res, params) => {
     const salon = await db.findSalonById(params.salonId);
     if (!salon) return json(res, 404, { success: false });
-    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
-    res.end(iconPng({ color: salon.branding?.primaryColor, size: 660 }));
+    // Google découpe le logo en rond : on garde une marge.
+    const png = await iconPng({ theme: cardTheme(salon), logo: await salonLogo(salon), size: 660, safe: 0.7 });
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' });
+    res.end(png);
 });
 
 // ---- Service web Apple Wallet (appelé par les iPhone qui ont ajouté la carte) ----
@@ -2963,7 +3065,7 @@ route('GET', '/api/wallet/apple/v1/passes/:passTypeId/:serial', async (req, res,
     if (!applePassAuthOk(req, params.serial)) { res.writeHead(401); return res.end(); }
     const ctx = await loyaltyContextById(params.serial);
     if (!ctx) return json(res, 404, {});
-    try { sendApplePass(res, ctx); } catch (e) {
+    try { await sendApplePass(res, ctx); } catch (e) {
         console.error('  ❌ Apple Wallet (mise à jour):', e.message);
         json(res, 500, {});
     }
@@ -2988,10 +3090,11 @@ route('GET', '/api/pro/salon/:salonId/clients', async (req, res, params) => {
     const today = localDateStr();
     const salonForLoyalty = await db.findSalonById(params.salonId);
     const loyalty = loyaltySettingsOf(salonForLoyalty);
+    const theme = cardTheme(salonForLoyalty);
     const data = clients.map(c => {
         const cb = byClient.get(String(c._id));
         const row = { ...c, insights: clientInsights(cb, today) };
-        if (loyalty.enabled) row.loyalty = { ...loyaltyCard(cb, c, loyalty, today), url: loyaltyUrl(c._id) };
+        if (loyalty.enabled) row.loyalty = { ...loyaltyCard(cb, c, loyalty, today), url: loyaltyUrl(c._id), theme, sentAt: c.loyaltySentAt || null };
         delete row.loyaltyEvents;
         return row;
     });
@@ -3023,9 +3126,10 @@ route('GET', '/api/pro/salon/:salonId/clients/:clientId', async (req, res, param
     const client = await db.findClientById(params.clientId);
     if (!client || String(client.salon) !== String(params.salonId)) return json(res, 404, { success: false });
     const bookings = await db.findBookings({ salon: params.salonId, client: params.clientId });
-    const loyalty = loyaltySettingsOf(await db.findSalonById(params.salonId));
+    const salon = await db.findSalonById(params.salonId);
+    const loyalty = loyaltySettingsOf(salon);
     const data = { ...client, insights: clientInsights(bookings), recentBookings: bookings.slice(0, 15) };
-    if (loyalty.enabled) data.loyalty = { ...loyaltyCard(bookings, client, loyalty), url: loyaltyUrl(client._id) };
+    if (loyalty.enabled) data.loyalty = { ...loyaltyCard(bookings, client, loyalty), url: loyaltyUrl(client._id), theme: cardTheme(salon), sentAt: client.loyaltySentAt || null, whatsapp: loyaltyWhatsappUrl(salon, client) };
     delete data.loyaltyEvents;
     json(res, 200, { success: true, data });
 });

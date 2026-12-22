@@ -112,7 +112,7 @@ describe('Apple Wallet', () => {
         const pass = JSON.parse(files['pass.json']);
         expect(pass).toMatchObject({ passTypeIdentifier: 'pass.ch.kreno.test', teamIdentifier: 'ABCDE12345', serialNumber: 'c1', authenticationToken: applePassAuth('c1') });
         expect(pass.storeCard.headerFields[0].value).toBe('6/10');
-        expect(pass.storeCard.auxiliaryFields[0]).toMatchObject({ value: 'Encore 4 visites avant : Coupe offerte', changeMessage: '%@' });
+        expect(pass.storeCard.backFields[0]).toMatchObject({ value: 'Encore 4 visites avant : Coupe offerte', changeMessage: '%@' });
         const manifest = JSON.parse(files['manifest.json']);
         for (const [name, sha] of Object.entries(manifest)) expect(crypto.createHash('sha1').update(files[name]).digest('hex')).toBe(sha);
         const p7 = forge.pkcs7.messageFromAsn1(forge.asn1.fromDer(files.signature.toString('binary')));
@@ -122,7 +122,7 @@ describe('Apple Wallet', () => {
     test('« Plus qu\'un tampon » quand il en manque un', async () => {
         db.findBookings.mockResolvedValue(visits(9));
         const r = await request(server).get(`/api/wallet/apple-pass/c1/${loyaltySig('c1')}`).buffer(true).parse(binaryParser);
-        expect(JSON.parse(unzip(r.body)['pass.json']).storeCard.auxiliaryFields[0].value).toBe("Plus qu'un tampon avant : Coupe offerte");
+        expect(JSON.parse(unzip(r.body)['pass.json']).storeCard.backFields[0].value).toBe("Plus qu'un tampon avant : Coupe offerte");
     });
 
     test('service web : inscription protégée par le jeton de la carte', async () => {
@@ -148,6 +148,56 @@ describe('Apple Wallet', () => {
         const r = await request(server).get('/api/wallet/apple/v1/passes/pass.ch.kreno.test/c1').set('Authorization', `ApplePass ${applePassAuth('c1')}`);
         expect(r.status).toBe(200);
         expect(r.headers['last-modified']).toBeTruthy();
+    });
+});
+
+describe('Look de la carte par salon', () => {
+    const { cardTheme } = require('../lib/wallet/theme');
+    const { iconPng, stampStripPng, trimLogo } = require('../lib/wallet/image');
+    const { buildPass } = require('../lib/wallet/apple');
+    const sharp = require('sharp');
+    const branding = { primaryColor: '#ff66c4', backgroundColor: '#0a0a0a', icon: '✂️' };
+
+    test('fond du site par défaut, couleur principale au choix ou si le fond du site ne contraste pas', () => {
+        expect(cardTheme({ branding })).toMatchObject({ style: 'site', bg: '#0a0a0a', stamp: '#ff66c4', icon: 'scissors' });
+        expect(cardTheme({ branding, loyalty: { cardStyle: 'color' } })).toMatchObject({ style: 'color', bg: '#ff66c4' });
+        expect(cardTheme({ branding: { primaryColor: '#101010', backgroundColor: '#0a0a0a' } }).style).toBe('color');
+        expect(cardTheme({ branding: { ...branding, icon: '💅' } }).icon).toBe('check');
+        expect(cardTheme(null).bg).toBe('#2448e0');
+    });
+
+    test('image des tampons aux bonnes dimensions, de 2 à 50 tampons', async () => {
+        for (const n of [2, 10, 50]) {
+            const m = await sharp(await stampStripPng({ stamps: 1, stampsRequired: n, theme: cardTheme({ branding }), scale: 2 })).metadata();
+            expect([m.width, m.height]).toEqual([750, 288]);
+        }
+    });
+
+    test('logo du salon dans la carte, sans répéter le nom si le logo est large', async () => {
+        const selfs = selfSigned('test');
+        const cfg = { passTypeId: 'p', teamId: 't', cert: selfs.cert, key: selfs.key, wwdr: selfs.cert };
+        const png = await sharp({ create: { width: 300, height: 300, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+            .composite([{ input: { create: { width: 200, height: 80, channels: 4, background: '#ff66c4' } } }]).png().toBuffer();
+        const logo = await trimLogo(png);
+        const base = { cfg, salon: { name: 'Da Cutzz', branding }, card: { stamps: 1, stampsRequired: 10, remaining: 9, rewardsAvailable: 0, reward: 'Coupe' }, serial: 'c1' };
+        const withLogo = unzip(await buildPass({ ...base, logo }));
+        expect(withLogo['logo@2x.png']).toBeTruthy();
+        expect(JSON.parse(withLogo['pass.json']).logoText).toBeUndefined();
+        const without = unzip(await buildPass({ ...base, logo: null }));
+        expect(without['logo@2x.png']).toBeUndefined();
+        expect(JSON.parse(without['pass.json']).logoText).toBe('Da Cutzz');
+        expect((await sharp(await iconPng({ theme: cardTheme({ branding }), logo, size: 660, safe: 0.7 })).metadata()).width).toBe(660);
+    });
+
+    test('logo illisible ou adresse interne : la carte est quand même créée', async () => {
+        for (const logo of ['http://127.0.0.1/x.png', 'https://localhost/x.png', '/uploads/absent.png']) {
+            db.findSalonById.mockResolvedValue({ ...salon, logo });
+            const r = await request(server).get('/api/wallet/icon/s1').buffer(true).parse(binaryParser);
+            expect(r.status).toBe(200);
+            expect(r.headers['content-type']).toBe('image/png');
+        }
+        const r = await request(server).get(`/api/wallet/strip/c1/${loyaltySig('c1')}`).buffer(true).parse(binaryParser);
+        expect((await sharp(r.body).metadata()).width).toBe(1032);
     });
 });
 
