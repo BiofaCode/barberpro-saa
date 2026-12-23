@@ -31,22 +31,49 @@ const request = require('supertest');
 const db = require('../db');
 const email = require('../email');
 const { server } = require('../server');
-const { NAME, BASE, HOSTS, SITE } = require('../lib/loyalty-brand');
+const { NAME, BASE, HOSTS, SITE, COMPANY, isLive } = require('../lib/loyalty-brand');
 
 const signup = extra => request(server).post('/api/stripe/register-and-checkout')
     .send({ salonName: 'Kebab Test', ownerName: 'Test', email: 'test@example.com', password: 'secret1', sector: 'kebab', plan: 'fidelite', brand: 'loyalty', ...extra });
 
-beforeEach(() => { jest.clearAllMocks(); delete process.env.LOYALTY_SITE_LIVE; });
+// Ouvrir demande la variable ET toutes les informations de l'éditeur.
+const legal = { ...COMPANY };
+const open = () => {
+    process.env.LOYALTY_SITE_LIVE = '1';
+    Object.assign(COMPANY, { address: 'Rue du Test 1, 1000 Lausanne', uid: 'CHE-000.000.000', responsible: 'Test Test' });
+};
+beforeEach(() => { jest.clearAllMocks(); delete process.env.LOYALTY_SITE_LIVE; Object.assign(COMPANY, legal); });
 afterAll(() => { delete process.env.LOYALTY_SITE_LIVE; server.close(); });
 
-test('fermé : page visible mais noindex, sans formulaire', async () => {
-    const res = await request(server).get(BASE);
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('noindex');
-    expect(res.text).toContain('Ouverture bientôt');
-    expect(res.text).not.toContain('id="signup"');
-    expect(res.text).not.toMatch(/\{\{|<!--(SIGNUP|ROBOTS)/);
-    expect(res.text).toContain(NAME);
+test('fermé : page de maintenance, le vrai site seulement dans l’aperçu', async () => {
+    for (const p of [BASE, `${BASE}/conditions`, `${BASE}/merci`]) {
+        const res = await request(server).get(p);
+        expect(res.text).toContain('arrive bientôt');
+        expect(res.text).toContain('noindex');
+        expect(res.text).not.toMatch(/\{\{/);
+    }
+    const preview = (await request(server).get(`${BASE}/apercu`)).text;
+    expect(preview).toContain('La fidélité, en un scan.');
+    expect(preview).toContain('noindex');
+    expect(preview).toContain(`href="${BASE}/apercu/conditions"`);
+    expect(preview).not.toMatch(/id="signup"|\{\{|<!--(SIGNUP|ROBOTS)/);
+});
+
+test('il manque une information légale : le site reste fermé', async () => {
+    process.env.LOYALTY_SITE_LIVE = '1';
+    expect((await request(server).get(BASE)).text).toContain('arrive bientôt');
+    expect(isLive()).toBe(false); // l'inscription se ferme avec la même règle
+    expect((await request(server).get(`${BASE}/apercu/mentions-legales`)).text).toContain('à compléter');
+});
+
+test('pages légales : complètes une fois le site ouvert', async () => {
+    open();
+    for (const p of ['conditions', 'confidentialite', 'mentions-legales']) {
+        const res = await request(server).get(`/${p}`).set('Host', HOSTS[0]);
+        expect({ p, status: res.status }).toEqual({ p, status: 200 });
+        expect(res.text).not.toMatch(/à compléter|noindex|\{\{|<!--|undefined/);
+    }
+    expect((await request(server).get('/mentions-legales').set('Host', HOSTS[0])).text).toContain('CHE-000.000.000');
 });
 
 test("fermé : l'API refuse aussi, rien n'est créé", async () => {
@@ -56,7 +83,7 @@ test("fermé : l'API refuse aussi, rien n'est créé", async () => {
 });
 
 test('ouvert : formulaire, et paiement au nom de la marque', async () => {
-    process.env.LOYALTY_SITE_LIVE = '1';
+    open();
     const page = await request(server).get(BASE);
     expect(page.text).toContain('id="signup"');
     expect(page.text).not.toContain('noindex');
@@ -71,7 +98,7 @@ test('ouvert : formulaire, et paiement au nom de la marque', async () => {
 });
 
 test('ouvert : une autre formule est refusée, et Kreno garde ses pages', async () => {
-    process.env.LOYALTY_SITE_LIVE = '1';
+    open();
     expect((await signup({ plan: 'pro' })).status).toBe(400);
     expect((await signup({ plan: 'pro', brand: undefined })).status).toBe(200);
     const session = mockCreate.mock.calls[0][0];
@@ -80,21 +107,22 @@ test('ouvert : une autre formule est refusée, et Kreno garde ses pages', async 
 });
 
 test('fichiers du site : servis, et rien d’autre', async () => {
-    for (const f of ['style.css', 'signup.js', 'logo.png', 'icon.png', 'qr.svg', 'merci']) {
+    for (const f of ['style.css', 'signup.js', 'logo.png', 'icon.png', 'qr.svg', 'logo.svg', 'maker.js', 'fonts/outfit-400.woff2', 'merci']) {
         expect({ f, status: (await request(server).get(`${BASE}/${f}`)).status }).toEqual({ f, status: 200 });
     }
-    for (const f of ['inscription.html', 'constructor', '..%2Fserver.js']) {
+    for (const f of ['inscription.html', 'legal.html', 'apercu/legal', 'constructor', '..%2Fserver.js']) {
         expect({ f, status: (await request(server).get(`${BASE}/${f}`)).status }).toEqual({ f, status: 404 });
     }
 });
 
 test('sur le domaine de la marque, l’accueil est son site ; ailleurs, celui de Kreno', async () => {
+    open();
     for (const h of HOSTS) expect((await request(server).get('/').set('Host', h)).text).toContain('La fidélité, en un scan.');
     expect((await request(server).get('/').set('Host', 'kreno.ch')).text).not.toContain('La fidélité, en un scan.');
 });
 
 test('après le paiement, chaque marque envoie son e-mail de bienvenue', async () => {
-    process.env.LOYALTY_SITE_LIVE = '1';
+    open();
     const pay = metadata => request(server).post('/api/stripe/webhook').set('stripe-signature', 'x')
         .send({ type: 'checkout.session.completed', data: { object: { customer: 'c1', subscription: 'sub1', metadata } } });
     await signup();
@@ -117,6 +145,7 @@ test('e-mail de bienvenue : au nom de la marque, sans Kreno, noms échappés', a
 });
 
 test('espace pro : au nom de la marque sur son domaine, inchangé sur celui de Kreno', async () => {
+    open();
     const brand = await request(server).get('/pro').set('Host', HOSTS[0]);
     expect(brand.text).toContain(`<h1>${NAME}</h1>`);
     expect(brand.text).not.toMatch(/kreno/i);

@@ -5462,7 +5462,7 @@ tr+tr td{border-top:1px solid #f0f0f0}
     }
     // ---- Site de la marque fidélité (lib/loyalty-brand.js) ----
     else if (pathname === loyaltyBrand.BASE || pathname.startsWith(`${loyaltyBrand.BASE}/`)) {
-        const page = loyaltyBrand.loyaltySite(pathname);
+        const page = loyaltyBrand.loyaltySite(pathname, onBrandHost);
         if (!page) { res.writeHead(404, SECURITY_HEADERS); return res.end('Not found'); }
         res.writeHead(200, { 'Content-Type': page.type, ...SECURITY_HEADERS });
         return res.end(page.body);

@@ -374,7 +374,7 @@ async function sendLoyaltyWelcomeEmail(email, ownerName, shopName, trialDays = 1
     <ol style="margin:30px 0 0;padding:0 0 0 22px;font-size:16px;line-height:1.5">
       ${steps.map(([t, d]) => `<li style="margin-bottom:12px"><strong>${t}</strong><br>${d}</li>`).join('')}
     </ol>
-    <p style="font-size:14px;line-height:1.5;color:#5E5162;margin:26px 0 0">${loyaltyBrand.NAME}, un service d'Osmo Digital SNC. <a href="${base}/support" style="color:#5E5162">Aide</a></p>
+    <p style="font-size:14px;line-height:1.5;color:#5E5162;margin:26px 0 0">${loyaltyBrand.NAME}, un service d'${loyaltyBrand.COMPANY.name}. <a href="mailto:${loyaltyBrand.COMPANY.email}" style="color:#5E5162">${loyaltyBrand.COMPANY.email}</a></p>
   </div>
 </body>
 </html>`,

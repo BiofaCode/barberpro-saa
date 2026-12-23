@@ -13,7 +13,7 @@ form?.addEventListener('submit', async e => {
     });
     const d = await r.json();
     if (d.success && d.data.url) return location.assign(d.data.url);
-    error.textContent = d.error || "Le paiement n'est pas disponible pour le moment. Écrivez-nous depuis la page Aide.";
+    error.textContent = d.error || "Le paiement n'est pas disponible pour le moment. Écrivez-nous à info@osmodigital.ch.";
   } catch {
     error.textContent = 'Connexion impossible. Vérifiez votre réseau et réessayez.';
   }

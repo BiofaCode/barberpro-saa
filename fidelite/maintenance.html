@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}} arrive bientôt</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FFE4EE">
+<link rel="icon" href="{{BASE}}/icon.png" type="image/png">
+<style>
+@font-face{font-family:Outfit;font-weight:400;src:url({{BASE}}/fonts/outfit-400.woff2)}
+@font-face{font-family:Outfit;font-weight:600;src:url({{BASE}}/fonts/outfit-600.woff2)}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:space-between;gap:48px;padding:clamp(24px,5vw,56px);background:#FFE4EE;color:#1D1420;font:400 clamp(18px,1.6vw,22px)/1.5 Outfit,system-ui,sans-serif}
+main{display:grid;grid-template-columns:auto 1fr;gap:clamp(32px,7vw,110px);align-items:center;margin:auto 0}
+img{display:block;height:clamp(150px,46vh,440px);width:auto}
+h1{font-weight:600;font-size:clamp(44px,8vw,112px);line-height:1;letter-spacing:-.035em;text-wrap:balance}
+p{max-width:28em}
+h1+p{margin:.9em 0 .3em}
+footer{display:flex;flex-wrap:wrap;gap:6px 28px;font-size:17px}
+a{color:inherit}
+@media(max-width:720px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<img src="{{BASE}}/logo.svg" alt="">
+<div><h1>{{NAME}} arrive bientôt.</h1><p>La carte de fidélité dans le téléphone, pour les commerces.</p><p>Le site est en préparation.</p></div>
+</main>
+<footer><span>Un service d'{{COMPANY}}</span><a href="mailto:{{EMAIL}}">{{EMAIL}}</a></footer>
+</body>
+</html>
