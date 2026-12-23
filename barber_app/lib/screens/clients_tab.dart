@@ -19,12 +19,16 @@ class ClientsTabState extends State<ClientsTab> {
   final _clientsKey = GlobalKey<ClientsScreenState>();
   final _loyaltyKey = GlobalKey<LoyaltyScreenState>();
   int _index = 0;
+  bool _loyaltyOpened = false; // chargé seulement à la première ouverture
 
   void showClients() => _select(0);
 
   void _select(int index) {
     if (index == _index) return;
-    setState(() => _index = index);
+    setState(() {
+      _index = index;
+      _loyaltyOpened |= index == 1;
+    });
     // Une récompense a pu être offerte dans l'autre page.
     index == 0 ? _clientsKey.currentState?.reload() : _loyaltyKey.currentState?.reload();
   }
@@ -49,7 +53,7 @@ class ClientsTabState extends State<ClientsTab> {
           Expanded(
             child: IndexedStack(index: hasLoyalty ? _index : 0, children: [
               ClientsScreen(key: _clientsKey),
-              LoyaltyScreen(key: _loyaltyKey),
+              _loyaltyOpened ? LoyaltyScreen(key: _loyaltyKey) : const SizedBox.shrink(),
             ]),
           ),
         ]),

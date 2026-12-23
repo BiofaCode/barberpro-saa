@@ -45,7 +45,12 @@ class LoyaltyScreenState extends State<LoyaltyScreen> {
 
   bool get _isEmployee => ApiService.currentUser?['role'] == 'employee';
 
-  /// Chargé à l'ouverture de l'onglet, pas au démarrage de l'app.
+  @override
+  void initState() {
+    super.initState();
+    reload();
+  }
+
   Future<void> reload() async {
     final (settings, clients) = await (ApiService.getLoyaltySettings(), ApiService.getMyClients()).wait;
     if (!mounted) return;
