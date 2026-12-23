@@ -15,8 +15,6 @@ services:
         sync: false         # à définir dans le dashboard Render
       - key: JWT_SECRET
         sync: false
-      - key: CARDS_OLD_SECRET
-        sync: false         # facultatif : ancienne valeur de JWT_SECRET (docs/WALLET.md)
       - key: RESEND_API_KEY
         sync: false
       - key: RESEND_FROM_EMAIL

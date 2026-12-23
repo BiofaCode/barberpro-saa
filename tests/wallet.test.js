@@ -271,23 +271,3 @@ describe('Google Wallet', () => {
         expect(db.updateClient).toHaveBeenCalledWith('c1', { walletAdded: true });
     });
 });
-
-test('iPhone : une carte ajoutée avant un changement de JWT_SECRET continue de se mettre à jour', async () => {
-    const { cert, key } = selfSigned('Pass Type ID: pass.ch.kreno.fidelite');
-    Object.assign(process.env, {
-        APPLE_PASS_TYPE_ID: 'pass.ch.kreno.fidelite', APPLE_TEAM_ID: 'ABCDE12345',
-        APPLE_PASS_CERT: cert, APPLE_PASS_KEY: key, APPLE_WWDR_CERT: selfSigned('WWDR').cert,
-    });
-    const oldToken = crypto.createHmac('sha256', 'ancienne-cle').update('applepass:c1').digest('hex').slice(0, 40);
-    const update = () => request(server)
-        .get('/api/wallet/apple/v1/passes/pass.ch.kreno.fidelite/c1')
-        .set('Authorization', `ApplePass ${oldToken}`).buffer().parse(binaryParser);
-    expect((await update()).status).toBe(401);
-    process.env.CARDS_OLD_SECRET = 'ancienne-cle';
-    try {
-        const r = await update();
-        expect(r.status).toBe(200);
-        // La carte mise à jour porte déjà la nouvelle clé.
-        expect(JSON.parse(unzip(r.body)['pass.json']).authenticationToken).toBe(applePassAuth('c1'));
-    } finally { delete process.env.CARDS_OLD_SECRET; }
-});

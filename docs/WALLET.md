@@ -65,17 +65,3 @@ restent dans les téléphones mais ne se mettent plus à jour.
 Couleurs, icône et logo viennent du salon (Mon Salon) : voir `lib/wallet/theme.js`. Un logo PNG à fond
 transparent rend le mieux. Une carte déjà ajoutée prend le nouveau look à sa prochaine mise à jour (nouveau
 tampon, ou changement de logo, de couleurs ou de réglages).
-
-## Changer `JWT_SECRET` sans casser les cartes déjà envoyées
-
-Dans Render → Environment, en un seul enregistrement :
-
-1. Créer `CARDS_OLD_SECRET` avec la valeur actuelle de `JWT_SECRET`.
-2. Mettre une nouvelle valeur aléatoire dans `JWT_SECRET`, puis « Save and deploy ».
-
-Les comptes doivent se reconnecter une fois. Les cartes déjà envoyées continuent de marcher ; les nouvelles
-utilisent la nouvelle clé. L'ancienne clé ne peut ni signer une carte, ni ouvrir une session.
-
-Ce qui reste possible si l'ancienne clé a fuité : avec elle ET l'identifiant d'un client (24 caractères
-aléatoires), voir la carte de ce client (nom, tampons), sans rien pouvoir modifier. Supprimer `CARDS_OLD_SECRET`
-ferme cette possibilité ; les anciens liens reçus par e-mail ou SMS cessent alors de marcher.

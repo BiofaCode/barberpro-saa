@@ -2668,13 +2668,9 @@ function loyaltyCard(bookings, client, settings, today = localDateStr()) {
 }
 
 // Lien personnel vers la carte (sans stockage : signé avec JWT_SECRET).
-// CARDS_OLD_SECRET : après un changement de JWT_SECRET, l'ancienne valeur. Elle ne sert
-// qu'à reconnaître les cartes déjà envoyées, jamais à signer ni à ouvrir une session.
-const cardSecrets = () => [JWT_SECRET, process.env.CARDS_OLD_SECRET].filter(Boolean);
-const cardHmac = (text, length, secret = JWT_SECRET) =>
-    crypto.createHmac('sha256', secret).update(text).digest('hex').slice(0, length);
-const loyaltySig = clientId => cardHmac(`loyalty:${clientId}`, 32);
-const loyaltySigOk = (sig, clientId) => cardSecrets().some(k => safeEqual(sig, cardHmac(`loyalty:${clientId}`, 32, k)));
+function loyaltySig(clientId) {
+    return crypto.createHmac('sha256', JWT_SECRET).update(`loyalty:${clientId}`).digest('hex').slice(0, 32);
+}
 function loyaltyUrl(clientId) {
     return `${SITE_URL}/fidelite/${encodeURIComponent(String(clientId))}/${loyaltySig(clientId)}`;
 }
@@ -2983,13 +2979,13 @@ route('POST', '/api/salon/:slug/loyalty/join', async (req, res, params) => {
 });
 
 route('GET', '/api/loyalty/:clientId/:sig/qr.svg', async (req, res, params) => {
-    if (!loyaltySigOk(params.sig, params.clientId)) return json(res, 404, { success: false });
+    if (!safeEqual(params.sig, loyaltySig(params.clientId))) return json(res, 404, { success: false });
     sendQrSvg(res, `${SITE_URL}/pro?carte=${encodeURIComponent(params.clientId)}`);
 });
 
 // Carte vue par le client (lien personnel signé, sans connexion).
 route('GET', '/api/loyalty/:clientId/:sig', async (req, res, params) => {
-    if (!loyaltySigOk(params.sig, params.clientId)) return json(res, 404, { success: false, error: 'Carte introuvable' });
+    if (!safeEqual(params.sig, loyaltySig(params.clientId))) return json(res, 404, { success: false, error: 'Carte introuvable' });
     const client = await db.findClientById(params.clientId);
     if (!client) return json(res, 404, { success: false, error: 'Carte introuvable' });
     const salon = await db.findSalonById(client.salon);
@@ -3019,7 +3015,7 @@ function walletLinks(clientId) {
         google: googleWallet.googleConfig().enabled ? `${SITE_URL}/api/wallet/google/${id}/${sig}` : null,
     };
 }
-const applePassAuth = serial => cardHmac(`applepass:${serial}`, 40);
+const applePassAuth = serial => crypto.createHmac('sha256', JWT_SECRET).update(`applepass:${serial}`).digest('hex').slice(0, 40);
 
 // Carte d'un client à partir de son id (null si introuvable ou carte désactivée).
 async function loyaltyContextById(clientId) {
@@ -3118,7 +3114,7 @@ async function walletRefreshSalon(salonId) {
 }
 
 function walletSigOk(params) {
-    return loyaltySigOk(params.sig, params.clientId);
+    return safeEqual(params.sig, loyaltySig(params.clientId));
 }
 
 async function sendApplePass(res, ctx) {
@@ -3186,7 +3182,7 @@ route('GET', '/api/wallet/icon/:salonId', async (req, res, params) => {
 // ---- Service web Apple Wallet (appelé par les iPhone qui ont ajouté la carte) ----
 function applePassAuthOk(req, serial) {
     const h = String(req.headers.authorization || '');
-    return h.startsWith('ApplePass ') && cardSecrets().some(k => safeEqual(h.slice(10), cardHmac(`applepass:${serial}`, 40, k)));
+    return h.startsWith('ApplePass ') && safeEqual(h.slice(10), applePassAuth(serial));
 }
 const appleTypeOk = ptid => { const cfg = appleWallet.appleConfig(); return cfg.enabled && ptid === cfg.passTypeId; };
 
