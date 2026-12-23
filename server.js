@@ -24,6 +24,7 @@ const googleWallet = require('./lib/wallet/google');
 const { stampStripPng, iconPng, trimLogo } = require('./lib/wallet/image');
 const qrcode = require('qrcode-generator');
 const { PLANS: PLAN_PRICES, PLAN_CHF, monthlyPrice, planOf, hasBooking, mayUseLoyalty } = require('./lib/plans');
+const loyaltyBrand = require('./lib/loyalty-brand');
 const { cardTheme, CARD_STYLES } = require('./lib/wallet/theme');
 const { salonSeoHead } = require('./lib/salon-seo');
 const siteThemes = require('./lib/site-themes');
@@ -3608,6 +3609,7 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
 
     const body = await parseBody(req);
     const { salonName, ownerName, email, password, phone, plan, sector, referralCode } = body;
+    const fromLoyaltySite = body.brand === 'loyalty';   // inscription depuis le site de la marque fidélité
 
     // Validation
     if (!salonName || !ownerName || !email || !password) {
@@ -3623,7 +3625,10 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
     }
 
     const planInfo = pick(PLAN_PRICES, plan || 'pro');
-    if (!planInfo) return json(res, 400, { success: false, error: 'Plan invalide.' });
+    if (!planInfo || (fromLoyaltySite && plan !== 'fidelite')) return json(res, 400, { success: false, error: 'Plan invalide.' });
+    if (fromLoyaltySite && !loyaltyBrand.isLive()) {
+        return json(res, 403, { success: false, error: "L'inscription n'est pas encore ouverte." });
+    }
 
     // Check if email already exists
     const existingOwner = await db.findOwnerByEmail(email);
@@ -3731,7 +3736,7 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
                         currency: 'chf',
                         product_data: {
                             name: planInfo.name,
-                            description: `Kreno ${planInfo.name} — ${planInfo.employees === 999 ? 'employés illimités' : `vous + ${planInfo.employees} employé${planInfo.employees > 1 ? 's' : ''}`}`
+                            description: fromLoyaltySite ? `${loyaltyBrand.NAME}, carte de fidélité` : `Kreno ${planInfo.name} — ${planInfo.employees === 999 ? 'employés illimités' : `vous + ${planInfo.employees} employé${planInfo.employees > 1 ? 's' : ''}`}`
                         },
                         unit_amount: planInfo.amount,
                         recurring: { interval: 'month' }
@@ -3749,8 +3754,8 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
                 },
                 customer_email: email,
                 subscription_data: { trial_period_days: trialDays },
-                success_url: `${baseUrl}/saas/success.html?plan=${plan || 'pro'}&salon=${encodeURIComponent(salonName)}${refCode ? '&ref=1' : ''}`,
-                cancel_url: `${baseUrl}/saas/index.html?checkout=cancel`
+                success_url: fromLoyaltySite ? `${baseUrl}${loyaltyBrand.BASE}/merci` : `${baseUrl}/saas/success.html?plan=${plan || 'pro'}&salon=${encodeURIComponent(salonName)}${refCode ? '&ref=1' : ''}`,
+                cancel_url: fromLoyaltySite ? `${baseUrl}${loyaltyBrand.BASE}#tarif` : `${baseUrl}/saas/index.html?checkout=cancel`
             });
 
             console.log(`[API Stripe] Session créée: ${session.id}, URL: ${session.url}`);
@@ -5446,6 +5451,13 @@ tr+tr td{border-top:1px solid #f0f0f0}
 </body></html>`;
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS });
         return res.end(receiptHtml);
+    }
+    // ---- Site de la marque fidélité (lib/loyalty-brand.js) ----
+    else if (pathname === loyaltyBrand.BASE || pathname.startsWith(`${loyaltyBrand.BASE}/`)) {
+        const page = loyaltyBrand.loyaltySite(pathname);
+        if (!page) { res.writeHead(404, SECURITY_HEADERS); return res.end('Not found'); }
+        res.writeHead(200, { 'Content-Type': page.type, ...SECURITY_HEADERS });
+        return res.end(page.body);
     }
     else if (pathname.startsWith('/fidelite/')) {
         const parts = pathname.split('/').filter(Boolean);
