@@ -23,7 +23,7 @@ const appleWallet = require('./lib/wallet/apple');
 const googleWallet = require('./lib/wallet/google');
 const { stampStripPng, iconPng, trimLogo } = require('./lib/wallet/image');
 const qrcode = require('qrcode-generator');
-const { PLANS: PLAN_PRICES, PLAN_CHF, planOf, hasBooking, mayUseLoyalty } = require('./lib/plans');
+const { PLANS: PLAN_PRICES, PLAN_CHF, monthlyPrice, planOf, hasBooking, mayUseLoyalty } = require('./lib/plans');
 const { cardTheme, CARD_STYLES } = require('./lib/wallet/theme');
 const { salonSeoHead } = require('./lib/salon-seo');
 const siteThemes = require('./lib/site-themes');
@@ -755,25 +755,34 @@ async function publicSlotError(salon, body, duration) {
 // `slots`: the times to offer. `others`: remaining free times every 15 min that
 // break the "no small hole" rule — the app shows them apart, for exceptions.
 const { computeSlots } = require('./website/js/slots.js');
-async function daySlots(salon, { date, duration, employeeId = null, staff = null, excludeId = null, nowMin }) {
-    if (!YMD.test(date || '')) return { closed: true, slots: [], others: [] };
-    if (isClosedDate(salon, date)) return { closed: true, slots: [], others: [] };
-    const { configured, day } = dayHoursOn(salon, staff, date);
-    const win = configured ? dayWindow(day) : { open: '09:00', close: '19:00' };
-    if (!win) return { closed: true, slots: [], others: [] };
-
-    const sameStaff = other => !employeeId || !other || String(other) === String(employeeId);
+async function daySlots(salon, opts) {
+    const { date } = opts;
+    if (!YMD.test(date || '') || !openWindowOn(salon, opts.staff, date)) return { closed: true, slots: [], others: [] };
     const [bookings, blocks] = await Promise.all([
         db.findBookings({ salon: salon._id, date, status: { $in: BUSY_STATUSES } }),
         db.findBlocks({ salonId: salon._id, date }),
     ]);
+    return daySlotsFrom(salon, { ...opts, bookings, blocks });
+}
+// Opening window of a date ({ open, close }), or null when the salon is closed.
+function openWindowOn(salon, staff, date) {
+    if (isClosedDate(salon, date)) return null;
+    const { configured, day } = dayHoursOn(salon, staff, date);
+    return configured ? dayWindow(day) : { open: '09:00', close: '19:00' };
+}
+// The calculation itself, on that day's bookings and blocks already loaded.
+function daySlotsFrom(salon, { date, duration, employeeId = null, staff = null, excludeId = null, nowMin, bookings, blocks }) {
+    const win = openWindowOn(salon, staff, date);
+    if (!win) return { closed: true, slots: [], others: [] };
+
+    const sameStaff = other => !employeeId || !other || String(other) === String(employeeId);
     const busy = [
         ...bookings.filter(b => String(b._id) !== String(excludeId) && sameStaff(b.employeeId))
             .map(b => ({ start: b.time, duration: b.duration || 30 })),
         ...blocks.filter(bl => sameStaff(bl.employeeId))
             .map(bl => ({ start: bl.startTime, duration: timeToMinutes(bl.endTime) - timeToMinutes(bl.startTime) })),
     ];
-    const brk = dayBreak(day);
+    const brk = dayBreak(dayHoursOn(salon, staff, date).day);
     if (brk) busy.push({ start: brk.start, duration: timeToMinutes(brk.end) - timeToMinutes(brk.start) });
 
     if (nowMin === undefined) {
@@ -786,6 +795,29 @@ async function daySlots(salon, { date, duration, employeeId = null, staff = null
     const slots = computeSlots({ ...base, interval: bs.slotInterval, minGap: bs.minGap });
     const all = computeSlots({ ...base, interval: Math.min(15, bs.slotInterval), minGap: 0 });
     return { closed: false, slots, others: all.filter(t => !slots.includes(t)) };
+}
+// Days of a month (YYYY-MM) that are open but have no start time left to offer
+// online. Two queries for the whole month, then the same calculation per day.
+async function fullDaysOf(salon, { month, duration, employeeId = null, staff = null }) {
+    const [y, m] = month.split('-').map(Number);
+    const today = localDateStr();
+    const last = lastBookableDate(salon);
+    const days = Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)
+        .filter(d => d >= today && (!last || d <= last));
+    if (!days.length) return [];
+    const range = { $gte: days[0], $lte: days[days.length - 1] };
+    const [bookings, blocks] = await Promise.all([
+        db.findBookings({ salon: salon._id, date: range, status: { $in: BUSY_STATUSES } }),
+        db.findBlocks({ salonId: salon._id, date: range }),
+    ]);
+    return days.filter(date => {
+        const r = daySlotsFrom(salon, {
+            date, duration, employeeId, staff,
+            bookings: bookings.filter(b => b.date === date),
+            blocks: blocks.filter(b => b.date === date),
+        });
+        return !r.closed && r.slots.length === 0;
+    });
 }
 
 // Statuses that occupy their time slot. « En cours » counts: the chair is taken.
@@ -998,8 +1030,7 @@ route('GET', '/api/admin/stats', async (req, res) => {
     const totalBookings = await db.countAllBookings();
     const totalClients = await db.countAllClients();
     const salons = await db.findSalons();
-    // Pricing: Flat 49.90 CHF per salon
-    const revenueEstimate = salons.reduce((sum, s) => sum + (s.subscription?.price || 49.90), 0);
+    const revenueEstimate = salons.reduce((sum, s) => sum + monthlyPrice(s), 0);
     json(res, 200, { success: true, data: { totalSalons, totalOwners, totalEmployees, totalBookings, totalClients, revenueEstimate: revenueEstimate.toFixed(2) } });
 });
 
@@ -1013,6 +1044,7 @@ route('GET', '/api/admin/salons', async (req, res) => {
         const clientCount = await db.countClients({ salon: salon._id });
         result.push({
             ...salon,
+            subscription: { ...(salon.subscription || {}), price: monthlyPrice(salon) },
             owner: owner ? db.ownerToJSON(owner) : null,
             stats: { employees: empCount, bookings: bookCount, clients: clientCount }
         });
@@ -1066,7 +1098,7 @@ route('POST', '/api/admin/salons', async (req, res) => {
         subscription: {
             plan: body.subscription?.plan || 'pro',
             status: 'active',
-            price: (PLAN_PRICES[body.subscription?.plan || 'pro']?.amount || 4900) / 100,
+            price: PLAN_CHF[body.subscription?.plan || 'pro'] || PLAN_CHF.pro,
         },
         ...(body.subscription?.plan === 'fidelite' ? { loyalty: LOYALTY_START } : {}),
         smsReminders: { enabled: false, status: 'En développement' },
@@ -1195,6 +1227,8 @@ route('PUT', '/api/admin/salons/:id/plan', async (req, res, params) => {
 
     const oldPlan = salon.subscription?.plan || 'starter';
     const subscription = { ...(salon.subscription || {}), plan: body.plan };
+    // Nouvelle formule = tarif actuel ; même formule = le salon garde son prix.
+    if (body.plan !== planOf(salon)) subscription.price = PLAN_CHF[body.plan];
     // Retour à une formule sans fidélité : la carte s'arrête (les tampons restent enregistrés).
     const losesLoyalty = PLAN_PRICES[planOf(salon)].loyalty && !PLAN_PRICES[body.plan].loyalty && salon.loyalty?.enabled;
     await db.updateSalon(params.id, { subscription, ...(losesLoyalty ? { loyalty: { ...salon.loyalty, enabled: false, kept: false } } : {}) });
@@ -1222,7 +1256,7 @@ route('GET', '/api/admin/salons/export-csv', async (req, res) => {
     for (const s of salons) {
         const plan = s.subscription?.plan || 'starter';
         const status = s.subscription?.status || 'unknown';
-        const mrr = (status === 'active' || status === 'trial') ? (PLAN_CHF[plan] || 0) : 0;
+        const mrr = (status === 'active' || status === 'trial') ? monthlyPrice(s) : 0;
         const ownerEmail = s.owner?.email || '';
         const created = s.createdAt ? new Date(s.createdAt).toLocaleDateString('fr-FR') : '';
         rows.push([
@@ -3656,7 +3690,7 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
                 vendredi: { open: '09:00', close: '19:00' },
                 samedi: { open: '09:00', close: '18:00' },
             },
-            subscription: { plan: plan || 'pro', status: 'pending_payment' },
+            subscription: { plan: plan || 'pro', status: 'pending_payment', price: PLAN_CHF[plan || 'pro'] },
             ...(plan === 'fidelite' ? { loyalty: LOYALTY_START } : {}),
             smsReminders: { enabled: false, status: 'En développement' },
             rating: 0,
@@ -4542,6 +4576,22 @@ route('GET', '/api/salon/:slug/available-slots', async (req, res, params) => {
         data.closed = r.closed;
     }
     json(res, 200, { success: true, data });
+});
+
+// Public: fully booked days of a month, greyed out in the booking calendar.
+route('GET', '/api/salon/:slug/full-days', async (req, res, params) => {
+    const salon = await db.findSalonBySlug(params.slug);
+    if (!salon) return json(res, 404, { success: false });
+    if (!hasBooking(salon)) return json(res, 403, { success: false, error: 'Ce salon ne prend pas de réservation en ligne.' });
+    const url = new URL(req.url, 'http://localhost');
+    const month = url.searchParams.get('month') || '';
+    if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) return json(res, 400, { success: false, error: 'month requis (AAAA-MM)' });
+    const service = (salon.services || []).find(s => s.name === url.searchParams.get('service') && s.active !== false);
+    if (!service) return json(res, 400, { success: false, error: 'Prestation introuvable' });
+    const employeeId = url.searchParams.get('employeeId') || null;
+    const staff = employeeId ? (await bookableStaff(salon)).find(s => String(s._id) === employeeId) || null : null;
+    const fullDays = await fullDaysOf(salon, { month, duration: service.duration ?? 30, employeeId, staff });
+    json(res, 200, { success: true, data: { fullDays } });
 });
 
 // App (manual booking / reschedule): free start times for a day, same calculation as the site.
