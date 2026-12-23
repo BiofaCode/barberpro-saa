@@ -168,6 +168,58 @@ class Client {
   }
 }
 
+/// Un mouvement de la carte : tampons ou points (en plus ou en moins), ou récompense offerte.
+class CardEvent {
+  const CardEvent({required this.at, required this.kind, this.value = 0, this.amount, this.name = ''});
+  factory CardEvent.fromJson(Map<String, dynamic> j) => CardEvent(
+        at: DateTime.tryParse('${j['at']}')?.toLocal(),
+        kind: '${j['kind']}',
+        value: (j['value'] as num?)?.toInt() ?? 0,
+        amount: (j['amount'] as num?)?.toDouble(),
+        name: '${j['name'] ?? ''}',
+      );
+
+  final DateTime? at;
+  final String kind, name;
+  final int value;
+  final double? amount;
+
+  String get label {
+    if (kind == 'reward') return name.isEmpty ? 'Récompense offerte' : 'Offert : $name';
+    final n = value.abs();
+    final unit = kind == 'points' ? pts(n) : '$n ${n > 1 ? 'tampons' : 'tampon'}';
+    final paid = amount == null ? '' : ' pour ${amount!.toStringAsFixed(2).replaceAll('.', ',')} CHF';
+    return value < 0 ? '$unit ${n > 1 ? 'retirés' : 'retiré'}' : '+ $unit$paid';
+  }
+
+  String day(DateTime now) {
+    final d = at;
+    if (d == null) return '';
+    String two(int n) => '$n'.padLeft(2, '0');
+    final hour = '${two(d.hour)}:${two(d.minute)}';
+    final ago = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
+    return switch (ago) { 0 => 'Aujourd\'hui, $hour', 1 => 'Hier, $hour', _ => '${two(d.day)}.${two(d.month)}.${d.year}' };
+  }
+}
+
+class History {
+  const History({required this.events, required this.booking});
+  factory History.fromJson(Map<String, dynamic> j) =>
+      History(booking: j['booking'] == true, events: [for (final e in j['events'] as List? ?? const []) CardEvent.fromJson(Map<String, dynamic>.from(e as Map))]);
+
+  final List<CardEvent> events;
+
+  /// Le commerce a l'agenda : ses rendez-vous comptent mais ne sont pas dans la liste.
+  final bool booking;
+}
+
+class MonthSummary {
+  const MonthSummary({required this.visits, required this.rewards, required this.newClients});
+  factory MonthSummary.fromJson(Map<String, dynamic> j) =>
+      MonthSummary(visits: (j['visits'] as num?)?.toInt() ?? 0, rewards: (j['rewards'] as num?)?.toInt() ?? 0, newClients: (j['newClients'] as num?)?.toInt() ?? 0);
+  final int visits, rewards, newClients;
+}
+
 class CardSettings {
   const CardSettings({
     required this.enabled,

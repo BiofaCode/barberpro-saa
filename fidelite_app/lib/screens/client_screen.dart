@@ -22,6 +22,9 @@ class _ClientScreenState extends State<ClientScreen> {
   bool _busy = false;
   Client get c => widget.client;
 
+  // Un historique qui ne charge pas (réseau) ne bloque pas le reste de la fiche.
+  late final Future<History?> _history = widget.api.history(c.id).then<History?>((h) => h).catchError((_) => null);
+
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -50,6 +53,27 @@ class _ClientScreenState extends State<ClientScreen> {
         if (mounted) ui.showMessage(context, 'Carte envoyée à ${c.email}.');
       });
 
+  Widget _historyList(History h) {
+    if (h.events.isEmpty) return const SizedBox.shrink();
+    final now = DateTime.now();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 32),
+      const Text('Historique', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+      if (h.booking)
+        const Padding(padding: EdgeInsets.only(top: 4), child: Text('Les rendez-vous de l\'agenda ne sont pas dans cette liste.', style: TextStyle(fontSize: 15, color: Brand.muted))),
+      const SizedBox(height: 6),
+      for (final e in h.events)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text(e.label, style: TextStyle(fontSize: 16, height: 1.3, fontWeight: e.kind == 'reward' ? FontWeight.w700 : FontWeight.w400))),
+            const SizedBox(width: 16),
+            Text(e.day(now), style: const TextStyle(fontSize: 15, height: 1.4, color: Brand.muted)),
+          ]),
+        ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(),
@@ -73,6 +97,7 @@ class _ClientScreenState extends State<ClientScreen> {
                 const SizedBox(height: 10),
                 if (c.email.isNotEmpty) OutlinedButton(onPressed: _busy ? null : _email, child: const Text('Envoyer par e-mail')),
               ],
+              FutureBuilder(future: _history, builder: (_, s) => s.data == null ? const SizedBox.shrink() : _historyList(s.data!)),
             ]),
           ),
         ),

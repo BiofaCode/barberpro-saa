@@ -310,3 +310,39 @@ describe('système de points', () => {
         expect((await request(server).get('/api/salon/mon-salon/loyalty')).body.data.points).toMatchObject({ earn: '1 CHF dépensé = 2 points' });
     });
 });
+
+describe('app fidélité : historique, chiffres du mois et affiche', () => {
+    const now = new Date().toISOString(), old = '2020-01-05T10:00:00.000Z';
+    const get = path => request(server).get(`/api/pro/salon/s1/${path}`).set('Authorization', owner);
+
+    test('derniers mouvements, du plus récent au plus ancien', async () => {
+        use(salon('fidelite', ON));
+        db.findClientById.mockResolvedValue({ _id: 'c1', salon: 's1', loyaltyEvents: [
+            { type: 'adjust', stamps: 1, at: old, byId: 'o1' }, { type: 'redeem', stamps: 10, at: old },
+            { type: 'points', points: 18, amount: 18.5, at: now }, { type: 'spend', points: 50, reward: 'Boisson', at: now },
+        ] });
+        const res = await get('clients/c1/loyalty/history');
+        expect(res.body.data).toEqual({ booking: false, events: [
+            { at: now, kind: 'reward', name: 'Boisson', points: 50 }, { at: now, kind: 'points', value: 18, amount: 18.5 },
+            { at: old, kind: 'reward', name: '' }, { at: old, kind: 'stamps', value: 1 },
+        ] });
+        db.findClientById.mockResolvedValue({ _id: 'c1', salon: 'autre' });
+        expect((await get('clients/c1/loyalty/history')).status).toBe(404);
+    });
+
+    test('chiffres du mois : un ajout annulé ne compte pas', async () => {
+        db.findClients.mockResolvedValueOnce([
+            { createdAt: now, loyaltyEvents: [{ type: 'adjust', stamps: 1, at: now }, { type: 'adjust', stamps: 1, at: now }, { type: 'adjust', stamps: -1, at: now }] },
+            { createdAt: old, loyaltyEvents: [{ type: 'points', points: 9, at: now }, { type: 'spend', points: 50, at: now }, { type: 'points', points: 9, at: old }] },
+            { createdAt: old },
+        ]);
+        expect((await get('loyalty/month')).body.data).toEqual({ visits: 2, rewards: 1, newClients: 1 });
+        expect((await request(server).get('/api/pro/salon/s2/loyalty/month').set('Authorization', owner)).status).toBe(403);
+    });
+
+    test('affiche à imprimer', async () => {
+        const res = await request(server).get('/carte/mon-salon/affiche');
+        expect(res.status).toBe(200);
+        expect(res.text).toContain('Imprimer');
+    });
+});

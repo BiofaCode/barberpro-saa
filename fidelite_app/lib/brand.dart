@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// Tout ce qui dépend de la marque est ici. Nom et couleurs choisis (marque à vérifier), logo provisoire :
+/// Tout ce qui dépend de la marque est ici. Nom et couleurs choisis, logo provisoire :
 /// changer ce fichier (et les polices dans pubspec.yaml) suffit à habiller toute l'app.
 /// Le nom sous l'icône se change dans ios/Runner/Info.plist et AndroidManifest.xml.
 abstract final class Brand {
-  static const name = 'Fidjo';
+  static const name = 'Fidelmo';
 
   /// Boutons, toujours avec un texte noir.
   static const accent = Color(0xFFF99BBC);
@@ -62,8 +62,8 @@ abstract final class Brand {
   }
 }
 
-/// Logo « fidjo » provisoire, tracé comme sur la maquette. Pour un logo définitif en image :
-/// remplacer ce widget par un Image.asset.
+/// Le F rose, dans le style du K de Kreno, et le nom à côté. Provisoire : pour un autre dessin,
+/// remplacer assets/images/mark.png.
 class BrandLogo extends StatelessWidget {
   const BrandLogo({super.key, this.height = 36});
   final double height;
@@ -71,44 +71,15 @@ class BrandLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
         label: Brand.name,
-        child: CustomPaint(size: Size(height * _LogoPainter.box.width / _LogoPainter.box.height, height), painter: const _LogoPainter()),
+        excludeSemantics: true,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, spacing: height * .24, children: [
+            Image.asset('assets/images/mark.png', height: height),
+            Text(Brand.name.toLowerCase(),
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(fontSize: height * .92, height: 1, fontWeight: FontWeight.w700, letterSpacing: -height * .03, color: Brand.ink)),
+          ]),
+        ),
       );
-}
-
-class _LogoPainter extends CustomPainter {
-  const _LogoPainter();
-  static const box = Rect.fromLTRB(244, 135, 562, 288);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.height / box.height);
-    canvas.translate(-box.left, -box.top);
-    final line = Paint()
-      ..color = Brand.ink
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 21
-      ..strokeCap = StrokeCap.round;
-    final letters = Path()
-      ..moveTo(299, 149.5) // f
-      ..quadraticBezierTo(274, 149.5, 274, 174)
-      ..lineTo(274, 248)
-      ..moveTo(255, 189)
-      ..lineTo(294, 189)
-      ..moveTo(331, 189) // i
-      ..lineTo(331, 248)
-      ..addOval(Rect.fromCircle(center: const Offset(390, 219), radius: 29.5)) // d
-      ..moveTo(420, 147)
-      ..lineTo(420, 248)
-      ..moveTo(461.5, 189) // j
-      ..lineTo(461.5, 255)
-      ..quadraticBezierTo(461.5, 277, 442, 277)
-      ..addOval(Rect.fromCircle(center: const Offset(522, 219), radius: 29.5)); // o
-    canvas.drawPath(letters, line);
-    final dot = Paint()..color = Brand.logo;
-    canvas.drawCircle(const Offset(331, 156), 13, dot);
-    canvas.drawCircle(const Offset(461.5, 152), 17, dot);
-  }
-
-  @override
-  bool shouldRepaint(_LogoPainter old) => false;
 }

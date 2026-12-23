@@ -26,6 +26,7 @@ const qrcode = require('qrcode-generator');
 const { PLANS: PLAN_PRICES, PLAN_CHF, monthlyPrice, planOf, hasBooking, mayUseLoyalty } = require('./lib/plans');
 const { cardTheme, normHex, CARD_STYLES } = require('./lib/wallet/theme');
 const loyaltyPoints = require('./lib/loyalty-points');
+const { cardHistory, monthSummary } = require('./lib/loyalty-activity');
 const { salonSeoHead } = require('./lib/salon-seo');
 const siteThemes = require('./lib/site-themes');
 const emailSettingsLib = require('./lib/email-settings');
@@ -3040,6 +3041,21 @@ route('POST', '/api/pro/salon/:salonId/clients/:clientId/loyalty/send', async (r
     return done({});
 });
 
+// App fidélité : derniers mouvements d'une carte, et chiffres du mois du commerce.
+// Les rendez-vous de l'agenda n'y sont pas : « booking » permet à l'app de le dire.
+route('GET', '/api/pro/salon/:salonId/clients/:clientId/loyalty/history', async (req, res, params) => {
+    const ctx = await loyaltyClientContext(req, params);
+    if (ctx.error) return json(res, ctx.error[0], { success: false, error: ctx.error[1] });
+    json(res, 200, { success: true, data: { events: cardHistory(ctx.client), booking: hasBooking(ctx.salon) } });
+});
+
+route('GET', '/api/pro/salon/:salonId/loyalty/month', async (req, res, params) => {
+    if (!verifySalonAccess(req, params.salonId)) return json(res, 403, { success: false, error: 'Accès refusé' });
+    const month = localDateStr().slice(0, 7);
+    const inMonth = at => { const d = new Date(at); return !isNaN(d) && localDateStr(d).startsWith(month); };
+    json(res, 200, { success: true, data: monthSummary(await db.findClients({ salon: params.salonId }), inMonth) });
+});
+
 // ---- Inscription du client à la carte (QR code au comptoir) ----
 async function joinableSalon(slug) {
     const salon = await db.findSalonBySlug(slug);
@@ -5575,6 +5591,9 @@ tr+tr td{border-top:1px solid #f0f0f0}
     }
     else if (/^\/carte\/[a-z0-9-]+\/?$/.test(pathname)) {
         filePath = path.join(__dirname, 'website', 'carte.html');
+    }
+    else if (/^\/carte\/[a-z0-9-]+\/affiche\/?$/.test(pathname)) {
+        filePath = path.join(__dirname, 'website', 'affiche.html');
     }
     else if (pathname.startsWith('/cancel/')) {
         const filePath = path.join(__dirname, 'website', 'cancel.html');

@@ -18,6 +18,7 @@ class ClientsScreen extends StatefulWidget {
 
 class _ClientsScreenState extends State<ClientsScreen> {
   List<Client>? _clients;
+  MonthSummary? _month;
   Object? _error;
   String _query = '';
 
@@ -35,7 +36,14 @@ class _ClientsScreenState extends State<ClientsScreen> {
     } catch (e) {
       if (!mounted) return;
       _clients == null ? setState(() => _error = e) : ui.showMessage(context, e);
+      return;
     }
+    // Avec l'agenda, les passages sont des rendez-vous : ces chiffres seraient trop bas.
+    if (widget.settings.booking) return;
+    try {
+      final m = await widget.api.month();
+      if (mounted) setState(() => _month = m);
+    } catch (_) {} // la liste des clients suffit
   }
 
   Future<void> _open(Client c) async {
@@ -72,6 +80,20 @@ class _ClientsScreenState extends State<ClientsScreen> {
               decoration: const InputDecoration(hintText: 'Nom, téléphone ou e-mail', prefixIcon: Icon(Icons.search)),
             ),
           ),
+          if (_month case final m? when all != null && all.isNotEmpty && _query.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+              child: MergeSemantics(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 6, children: [
+                  const Text('Ce mois-ci', style: TextStyle(fontSize: 15, color: Brand.muted)),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
+                    _figure(m.visits, m.visits > 1 ? 'passages' : 'passage'),
+                    _figure(m.rewards, m.rewards > 1 ? 'récompenses offertes' : 'récompense offerte'),
+                    _figure(m.newClients, m.newClients > 1 ? 'nouveaux clients' : 'nouveau client'),
+                  ]),
+                ]),
+              ),
+            ),
           const SizedBox(height: 8),
           Expanded(
             child: _error != null
@@ -99,6 +121,13 @@ class _ClientsScreenState extends State<ClientsScreen> {
       ),
     );
   }
+
+  Widget _figure(int n, String label) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('$n', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -.5, height: 1.1)),
+          Text(label, style: const TextStyle(fontSize: 14, height: 1.25)),
+        ]),
+      );
 
   Widget _row(Client c) => ListTile(
         onTap: () => _open(c),
