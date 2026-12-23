@@ -837,7 +837,8 @@ function renderBmCalendar() {
   for (let d = 1; d <= lastDay.getDate(); d++) {
     const el = document.createElement('button'); el.classList.add('bm-cal-day'); el.textContent = d;
     const date = new Date(bmState.year, bmState.month, d);
-    if (date < today || isDayClosed(date)) el.classList.add('disabled');
+    el.dataset.date = localDateStr(date);
+    if (date < today || isDayClosed(date)) { el.classList.add('disabled'); el.disabled = true; }
     else {
       el.addEventListener('click', () => {
         grid.querySelectorAll('.bm-cal-day').forEach(x => x.classList.remove('selected'));
@@ -864,6 +865,36 @@ function renderBmCalendar() {
     }
     const nextBtn = document.getElementById('bmCalNext');
     if (nextBtn) nextBtn.disabled = !!last && new Date(bmState.year, bmState.month + 1, 1) > new Date(`${last}T12:00:00`);
+  }
+  greyOutFullDays();
+}
+
+// Jours complets du mois affiché : grisés et bloqués, comme les jours fermés.
+// Calculés par le serveur pour la prestation et le professionnel choisis. Si la
+// réponse n'arrive pas, le calendrier reste utilisable comme avant.
+async function greyOutFullDays() {
+  if (!bmState.service || !SALON_DATA?.slug) return;
+  const month = `${bmState.year}-${String(bmState.month + 1).padStart(2, '0')}`;
+  const query = `month=${month}&employeeId=${encodeURIComponent(bmState.employee?.id || '')}&service=${encodeURIComponent(bmState.service.name)}`;
+  bmState.fullDaysQuery = query;
+  let fullDays = [];
+  try {
+    const r = await fetch(`/api/salon/${SALON_DATA.slug}/full-days?${query}`);
+    if (r.ok) fullDays = (await r.json()).data?.fullDays || [];
+  } catch (e) { return; }
+  if (bmState.fullDaysQuery !== query) return; // mois ou prestation changés entre-temps
+  for (const day of fullDays) {
+    const el = document.querySelector(`#bmCalGrid .bm-cal-day[data-date="${day}"]`);
+    if (!el) continue;
+    el.classList.add('disabled');
+    el.classList.remove('selected');
+    el.disabled = true;
+    el.title = 'Complet';
+    el.setAttribute('aria-label', `${Number(day.slice(8))}, complet`);
+    if (bmState.date && localDateStr(bmState.date) === day) {
+      bmState.date = null; bmState.time = null;
+      document.getElementById('bmTimeSlots').style.display = 'none';
+    }
   }
 }
 
