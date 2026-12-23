@@ -3755,8 +3755,8 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
                 },
                 customer_email: email,
                 subscription_data: { trial_period_days: trialDays },
-                success_url: fromLoyaltySite ? `${baseUrl}${loyaltyBrand.BASE}/merci` : `${baseUrl}/saas/success.html?plan=${plan || 'pro'}&salon=${encodeURIComponent(salonName)}${refCode ? '&ref=1' : ''}`,
-                cancel_url: fromLoyaltySite ? `${baseUrl}${loyaltyBrand.BASE}#tarif` : `${baseUrl}/saas/index.html?checkout=cancel`
+                success_url: fromLoyaltySite ? `${loyaltyBrand.SITE}/merci` : `${baseUrl}/saas/success.html?plan=${plan || 'pro'}&salon=${encodeURIComponent(salonName)}${refCode ? '&ref=1' : ''}`,
+                cancel_url: fromLoyaltySite ? `${loyaltyBrand.SITE}/#tarif` : `${baseUrl}/saas/index.html?checkout=cancel`
             });
 
             console.log(`[API Stripe] Session créée: ${session.id}, URL: ${session.url}`);
@@ -3873,7 +3873,7 @@ route('POST', '/api/stripe/webhook', async (req, res) => {
             if (ownerEmail) {
                 const ownerNameMeta = session.metadata?.ownerName || '';
                 if (session.metadata?.brand === 'loyalty') {
-                    sendLoyaltyWelcomeEmail(ownerEmail, ownerNameMeta || salonName, salonName || 'votre commerce', baseUrl, trialDays);
+                    sendLoyaltyWelcomeEmail(ownerEmail, ownerNameMeta || salonName, salonName || 'votre commerce', trialDays);
                 } else {
                     sendWelcomeEmail(ownerEmail, ownerNameMeta || salonName, salonName || 'Votre salon', plan, baseUrl, trialDays);
                 }
@@ -5218,7 +5218,8 @@ const server = http.createServer(async (req, res) => {
         return res.end('Bad request');
     }
     // Sur le domaine de la marque fidélité, l'accueil est son site et non celui de Kreno.
-    if (pathname === '/' && loyaltyBrand.isBrandHost(req.headers.host)) pathname = loyaltyBrand.BASE;
+    const onBrandHost = loyaltyBrand.isBrandHost(req.headers.host);
+    if (onBrandHost) pathname = loyaltyBrand.brandPath(pathname);
     const startTime = Date.now();
 
     // Store start time on request for timing
@@ -5600,7 +5601,8 @@ tr+tr td{border-top:1px solid #f0f0f0}
             } else {
                 const extraHeaders = ext === '.html' ? SECURITY_HEADERS : {};
                 res.writeHead(200, { 'Content-Type': contentType, ...extraHeaders });
-                res.end(content);
+                const isPortal = onBrandHost && filePath === path.join(__dirname, 'pro/index.html');
+                res.end(isPortal ? loyaltyBrand.brandPortal(content.toString()) : content);
             }
         }
     });

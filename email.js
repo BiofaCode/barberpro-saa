@@ -346,9 +346,9 @@ async function sendWelcomeEmail(email, ownerName, salonName, plan, baseUrl) {
 }
 
 // E-mail de bienvenue des comptes créés sur le site de la marque fidélité (lib/loyalty-brand.js).
-async function sendLoyaltyWelcomeEmail(email, ownerName, shopName, baseUrl, trialDays = 14) {
+async function sendLoyaltyWelcomeEmail(email, ownerName, shopName, trialDays = 14) {
   const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-  const base = baseUrl || process.env.BASE_URL || 'https://kreno.ch';
+  const base = loyaltyBrand.SITE;
   const steps = [
     ['Réglez votre carte', 'Logo, couleurs et récompense.'],
     ['Posez le QR code au comptoir', 'Vos clients le scannent et leur carte arrive dans leur téléphone.'],

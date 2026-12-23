@@ -31,7 +31,7 @@ const request = require('supertest');
 const db = require('../db');
 const email = require('../email');
 const { server } = require('../server');
-const { NAME, BASE, HOSTS } = require('../lib/loyalty-brand');
+const { NAME, BASE, HOSTS, SITE } = require('../lib/loyalty-brand');
 
 const signup = extra => request(server).post('/api/stripe/register-and-checkout')
     .send({ salonName: 'Kebab Test', ownerName: 'Test', email: 'test@example.com', password: 'secret1', sector: 'kebab', plan: 'fidelite', brand: 'loyalty', ...extra });
@@ -67,7 +67,7 @@ test('ouvert : formulaire, et paiement au nom de la marque', async () => {
     const session = mockCreate.mock.calls[0][0];
     expect(session.line_items[0].price_data).toMatchObject({ unit_amount: 2900, currency: 'chf' });
     expect(JSON.stringify(session)).not.toContain('Kreno');
-    expect(session.success_url).toMatch(new RegExp(`${BASE}/merci$`));
+    expect(session.success_url).toBe(`${SITE}/merci`);
 });
 
 test('ouvert : une autre formule est refusée, et Kreno garde ses pages', async () => {
@@ -100,7 +100,7 @@ test('après le paiement, chaque marque envoie son e-mail de bienvenue', async (
     await signup();
     const metadata = mockCreate.mock.calls[0][0].metadata;
     expect((await pay(metadata)).status).toBe(200);
-    expect(email.sendLoyaltyWelcomeEmail).toHaveBeenCalledWith('test@example.com', 'Test', 'Kebab Test', expect.any(String), 14);
+    expect(email.sendLoyaltyWelcomeEmail).toHaveBeenCalledWith('test@example.com', 'Test', 'Kebab Test', 14);
     expect(email.sendWelcomeEmail).not.toHaveBeenCalled();
 
     const { brand, ...kreno } = metadata;
@@ -110,8 +110,17 @@ test('après le paiement, chaque marque envoie son e-mail de bienvenue', async (
 });
 
 test('e-mail de bienvenue : au nom de la marque, sans Kreno, noms échappés', async () => {
-    await jest.requireActual('../email').sendLoyaltyWelcomeEmail('a@example.com', '<b>Léa</b>', 'Kebab Test', 'https://exemple.ch');
+    await jest.requireActual('../email').sendLoyaltyWelcomeEmail('a@example.com', '<b>Léa</b>', 'Kebab Test');
     const m = mockSend.mock.calls[0][0];
     expect(m.from).toMatch(new RegExp(`^${NAME} <`));
     expect(m.subject + m.html).not.toMatch(/Kreno|<b>Léa/);
+});
+
+test('espace pro : au nom de la marque sur son domaine, inchangé sur celui de Kreno', async () => {
+    const brand = await request(server).get('/pro').set('Host', HOSTS[0]);
+    expect(brand.text).toContain(`<h1>${NAME}</h1>`);
+    expect(brand.text).not.toMatch(/kreno/i);
+    expect((await request(server).get('/merci').set('Host', HOSTS[0])).text).toContain('Votre compte est prêt.');
+    const kreno = await request(server).get('/pro').set('Host', 'kreno.ch');
+    expect(kreno.text).toBe(require('fs').readFileSync(require('path').join(__dirname, '../pro/index.html'), 'utf8'));
 });
