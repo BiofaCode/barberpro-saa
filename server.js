@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const db = require('./db');
-const { sendBookingConfirmation, sendOTPEmail, sendPasswordResetEmail, sendWelcomeEmail, sendReminderEmail, sendCancellationConfirmation, sendCancellationAlertToOwner, sendRescheduleEmail, sendAdminNewSubscriptionEmail, sendReviewRequestEmail, sendEmployeeBookingNotification, sendReferralRewardEmail, sendPaymentFailedEmail, sendLoyaltyCardEmail, sendEmail } = require('./email');
+const { sendBookingConfirmation, sendOTPEmail, sendPasswordResetEmail, sendWelcomeEmail, sendLoyaltyWelcomeEmail, sendReminderEmail, sendCancellationConfirmation, sendCancellationAlertToOwner, sendRescheduleEmail, sendAdminNewSubscriptionEmail, sendReviewRequestEmail, sendEmployeeBookingNotification, sendReferralRewardEmail, sendPaymentFailedEmail, sendLoyaltyCardEmail, sendEmail } = require('./email');
 const cloudinary = require('cloudinary').v2;
 const webpush = require('web-push');
 const { sendSMSConfirmation, sendSMSReminder, sendSMSCancellation, sendSMSReschedule, sendSMSOwnerNotification, sendSMSLoyaltyCard, SMS_PACKS, smsSenderName, isProtectedSenderName, senderNameFor } = require('./sms');
@@ -3751,6 +3751,7 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
                     ownerName: ownerName || '',
                     referralCode: refCode || '',
                     referrerSalonId: referrerSalon ? String(referrerSalon._id) : '',
+                    ...(fromLoyaltySite ? { brand: 'loyalty' } : {}),
                 },
                 customer_email: email,
                 subscription_data: { trial_period_days: trialDays },
@@ -3871,7 +3872,11 @@ route('POST', '/api/stripe/webhook', async (req, res) => {
             const baseUrl = SITE_URL;
             if (ownerEmail) {
                 const ownerNameMeta = session.metadata?.ownerName || '';
-                sendWelcomeEmail(ownerEmail, ownerNameMeta || salonName, salonName || 'Votre salon', plan, baseUrl, trialDays);
+                if (session.metadata?.brand === 'loyalty') {
+                    sendLoyaltyWelcomeEmail(ownerEmail, ownerNameMeta || salonName, salonName || 'votre commerce', baseUrl, trialDays);
+                } else {
+                    sendWelcomeEmail(ownerEmail, ownerNameMeta || salonName, salonName || 'Votre salon', plan, baseUrl, trialDays);
+                }
             }
             // Notify admin of new paying subscription
             if (process.env.ADMIN_EMAIL) {
@@ -5212,6 +5217,8 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
         return res.end('Bad request');
     }
+    // Sur le domaine de la marque fidélité, l'accueil est son site et non celui de Kreno.
+    if (pathname === '/' && loyaltyBrand.isBrandHost(req.headers.host)) pathname = loyaltyBrand.BASE;
     const startTime = Date.now();
 
     // Store start time on request for timing
