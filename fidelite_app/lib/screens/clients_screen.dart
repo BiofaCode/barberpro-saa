@@ -107,8 +107,8 @@ class _ClientsScreenState extends State<ClientsScreen> {
         subtitle: c.phone.isEmpty && c.email.isEmpty ? null : Text(c.phone.isEmpty ? c.email : c.phone, style: const TextStyle(fontSize: 15, color: Brand.muted)),
         trailing: c.card.isFull
             ? Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
-                const Icon(Icons.card_giftcard, color: Brand.accent, size: 20, semanticLabel: 'Récompense disponible'),
-                Text(c.card.usesPoints ? c.card.short : 'À offrir', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Brand.accent)),
+                const Icon(Icons.card_giftcard, color: Brand.ink, size: 20, semanticLabel: 'Récompense disponible'),
+                Text(c.card.usesPoints ? c.card.short : 'À offrir', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Brand.ink)),
               ])
             : Text(c.card.short, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
       );

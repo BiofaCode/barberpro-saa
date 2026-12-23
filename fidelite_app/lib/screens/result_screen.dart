@@ -69,6 +69,7 @@ class _ResultScreenState extends State<ResultScreen> {
     final on = _busy ? null : 1;
     VoidCallback? tap(VoidCallback f) => on == null ? null : f;
     return Scaffold(
+      backgroundColor: Brand.pale,
       body: SafeArea(
         child: ui.Page(
           child: Column(children: [
@@ -85,7 +86,7 @@ class _ResultScreenState extends State<ResultScreen> {
                     const SizedBox(height: 4),
                     Text(_card.progress, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, color: Brand.muted)),
                     const SizedBox(height: 26),
-                    StampGrid(stamps: _card.stamps, required: _card.required),
+                    StampGrid(stamps: _card.stamps, required: _card.required, fresh: _step == _Step.stamped ? Brand.accent : null),
                   ]),
                 ),
               ),
@@ -96,10 +97,10 @@ class _ResultScreenState extends State<ResultScreen> {
                 if (canRedeem)
                   FilledButton(
                     onPressed: tap(_redeem),
-                    style: FilledButton.styleFrom(backgroundColor: Brand.accent, padding: const EdgeInsets.all(14)),
+                    style: FilledButton.styleFrom(padding: const EdgeInsets.all(14)),
                     child: Text('Offrir : ${_card.reward}', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
                   ),
-                canRedeem ? OutlinedButton(onPressed: tap(_done), child: Text(widget.doneLabel)) : FilledButton(onPressed: tap(_done), child: Text(widget.doneLabel)),
+                canRedeem ? OutlinedButton(onPressed: tap(_done), style: OutlinedButton.styleFrom(backgroundColor: Brand.surface), child: Text(widget.doneLabel)) : FilledButton(onPressed: tap(_done), child: Text(widget.doneLabel)),
                 switch (_step) {
                   _Step.stamped => TextButton(onPressed: tap(_undo), child: const Text('Annuler ce tampon')),
                   _Step.recent => TextButton(onPressed: tap(_force), child: const Text('Ajouter un autre tampon')),
@@ -122,14 +123,16 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const size = 148.0;
+    const size = 132.0;
     final Widget child;
     if (step == _Step.stamped && !gift) {
-      child = const PlusOne(size: size);
+      child = const SizedBox(
+          height: size,
+          child: Center(child: Text('+1', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: 120, fontWeight: FontWeight.w700, letterSpacing: -4, height: 1))));
     } else {
       final (icon, color) = gift
-          ? (Icons.card_giftcard, Brand.accent)
-          : switch (step) { _Step.redeemed => (Icons.check_rounded, Brand.accent), _Step.undone => (Icons.undo_rounded, Brand.muted), _ => (Icons.schedule_rounded, Brand.ink) };
+          ? (Icons.card_giftcard, Brand.ink)
+          : switch (step) { _Step.redeemed => (Icons.check_rounded, Brand.ink), _Step.undone => (Icons.undo_rounded, Brand.muted), _ => (Icons.schedule_rounded, Brand.ink) };
       child = Container(width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle), child: Icon(icon, color: Colors.white, size: size * .5));
     }
     if (MediaQuery.disableAnimationsOf(context)) return child;

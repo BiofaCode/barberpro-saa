@@ -59,7 +59,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = _settings;
     final ready = s != null && s.allowed && s.enabled;
     return Scaffold(
-      backgroundColor: ready && _tab == 0 ? Brand.ink : Brand.surface,
       body: s != null
           ? _body(s)
           : _error != null
@@ -70,10 +69,10 @@ class _HomeScreenState extends State<HomeScreen> {
           : NavigationBarTheme(
               data: NavigationBarThemeData(
                 backgroundColor: Brand.surface,
-                indicatorColor: Brand.accent.withValues(alpha: .12),
-                iconTheme: WidgetStateProperty.resolveWith((st) => IconThemeData(color: st.contains(WidgetState.selected) ? Brand.accent : Brand.muted)),
+                indicatorColor: Brand.pale,
+                iconTheme: WidgetStateProperty.resolveWith((st) => IconThemeData(color: st.contains(WidgetState.selected) ? Brand.ink : Brand.muted)),
                 labelTextStyle: WidgetStateProperty.resolveWith((st) => TextStyle(
-                    fontFamily: 'Brand', fontSize: 13, fontWeight: FontWeight.w700, color: st.contains(WidgetState.selected) ? Brand.accent : Brand.muted)),
+                    fontFamily: 'Brand', fontSize: 13, fontWeight: FontWeight.w700, color: st.contains(WidgetState.selected) ? Brand.ink : Brand.muted)),
               ),
               child: NavigationBar(
                 selectedIndex: _tab,
@@ -81,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 destinations: const [
                   NavigationDestination(icon: Icon(Icons.qr_code_scanner), label: 'Scanner'),
                   NavigationDestination(icon: Icon(Icons.people_outline), label: 'Clients'),
-                  NavigationDestination(icon: Icon(Icons.loyalty_outlined), label: 'Ma carte'),
+                  NavigationDestination(icon: Icon(Icons.card_giftcard), label: 'Ma carte'),
                 ],
               ),
             ),

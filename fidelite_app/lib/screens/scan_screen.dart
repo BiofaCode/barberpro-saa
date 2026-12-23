@@ -72,73 +72,71 @@ class _ScanScreenState extends State<ScanScreen> {
           if (b.rawValue case final raw?) return _onCode(raw);
         }
       },
-      placeholderBuilder: (_) => const ui.Spinner(color: Colors.white),
+      placeholderBuilder: (_) => const ui.Spinner(),
       errorBuilder: (_, e) => e.errorCode == MobileScannerErrorCode.permissionDenied
           ? const ui.Notice(
-              color: Colors.white,
               title: 'L\'appareil photo est bloqué.',
               text: 'Autorisez-le pour cette app dans les réglages du téléphone, puis revenez ici.')
-          : const ui.Notice(color: Colors.white, title: 'L\'appareil photo ne répond pas.', text: 'Fermez l\'app et rouvrez-la, ou cherchez le client par son nom.'),
+          : const ui.Notice(title: 'L\'appareil photo ne répond pas.', text: 'Fermez l\'app et rouvrez-la, ou cherchez le client par son nom.'),
     );
   }
 
   @override
-  Widget build(BuildContext context) => AnnotatedRegion(
-        value: SystemUiOverlayStyle.light,
-        child: ColoredBox(
-          color: Brand.ink,
-          child: SafeArea(
-            child: ui.Page(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
-                child: Column(children: [
-                  Row(children: [
-                    const BrandLogo(color: Colors.white),
-                    const SizedBox(width: 16),
-                    Expanded(
-                        child: Text(widget.settings.shopName,
-                            textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 16))),
-                  ]),
-                  const SizedBox(height: 20),
-                  Expanded(
-                    child: Center(
-                      child: AspectRatio(
-                        aspectRatio: .86,
-                        child: Container(
-                          clipBehavior: Clip.antiAlias,
-                          foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(36), border: Border.all(color: Brand.accent, width: 5)),
-                          decoration: BoxDecoration(color: const Color(0xFF242127), borderRadius: BorderRadius.circular(36)),
-                          child: _error != null
-                              ? ui.Notice(
-                                  color: Colors.white,
-                                  title: '$_error',
-                                  action: _error is ApiException ? 'Réessayer' : 'Scanner une autre carte',
-                                  onAction: _error is ApiException ? () => _send(_sending!) : _reset)
-                              : _sending != null
-                                  ? const ui.Spinner(color: Colors.white)
-                                  : _camera(),
-                        ),
+  Widget build(BuildContext context) => SafeArea(
+        child: ui.Page(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const BrandLogo(),
+                const SizedBox(width: 16),
+                Expanded(
+                    child: Text(widget.settings.shopName,
+                        textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.muted, fontSize: 16))),
+              ]),
+              const SizedBox(height: 22),
+              const ui.PageTitle('Scanner un client'),
+              const SizedBox(height: 18),
+              Expanded(
+                child: Center(
+                  child: AspectRatio(
+                    aspectRatio: .86,
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: Brand.pale, borderRadius: BorderRadius.circular(32)),
+                      child: Container(
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(color: Brand.surface, borderRadius: BorderRadius.circular(22)),
+                        foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: Brand.ink, width: 4)),
+                        child: _error != null
+                            ? ui.Notice(
+                                title: '$_error',
+                                action: _error is ApiException ? 'Réessayer' : 'Scanner une autre carte',
+                                onAction: _error is ApiException ? () => _send(_sending!) : _reset)
+                            : _sending != null
+                                ? const ui.Spinner()
+                                : _camera(),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(_hint ?? 'Visez la carte du client',
-                        textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: _hint == null ? 26 : 19, fontWeight: FontWeight.w700, height: 1.25)),
-                  ),
-                  if (widget.settings.booking) ...[
-                    const SizedBox(height: 8),
-                    const Text('Les rendez-vous Kreno ajoutent déjà leur tampon. Scannez seulement les clients venus sans rendez-vous.',
-                        textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFCFCBD3), fontSize: 14, height: 1.4)),
-                  ],
-                  const SizedBox(height: 6),
-                  _error is ApiException
-                      ? TextButton(onPressed: _reset, style: TextButton.styleFrom(foregroundColor: Colors.white), child: const Text('Scanner une autre carte'))
-                      : TextButton(onPressed: widget.onSearch, style: TextButton.styleFrom(foregroundColor: Colors.white), child: const Text('Chercher par nom')),
-                ]),
+                ),
               ),
-            ),
+              const SizedBox(height: 18),
+              Semantics(
+                liveRegion: true,
+                child: Text(_hint ?? 'Placez la carte du client dans le cadre.',
+                    style: TextStyle(fontSize: 19, fontWeight: _hint == null ? FontWeight.w400 : FontWeight.w700, height: 1.3)),
+              ),
+              if (widget.settings.booking) ...[
+                const SizedBox(height: 8),
+                const Text('Les rendez-vous Kreno ajoutent déjà leur tampon. Scannez seulement les clients venus sans rendez-vous.',
+                    style: TextStyle(color: Brand.muted, fontSize: 15, height: 1.4)),
+              ],
+              const SizedBox(height: 14),
+              _error is ApiException
+                  ? OutlinedButton(onPressed: _reset, child: const Text('Scanner une autre carte'))
+                  : OutlinedButton(onPressed: widget.onSearch, child: const Text('Chercher par nom')),
+            ]),
           ),
         ),
       );

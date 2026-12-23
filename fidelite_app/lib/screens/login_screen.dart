@@ -65,7 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
             maxWidth: 420,
             child: AutofillGroup(
               child: ListView(padding: const EdgeInsets.fromLTRB(24, 56, 24, 24), children: [
-                const Align(alignment: Alignment.centerLeft, child: BrandLogo(size: 40)),
+                const Align(alignment: Alignment.centerLeft, child: BrandLogo(height: 56)),
                 const SizedBox(height: 36),
                 const ui.PageTitle('Vos clients reviennent, vous scannez.'),
                 const SizedBox(height: 28),
@@ -97,7 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     padding: const EdgeInsets.only(top: 14),
                     child: Semantics(
                         liveRegion: true,
-                        child: Text(message, style: TextStyle(fontSize: 15, height: 1.4, color: _error != null ? const Color(0xFFB3101F) : Brand.ink))),
+                        child: Text(message, style: TextStyle(fontSize: 15, height: 1.4, color: _error != null ? Brand.error : Brand.ink))),
                   ),
                 const SizedBox(height: 20),
                 FilledButton(onPressed: _busy ? null : _login, child: Text(_busy ? 'Un instant…' : 'Se connecter')),

@@ -1,4 +1,4 @@
-# App fidélité (nom provisoire)
+# App Fidjo (logo provisoire)
 
 App à part pour les commerces qui veulent seulement la fidélité : restaurants, kebabs, cafés, barbiers,
 salons, instituts. Elle s'ouvre sur le scanner. Même serveur, mêmes comptes et mêmes données que Kreno.
@@ -10,11 +10,11 @@ salons, instituts. Elle s'ouvre sur le scanner. Même serveur, mêmes comptes et
 
 | Quoi | Où |
 |---|---|
-| Nom et couleurs dans l'app, logo « +1 » | `lib/brand.dart` |
+| Nom et couleurs dans l'app, logo | `lib/brand.dart` |
 | Police | `assets/fonts/` et `pubspec.yaml` |
 | Nom sous l'icône | `ios/Runner/Info.plist` (CFBundleDisplayName), `android/app/src/main/AndroidManifest.xml` (label), `web/manifest.json` |
 | Icône | `ios/Runner/Assets.xcassets/AppIcon.appiconset`, `android/app/src/main/res/mipmap-*` |
-| Identifiant | `ch.kreno.fidelite` (iOS `project.pbxproj`, Android `build.gradle.kts`). **Définitif dès la première publication**, à choisir avant. |
+| Identifiant | `ch.kreno.fidelite` (iOS `project.pbxproj`, Android `build.gradle.kts`). **Définitif dès la première publication**, neutre exprès : le garder tant que la marque « Fidjo » n'est pas vérifiée, puis le fixer. |
 
 ## Lancer
 

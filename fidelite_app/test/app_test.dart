@@ -76,7 +76,7 @@ void main() {
     expect(find.text('Tampon annulé'), findsOneWidget);
     await t.tap(find.text('Client suivant'));
     await t.pumpAndSettle();
-    expect(find.text('Visez la carte du client'), findsOneWidget);
+    expect(find.text('Placez la carte du client dans le cadre.'), findsOneWidget);
     expect(server.calls, ['POST scan {"force":false}', 'POST adjust {"delta":-1}']);
   });
 
@@ -102,8 +102,11 @@ void main() {
   testWidgets('points : montant, ajout, puis récompense', (t) async {
     server.answers.addAll([scan('amount', pointCard(40)), scan('earned', pointCard(58), {'points': 18}), pointCard(8)]);
     await showScanner(t, code);
-    await t.enterText(find.byType(TextField), '18,50');
+    for (final k in ['1', '8', ',', '5', '0', '0']) {
+      await t.tap(find.text(k)); // la 3e décimale est ignorée
+    }
     await t.pump();
+    expect(find.text('18,50 CHF'), findsOneWidget);
     await t.tap(find.text('Ajouter 18 points'));
     await t.pumpAndSettle();
     expect(find.text('18 points ajoutés'), findsOneWidget);

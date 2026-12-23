@@ -161,24 +161,9 @@ class _CardScreenState extends State<CardScreen> {
             const SizedBox(height: 8),
           ],
           if (s.pointsAllowed) ...[
-            SegmentedButton<bool>(
-              showSelectedIcon: false,
-              expandedInsets: EdgeInsets.zero,
-              style: SegmentedButton.styleFrom(
-                minimumSize: const Size(0, 50),
-                foregroundColor: Brand.ink,
-                selectedForegroundColor: Colors.white,
-                selectedBackgroundColor: Brand.ink,
-                side: const BorderSide(color: Brand.line, width: 1.5),
-                textStyle: const TextStyle(fontFamily: 'Brand', fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-              segments: const [ButtonSegment(value: false, label: Text('Tampons')), ButtonSegment(value: true, label: Text('Points'))],
-              selected: {s.usesPoints},
-              onSelectionChanged: _canEdit ? (v) => _changeMode(v.first) : null,
-            ),
+            _mode(false, Icons.check_circle_outline, 'Tampons', 'Un tampon par visite. Simple pour un barbier ou un salon.'),
             const SizedBox(height: 10),
-            Text(s.usesPoints ? 'Le client gagne des points selon ce qu\'il dépense, et choisit sa récompense.' : 'Un tampon par visite, une récompense quand la carte est pleine.',
-                style: const TextStyle(fontSize: 15, color: Brand.muted, height: 1.4)),
+            _mode(true, Icons.toll_outlined, 'Points', 'Selon le montant payé. Pratique pour un restaurant ou un kebab.'),
             const SizedBox(height: 4),
           ],
           if (s.usesPoints) ...[
@@ -224,6 +209,37 @@ class _CardScreenState extends State<CardScreen> {
           const SizedBox(height: 8),
           TextButton(onPressed: widget.api.logout, child: const Text('Se déconnecter')),
         ]),
+      ),
+    );
+  }
+
+  Widget _mode(bool points, IconData icon, String title, String text) {
+    final on = s.usesPoints == points;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: Material(
+        color: on ? Brand.pale : Brand.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: on ? Brand.ink : Brand.line, width: on ? 2.5 : 1.5)),
+        child: InkWell(
+          onTap: _canEdit && !on ? () => _changeMode(points) : null,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              Icon(icon),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(text, style: const TextStyle(fontSize: 15, height: 1.35)),
+                ]),
+              ),
+              if (on) const Icon(Icons.check_rounded),
+            ]),
+          ),
+        ),
       ),
     );
   }

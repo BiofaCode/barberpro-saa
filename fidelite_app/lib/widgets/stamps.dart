@@ -7,9 +7,12 @@ import '../models.dart';
 
 /// La grille de tampons, la dernière case étant la récompense.
 class StampGrid extends StatelessWidget {
-  const StampGrid({super.key, required this.stamps, required this.required, this.color = Brand.accent, this.onColor = Brand.onAccent, this.empty = Brand.muted});
+  const StampGrid({super.key, required this.stamps, required this.required, this.color = Brand.ink, this.onColor = Colors.white, this.empty = Brand.muted, this.fresh});
   final int stamps, required;
   final Color color, onColor, empty;
+
+  /// Couleur du dernier tampon quand il vient d'être ajouté.
+  final Color? fresh;
 
   @override
   Widget build(BuildContext context) {
@@ -29,13 +32,15 @@ class StampGrid extends StatelessWidget {
 
   Widget _stamp(int i, double size) {
     final on = i < stamps, last = i == required - 1;
+    final isFresh = fresh != null && i == stamps - 1;
+    final fg = isFresh ? Brand.onAccent : onColor;
     return SizedBox.square(
       dimension: size,
       child: CustomPaint(
         painter: on ? null : _Dashed(empty.withValues(alpha: .55)),
         child: DecoratedBox(
-          decoration: BoxDecoration(shape: BoxShape.circle, color: on ? color : null),
-          child: last ? Icon(Icons.card_giftcard, size: size * .48, color: on ? onColor : color) : (on ? Icon(Icons.check_rounded, size: size * .5, color: onColor) : null),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: isFresh ? fresh : (on ? color : null)),
+          child: last ? Icon(Icons.card_giftcard, size: size * .48, color: on ? fg : color) : (on ? Icon(Icons.check_rounded, size: size * .5, color: fg) : null),
         ),
       ),
     );
@@ -64,7 +69,7 @@ class _Dashed extends CustomPainter {
 
 /// Avancée vers la prochaine récompense (système de points).
 class PointsBar extends StatelessWidget {
-  const PointsBar({super.key, required this.card, this.color = Brand.accent, this.track = Brand.line});
+  const PointsBar({super.key, required this.card, this.color = Brand.ink, this.track = Brand.pale});
   final LoyaltyCard card;
   final Color color, track;
 
