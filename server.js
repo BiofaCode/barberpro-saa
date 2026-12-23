@@ -5096,9 +5096,24 @@ route('POST', '/api/review/:bookingId', async (req, res, params) => {
 // server (every salon) down. It is logged; the request fails on its own.
 process.on('unhandledRejection', err => console.error('⚠️ Unhandled rejection:', err));
 
+// The only files served as pages: these four folders and the service worker.
+const PUBLIC_DIRS = ['admin', 'pro', 'website', 'saas'].map(d => path.join(__dirname, d) + path.sep);
+function isPublicFile(filePath) {
+    const resolved = path.resolve(filePath);
+    if (resolved.includes('\0')) return false;
+    return resolved === path.join(__dirname, 'sw.js') || PUBLIC_DIRS.some(d => resolved.startsWith(d));
+}
+
 const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, `http://localhost:${PORT}`);
-    let pathname = decodeURIComponent(url.pathname);
+    let url, pathname;
+    try {
+        url = new URL(req.url, `http://localhost:${PORT}`);
+        pathname = decodeURIComponent(url.pathname);
+    } catch {
+        // Malformed address ("/%zz", "//"): answer instead of leaving the socket open.
+        res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('Bad request');
+    }
     const startTime = Date.now();
 
     // Store start time on request for timing
@@ -5412,6 +5427,11 @@ tr+tr td{border-top:1px solid #f0f0f0}
     }
     else {
         filePath = path.join(__dirname, 'website', pathname === '/' ? 'index.html' : pathname);
+    }
+
+    // Only pages and assets of the public folders are served.
+    if (!isPublicFile(filePath)) {
+        res.writeHead(403); res.end('Forbidden'); return;
     }
 
     const ext = path.extname(filePath);
