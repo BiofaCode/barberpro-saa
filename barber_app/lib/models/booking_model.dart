@@ -12,6 +12,7 @@ class BookingModel {
   final BookingStatus status;
   final DateTime createdAt;
   final String? employeeId;
+  final String? clientId;
   /// Le client est arrivé en retard (sert aux « clients à risque »).
   final bool late;
 
@@ -29,6 +30,7 @@ class BookingModel {
     this.status = BookingStatus.confirmed,
     required this.createdAt,
     this.employeeId,
+    this.clientId,
     this.late = false,
   });
 
@@ -50,6 +52,7 @@ class BookingModel {
       status: status ?? this.status,
       createdAt: createdAt,
       employeeId: employeeId,
+      clientId: clientId,
       late: late ?? this.late,
     );
   }
@@ -94,6 +97,7 @@ class BookingModel {
       status: _parseStatus(json['status']),
       createdAt: DateTime.tryParse(json['createdAt'] ?? '') ?? DateTime.now(),
       employeeId: json['employeeId']?.toString(),
+      clientId: json['client']?.toString(),
       late: json['late'] == true,
     );
   }

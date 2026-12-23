@@ -20,6 +20,7 @@ jest.mock('../db', () => ({
     findOwners: jest.fn().mockResolvedValue([]),
     findEmployees: jest.fn().mockResolvedValue([]),
     countClients: jest.fn().mockResolvedValue(0),
+    countBookings: jest.fn().mockResolvedValue(0),
 }));
 jest.mock('../email', () => new Proxy({}, { get: (t, k) => (t[k] = t[k] || jest.fn().mockResolvedValue({ id: 'm' })) }));
 jest.mock('../push', () => ({ init: jest.fn(), sendToSalon: jest.fn().mockResolvedValue({ sent: 0, removed: 0 }) }));
@@ -244,15 +245,6 @@ describe('système de points', () => {
         }
     });
 
-    test('pas encore avec l\'agenda, mais un commerce qui passe à Pro garde ses points et son QR code', async () => {
-        use(salon('pro', ON));
-        expect((await putSettings({ mode: 'points', rewards: POINTS.rewards })).status).toBe(400);
-        use(salon('pro', POINTS));
-        client([earned(60, 30, 60)]);
-        const r = await request(server).get(`/api/loyalty/c1/${loyaltySig('c1')}`);
-        expect(r.body.data).toMatchObject({ scan: true, card: { mode: 'points', points: 60 } });
-    });
-
     test('scan : la carte est lue, puis le montant donne les points', async () => {
         client([earned(20, 10, 60)]);
         expect((await post('scan', {})).body.data).toMatchObject({ result: 'amount', card: { points: 20, next: { name: 'Boisson offerte', missing: 30 }, rewardsAvailable: 0 } });
@@ -308,5 +300,104 @@ describe('système de points', () => {
         expect(loyaltyObject({ issuerId: 'i' }, { salon: s, client: { _id: 'c1' }, card, scanUrl: 'x' }).loyaltyPoints).toEqual({ label: 'Points', balance: { int: 60 } });
         expect((await stampStripPng({ progress: card.progress, stamps: 3, stampsRequired: 10, theme: cardTheme(s) })).length).toBeGreaterThan(100);
         expect((await request(server).get('/api/salon/mon-salon/loyalty')).body.data.points).toMatchObject({ earn: '1 CHF dépensé = 2 points' });
+    });
+});
+
+describe('fidélité avec l\'agenda Kreno', () => {
+    const { localDateStr } = _test;
+    const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return localDateStr(d); };
+    const REWARDS = [{ id: 'boisson', name: 'Boisson offerte', points: 50 }];
+    const POINTS = { enabled: true, mode: 'points', pointsPerChf: 2, rewards: REWARDS, pointsRates: [{ from: day(-20), perChf: 1 }, { from: day(-5), perChf: 2 }] };
+    const rdv = (n, price, status = 'completed') => ({ date: day(n), price, status, client: 'c1' });
+    const card = (loyalty, bookings, events = []) => _test.loyaltyCard(bookings, { loyaltyEvents: events }, _test.loyaltySettingsOf({ loyalty }));
+    const post = (path, body) => request(server).post(`/api/pro/salon/s1/clients/c1/loyalty/${path}`).set('Authorization', owner).send(body);
+    const saved = () => db.updateSalon.mock.calls.at(-1)[1].loyalty;
+    beforeEach(() => {
+        db.addClientLoyaltyEvent.mockResolvedValue(true);
+        db.findClientById.mockResolvedValue({ _id: 'c1', salon: 's1', name: 'Léa' });
+    });
+    afterEach(() => { db.findBookings.mockResolvedValue([]); db.countBookings.mockResolvedValue(0); });
+
+    test('un rendez-vous fait donne le prix en points, au tarif de sa date', () => {
+        expect(card(POINTS, [rdv(-30, 100), rdv(-10, 35), rdv(-2, 35.5)]).points).toBe(35 + 71);
+    });
+
+    test('annulé, absent, jamais payé, à venir ou gratuit : aucun point', () => {
+        const none = [rdv(-2, 35, 'cancelled'), rdv(-2, 35, 'no_show'), rdv(-2, 35, 'pending'), rdv(0, 35, 'confirmed'), rdv(3, 35, 'confirmed'), rdv(-2, 0), rdv(-2, undefined)];
+        expect(card(POINTS, none).points).toBe(0);
+    });
+
+    test('les points des rendez-vous se dépensent et s\'ajoutent à ceux du comptoir', async () => {
+        use(salon('pro', POINTS));
+        db.findBookings.mockResolvedValue([rdv(-2, 30)]); // 60 points
+        expect((await post('redeem', { rewardId: 'boisson' })).body.data).toMatchObject({ points: 10, rewardsRedeemed: 1 });
+        expect((await post('adjust', { points: 5 })).body.data.points).toBe(65);
+        expect((await post('scan', { amount: 10 })).body.data).toMatchObject({ result: 'earned', card: { points: 80 } });
+    });
+
+    test('tampons puis points puis tampons : une visite ne compte que dans un système', async () => {
+        use(salon('pro', ON));
+        await putSettings({ mode: 'points', rewards: REWARDS });
+        expect(saved().pointsRates).toEqual([{ from: day(0), perChf: 1 }]);
+        expect(card(saved(), [rdv(-2, 30), rdv(0, 30)]).points).toBe(30);
+        use(salon('pro', POINTS));
+        await putSettings({ mode: 'stamps', reward: 'Coupe offerte' });
+        expect(saved().pointsRates.at(-1)).toEqual({ from: day(0), perChf: 0 });
+        expect(card(saved(), [rdv(-30, 30), rdv(-10, 30), rdv(0, 30)])).toMatchObject({ mode: 'stamps', stamps: 2 });
+    });
+
+    test('changer le nombre de points par franc ne change pas les visites passées', async () => {
+        use(salon('pro', POINTS));
+        await putSettings({ pointsPerChf: 5 });
+        expect(card(saved(), [rdv(-10, 10), rdv(-2, 10), rdv(0, 10)]).points).toBe(10 + 20 + 50);
+    });
+
+    test('rendez-vous aujourd\'hui : pas de tampon ou de point en double sans confirmation', async () => {
+        db.findBookings.mockResolvedValue([rdv(0, 30, 'confirmed')]);
+        use(salon('pro', ON));
+        expect((await post('scan', {})).body.data).toMatchObject({ result: 'recent', reason: 'booking' });
+        use(salon('pro', POINTS));
+        expect((await post('scan', { amount: 12 })).body.data).toMatchObject({ result: 'recent', reason: 'booking', points: 24 });
+        expect(db.addClientLoyaltyEvent).not.toHaveBeenCalled();
+        expect((await post('scan', { amount: 12, force: true })).body.data.result).toBe('earned');
+    });
+
+    test('la carte n\'a pas de QR code à montrer : tout vient des rendez-vous', async () => {
+        use(salon('pro', POINTS));
+        expect((await request(server).get(`/api/loyalty/c1/${loyaltySig('c1')}`)).body.data).toMatchObject({ scan: false, booking: true, card: { mode: 'points' } });
+        const { passJson } = require('../lib/wallet/apple');
+        expect(JSON.stringify(passJson({ cfg: {}, salon: salon('pro', POINTS), card: card(POINTS, []), serial: 'c1' }))).toContain('après chaque rendez-vous');
+    });
+
+    describe('de Fidélité à Pro', () => {
+        const upgrade = plan => request(server).put('/api/admin/salons/s1/plan').set('Authorization', admin).send({ plan });
+        const stamps = [{ type: 'adjust', stamps: 6, at: '2026-01-01' }];
+
+        test('tampons gardés, historique importé pas compté en double, nouveaux rendez-vous comptés', async () => {
+            use(salon('fidelite', ON));
+            await upgrade('pro');
+            expect(saved()).toMatchObject({ enabled: true, reward: 'Coupe offerte', countPastVisits: false, startDate: day(0) });
+            expect(card(saved(), [rdv(-30, 30), rdv(-10, 30)], stamps).stamps).toBe(6);
+            expect(card(saved(), [rdv(-30, 30), rdv(0, 30)], stamps).stamps).toBe(7);
+        });
+
+        test('points gardés, l\'ancien historique ne donne rien', async () => {
+            use(salon('fidelite', POINTS));
+            await upgrade('premium');
+            expect(card(saved(), [rdv(-2, 30), rdv(0, 30)], [{ type: 'points', points: 40 }]).points).toBe(100);
+        });
+
+        test('salon qui avait déjà eu l\'agenda : ses visites passées restent comptées', async () => {
+            db.countBookings.mockResolvedValue(12);
+            use(salon('fidelite', ON));
+            await upgrade('pro');
+            expect(card(saved(), [rdv(-30, 30)], stamps).stamps).toBe(7);
+        });
+
+        test('entre deux formules avec agenda, rien ne change', async () => {
+            use(salon('pro', ON));
+            await upgrade('premium');
+            expect(saved()).toBeUndefined();
+        });
     });
 });

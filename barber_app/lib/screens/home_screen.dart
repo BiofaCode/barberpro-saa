@@ -10,6 +10,7 @@ import 'admin_salons_screen.dart';
 import 'dashboard_screen.dart';
 import 'appointments_screen.dart';
 import 'clients_screen.dart';
+import 'loyalty_screen.dart';
 import 'settings_screen.dart';
 import 'employees_screen.dart';
 import 'services_screen.dart';
@@ -30,12 +31,14 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final _dashboardKey = GlobalKey<DashboardScreenState>();
   final _appointmentsKey = GlobalKey<AppointmentsScreenState>();
+  final _loyaltyKey = GlobalKey<LoyaltyScreenState>();
 
   late final List<Widget> _screens = [
     DashboardScreen(key: _dashboardKey),
     AppointmentsScreen(key: _appointmentsKey),
     const ClientsScreen(),
     const SettingsScreen(),
+    LoyaltyScreen(key: _loyaltyKey),
   ];
 
   void openDrawer() => _scaffoldKey.currentState?.openDrawer();
@@ -120,6 +123,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 _NewButton(onTap: _onNewTap),
               ],
               _NavItem(icon: Icons.people_rounded, label: 'Clients', index: 2, current: _currentIndex, onTap: _onTap),
+              if (salonHasLoyalty(ApiService.currentSalon))
+                _NavItem(icon: Icons.card_giftcard_rounded, label: 'Fidélité', index: 4, current: _currentIndex, onTap: _onTap),
               _NavItem(icon: Icons.storefront_rounded, label: 'Salon', index: 3, current: _currentIndex, onTap: _onTap),
             ],
           ),
@@ -135,6 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _currentIndex = index);
     if (index == 0) _dashboardKey.currentState?.reload();
     if (index == 1) _appointmentsKey.currentState?.reload();
+    if (index == 4) _loyaltyKey.currentState?.reload();
   }
 
   Future<void> _onNewTap() async {
