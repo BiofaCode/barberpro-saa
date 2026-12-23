@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
 import '../models/booking_model.dart';
@@ -179,7 +180,7 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
                 children: [
                   Text(
                     'Rendez-vous',
-                    style: AppTheme.display(
+                    style: GoogleFonts.bricolageGrotesque(
                       fontSize: 26,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.textPrimary,
@@ -195,12 +196,12 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(
-                            color: AppTheme.primaryLight,
-                            borderRadius: BorderRadius.circular(AppTheme.radius),
+                            color: AppTheme.primary.withAlpha(25),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text("Aujourd'hui",
-                              style: AppTheme.body(
-                                  fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.primaryText)),
+                              style: GoogleFonts.dmSans(
+                                  fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.primary)),
                         ),
                       ),
                     ),
@@ -209,7 +210,7 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
                       color: AppTheme.bgSurface,
-                      borderRadius: BorderRadius.circular(AppTheme.radius),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(children: [
                       _ViewBtn(
@@ -236,10 +237,10 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
                       padding: const EdgeInsets.all(9),
                       decoration: BoxDecoration(
                         color: AppTheme.bgCard,
-                        borderRadius: BorderRadius.circular(AppTheme.radius),
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: AppTheme.border),
                       ),
-                      child: Icon(Icons.refresh_rounded, color: AppTheme.textPrimary, size: 18),
+                      child: Icon(Icons.refresh_rounded, color: AppTheme.primary, size: 18),
                     ),
                   ),
                 ],
@@ -254,10 +255,11 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
             if (_viewMode == _ViewMode.list)
               TabBar(
                 controller: _tabController,
+                indicatorColor: AppTheme.primary,
                 indicatorWeight: 2,
-                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                labelStyle: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 12.5),
-                unselectedLabelStyle: AppTheme.body(fontWeight: FontWeight.w500, fontSize: 12.5),
+                labelColor: AppTheme.primary,
+                unselectedLabelColor: AppTheme.textMuted,
+                labelStyle: GoogleFonts.dmSans(fontWeight: FontWeight.w600, fontSize: 12),
                 tabs: [
                   Tab(text: 'À venir (${_upcomingBookings.length})'),
                   Tab(text: 'Terminés (${_completedBookings.length})'),
@@ -302,7 +304,7 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
         data: Theme.of(ctx).copyWith(
           colorScheme: ColorScheme.light(
             primary: AppTheme.primary,
-            onPrimary: AppTheme.onPrimary,
+            onPrimary: Colors.white,
             surface: AppTheme.bgCard,
             onSurface: AppTheme.textPrimary,
           ),
@@ -333,15 +335,15 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
                 margin: const EdgeInsets.only(right: 8),
                 decoration: BoxDecoration(
                   color: AppTheme.bgCard,
-                  borderRadius: BorderRadius.circular(AppTheme.radius),
-                  border: Border.all(color: AppTheme.textPrimary),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.primary.withAlpha(70)),
                 ),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(Icons.event_rounded, color: AppTheme.primaryText, size: 20),
+                  Icon(Icons.event_rounded, color: AppTheme.primary, size: 20),
                   const SizedBox(height: 4),
                   Text('Date',
-                      style: AppTheme.body(
-                          fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.primaryText)),
+                      style: GoogleFonts.dmSans(
+                          fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.primary)),
                 ]),
               ),
             );
@@ -357,25 +359,25 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
               margin: const EdgeInsets.only(right: 8),
               decoration: BoxDecoration(
                 color: isSelected ? AppTheme.primary : AppTheme.bgCard,
-                borderRadius: BorderRadius.circular(AppTheme.radius),
+                borderRadius: BorderRadius.circular(14),
                 border: isToday && !isSelected
-                    ? Border.all(color: AppTheme.textPrimary)
+                    ? Border.all(color: AppTheme.primary.withAlpha(70))
                     : Border.all(color: AppTheme.border),
               ),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Text(
                   DateFormat('E', 'fr_FR').format(date).toUpperCase(),
-                  style: AppTheme.body(
+                  style: GoogleFonts.dmSans(
                     fontSize: 10, fontWeight: FontWeight.w600,
-                    color: isSelected ? AppTheme.onPrimary : AppTheme.textMuted,
+                    color: isSelected ? Colors.white.withAlpha(200) : AppTheme.textMuted,
                   ),
                 ),
                 const SizedBox(height: 5),
                 Text(
                   '${date.day}',
-                  style: AppTheme.display(
+                  style: GoogleFonts.bricolageGrotesque(
                     fontSize: 18, fontWeight: FontWeight.w700,
-                    color: isSelected ? AppTheme.onPrimary : AppTheme.textPrimary,
+                    color: isSelected ? Colors.white : AppTheme.textPrimary,
                   ),
                 ),
               ]),
@@ -417,8 +419,8 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
                       SizedBox(width: _timeAxisWidth, child: _buildTimeAxis()),
                       Expanded(
                         child: Stack(children: [
-                          _buildDayColumnHighlight(),
                           _buildDayGridLines(),
+                          _buildDayColumnHighlight(),
                           _buildDayBookingBlocks(),
                           _buildDayCurrentTimeIndicator(),
                         ]),
@@ -469,12 +471,12 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
                   children: [
                     Text(
                       letters[i],
-                      style: AppTheme.body(
+                      style: GoogleFonts.dmSans(
                         fontSize: 10, fontWeight: FontWeight.w600,
                         color: isSelected
-                            ? AppTheme.primaryText
+                            ? AppTheme.primary
                             : isToday
-                                ? AppTheme.primaryText
+                                ? AppTheme.primary
                                 : AppTheme.textMuted,
                       ),
                     ),
@@ -490,11 +492,11 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
                       child: Center(
                         child: Text(
                           '${day.day}',
-                          style: AppTheme.display(
+                          style: GoogleFonts.bricolageGrotesque(
                             fontSize: 15, fontWeight: FontWeight.w700,
                             color: isSelected
-                                ? AppTheme.onPrimary
-                                : (isToday ? AppTheme.primaryText : AppTheme.textPrimary),
+                                ? Colors.white
+                                : (isToday ? AppTheme.primary : AppTheme.textPrimary),
                           ),
                         ),
                       ),
@@ -504,7 +506,7 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
                       Container(
                         width: 5, height: 5,
                         decoration: BoxDecoration(
-                          color: AppTheme.primaryText,
+                          color: isSelected ? Colors.white : AppTheme.primary,
                           shape: BoxShape.circle,
                         ),
                       )
@@ -536,8 +538,8 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
             child: Text(
               '${hour.toString().padLeft(2, '0')}:00',
               textAlign: TextAlign.right,
-              style: AppTheme.body(
-                  fontSize: 11, color: AppTheme.textMuted, fontWeight: FontWeight.w500),
+              style: GoogleFonts.dmSans(
+                  fontSize: 9, color: AppTheme.textMuted, fontWeight: FontWeight.w500),
             ),
           ),
         );
@@ -561,7 +563,7 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
 
   Widget _buildDayColumnHighlight() {
     if (!_isSameDay(_calendarDayDate, DateTime.now())) return const SizedBox.shrink();
-    return Positioned.fill(child: Container(color: AppTheme.bgCard));
+    return Positioned.fill(child: Container(color: AppTheme.primary.withAlpha(8)));
   }
 
   Widget _buildDayCurrentTimeIndicator() {
@@ -590,11 +592,13 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const Text('📅', style: TextStyle(fontSize: 40)),
+              const SizedBox(height: 12),
               Text(
                 _isSameDay(_calendarDayDate, DateTime.now())
                     ? 'Aucun RDV aujourd\'hui'
                     : 'Aucun RDV ce jour',
-                style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted),
+                style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted),
               ),
             ],
           ),
@@ -617,7 +621,7 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
             final booking = entry.booking;
             final top = (booking.dateTime.hour - _startHour + booking.dateTime.minute / 60.0) * _hourHeight;
             final height = (booking.durationMinutes / 60.0) * _hourHeight;
-            final color = bookingStatusColor(booking.status);
+            final color = _bookingColor(booking.status);
             final blockHeight = height < 40 ? 40.0 : height;
 
             const gap = 4.0;
@@ -633,29 +637,36 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
               child: GestureDetector(
                 onTap: () => _openBookingDetail(booking),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+                  borderRadius: BorderRadius.circular(10),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: AppTheme.tint(color),
-                      border: Border(left: BorderSide(color: color, width: 3)),
+                      color: color.withAlpha(28),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border(left: BorderSide(color: color, width: 4)),
                     ),
-                    padding: const EdgeInsets.fromLTRB(9, 6, 6, 4),
+                    padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(booking.serviceName,
-                            style: AppTheme.body(
-                                fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Row(children: [
+                          Text(booking.serviceIcon, style: const TextStyle(fontSize: 11)),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(booking.serviceName,
+                                style: GoogleFonts.dmSans(
+                                  fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                        ]),
                         if (blockHeight >= 52) ...[
                           Text(booking.clientName,
-                              style: AppTheme.body(fontSize: 12, color: AppTheme.textSecondary),
+                              style: GoogleFonts.dmSans(fontSize: 10, color: AppTheme.textSecondary),
                               maxLines: 1, overflow: TextOverflow.ellipsis),
-                          if (entry.columnCount == 1 && blockHeight >= 64)
+                          if (entry.columnCount == 1)
                             Text(
-                              '${DateFormat('HH:mm').format(booking.dateTime)} – ${DateFormat('HH:mm').format(booking.endTime)}',
-                              style: AppTheme.body(fontSize: 11, color: AppTheme.textMuted),
+                              '${DateFormat('HH:mm').format(booking.dateTime)} → ${DateFormat('HH:mm').format(booking.endTime)}',
+                              style: GoogleFonts.dmSans(fontSize: 9, color: AppTheme.textSecondary),
                             ),
                         ],
                       ],
@@ -732,8 +743,10 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const Text('📅', style: TextStyle(fontSize: 44)),
+            const SizedBox(height: 12),
             Text(emptyMsg,
-                style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted)),
+                style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
           ],
         ),
       );
@@ -741,9 +754,13 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
     return RefreshIndicator(
       color: AppTheme.primary,
       onRefresh: _loadBookings,
-      child: ListView(
+      child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-        children: [BookingList(bookings: bookings, onTap: _openBookingDetail)],
+        itemCount: bookings.length,
+        itemBuilder: (context, i) => BookingCard(
+          booking: bookings[i],
+          onTap: () => _openBookingDetail(bookings[i]),
+        ),
       ),
     );
   }
@@ -757,6 +774,16 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
     _loadBookings();
   }
 
+  Color _bookingColor(BookingStatus status) {
+    switch (status) {
+      case BookingStatus.completed:  return const Color(0xFF2563EB);
+      case BookingStatus.cancelled:  return AppTheme.error;
+      case BookingStatus.noShow:     return AppTheme.error;
+      case BookingStatus.inProgress: return AppTheme.success;
+      default:                       return AppTheme.primary;
+    }
+  }
+
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
@@ -767,7 +794,7 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(AppTheme.radius),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: AppTheme.border),
         ),
         child: Icon(icon, size: 18, color: AppTheme.textSecondary),
@@ -796,10 +823,10 @@ class _ViewBtn extends StatelessWidget {
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: active ? AppTheme.bgCard : Colors.transparent,
-            borderRadius: BorderRadius.circular(7),
-            
+            borderRadius: BorderRadius.circular(9),
+            boxShadow: active ? AppTheme.shadowSm : null,
           ),
-          child: Icon(icon, size: 18, color: active ? AppTheme.textPrimary : AppTheme.textMuted),
+          child: Icon(icon, size: 18, color: active ? AppTheme.primary : AppTheme.textMuted),
         ),
       ),
     );

@@ -90,10 +90,12 @@ test('the list refreshes with the pass, without a new code', async () => {
     expect(db.findBookings).toHaveBeenLastCalledWith({ salon: 's1', clientEmail: 'client@mail.ch' });
 });
 
-test('the freed slot: the cancelled booking no longer blocks availability', () => {
-    // available-slots only reads confirmed/pending bookings.
-    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8');
-    expect(src).toMatch(/available-slots'[\s\S]{0,2500}status: \{ \$in: \['confirmed', 'pending'\] \}/);
+test('the freed slot: the cancelled booking no longer blocks availability', async () => {
+    db.findBookings.mockClear();
+    await request(server).get(`/api/salon/dacutzz/available-slots?date=${inDays(3)}`);
+    const { status } = db.findBookings.mock.calls[0][0];
+    expect(status.$in).toEqual(expect.arrayContaining(['confirmed', 'pending', 'in_progress']));
+    expect(status.$in).not.toContain('cancelled');
 });
 
 test('without proof, cancelling is refused with a clear message', async () => {

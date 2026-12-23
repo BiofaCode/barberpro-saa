@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
@@ -130,8 +131,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                             padding: const EdgeInsets.all(9),
                             decoration: BoxDecoration(
                               color: AppTheme.bgCard,
-                              borderRadius: BorderRadius.circular(AppTheme.radius),
-                              border: Border.all(color: AppTheme.border),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(Icons.menu_rounded,
                                 color: AppTheme.textPrimary, size: 20),
@@ -143,8 +143,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Bonjour ${ApiService.currentUser?['name']?.split(' ').first ?? ''}',
-                              style: AppTheme.body(
+                              'Bonjour ${ApiService.currentUser?['name']?.split(' ').first ?? ''} 👋',
+                              style: GoogleFonts.dmSans(
                                 fontSize: 14,
                                 color: AppTheme.textSecondary,
                               ),
@@ -152,7 +152,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                             const SizedBox(height: 2),
                             Text(
                               ApiService.currentSalon?['name'] ?? 'Mon Salon',
-                              style: AppTheme.display(
+                              style: GoogleFonts.bricolageGrotesque(
                                 fontSize: 26,
                                 fontWeight: FontWeight.w700,
                                 color: AppTheme.textPrimary,
@@ -162,7 +162,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                             const SizedBox(height: 2),
                             Text(
                               dateStr,
-                              style: AppTheme.body(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 12,
                                 color: AppTheme.textMuted,
                               ),
@@ -182,7 +182,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: AppTheme.error.withAlpha(20),
-                      borderRadius: BorderRadius.circular(AppTheme.radius),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppTheme.error.withAlpha(51)),
                     ),
                     child: Row(
@@ -193,7 +193,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                         Expanded(
                           child: Text(
                             _error!,
-                            style: AppTheme.body(
+                            style: GoogleFonts.dmSans(
                               fontSize: 13,
                               color: AppTheme.error,
                             ),
@@ -228,7 +228,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                           const SizedBox(height: 16),
                           Text(
                             'Impossible de charger les données',
-                            style: AppTheme.body(
+                            style: GoogleFonts.dmSans(
                               fontSize: 15,
                               color: AppTheme.textMuted,
                             ),
@@ -240,13 +240,13 @@ class DashboardScreenState extends State<DashboardScreen> {
                               backgroundColor: AppTheme.primary,
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(AppTheme.radius),
+                                borderRadius: BorderRadius.circular(12),
                               ),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 24, vertical: 12),
                             ),
                             child: Text('Réessayer',
-                                style: AppTheme.body(
+                                style: GoogleFonts.dmSans(
                                     fontWeight: FontWeight.w600)),
                           ),
                         ],
@@ -256,32 +256,67 @@ class DashboardScreenState extends State<DashboardScreen> {
                 else ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                    child: StatGrid(cards: [
-                      StatCard(
-                        label: 'RDV aujourd\'hui',
-                        value: '${_stats['todayBookings'] ?? _todayBookings.length}',
-                        subtitle: _todayBookings.isEmpty ? 'aucun pour l\'instant' : 'rendez-vous',
-                      ),
-                      StatCard(
-                        label: 'CA du jour',
-                        value: _chf(_stats['todayRevenue']),
-                        subtitle: 'voir par période ›',
-                        onTap: () => _openRevenue('day'),
-                      ),
-                      StatCard(
-                        label: 'Clients',
-                        value: '${_stats['totalClients'] ?? 0}',
-                        subtitle: (_stats['totalClients'] == null || _stats['totalClients'] == 0)
-                            ? 'aucun client encore'
-                            : 'clients enregistrés',
-                      ),
-                      StatCard(
-                        label: 'CA total',
-                        value: _chf(_stats['totalRevenue']),
-                        subtitle: 'voir par période ›',
-                        onTap: () => _openRevenue('month'),
-                      ),
-                    ]),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: StatCard(
+                            icon: Icons.calendar_today_rounded,
+                            label: 'RDV aujourd\'hui',
+                            value: '${_stats['todayBookings'] ?? _todayBookings.length}',
+                            subtitle: _todayBookings.isEmpty ? 'aucun pour l\'instant' : 'rendez-vous',
+                            color: AppTheme.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => _openRevenue('day'),
+                            child: StatCard(
+                              icon: Icons.euro_rounded,
+                              label: 'CA du jour',
+                              value: (_stats['todayRevenue'] == null || _stats['todayRevenue'] == 0)
+                                  ? '—'
+                                  : '${_stats['todayRevenue']} CHF',
+                              subtitle: 'voir par période ›',
+                              color: AppTheme.success,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: StatCard(
+                            icon: Icons.people_rounded,
+                            label: 'Clients',
+                            value: '${_stats['totalClients'] ?? 0}',
+                            subtitle: (_stats['totalClients'] == null || _stats['totalClients'] == 0)
+                                ? 'aucun client encore'
+                                : 'clients enregistrés',
+                            color: Colors.blueAccent,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => _openRevenue('month'),
+                            child: StatCard(
+                              icon: Icons.trending_up_rounded,
+                              label: 'CA total',
+                              value: (_stats['totalRevenue'] == null || _stats['totalRevenue'] == 0)
+                                  ? '—'
+                                  : '${_stats['totalRevenue']} CHF',
+                              subtitle: 'voir par période ›',
+                              color: AppTheme.warning,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
 
                   // Next appointment
@@ -297,16 +332,28 @@ class DashboardScreenState extends State<DashboardScreen> {
                       children: [
                         Text(
                           'Planning du jour',
-                          style: AppTheme.display(
+                          style: GoogleFonts.bricolageGrotesque(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
                             color: AppTheme.textPrimary,
                             letterSpacing: -0.3,
                           ),
                         ),
-                        Text(
-                          '${_todayBookings.length} RDV',
-                          style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryLight,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${_todayBookings.length} RDV',
+                            style: GoogleFonts.dmSans(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.primary,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -317,9 +364,11 @@ class DashboardScreenState extends State<DashboardScreen> {
                       child: Center(
                         child: Column(
                           children: [
+                            const Text('📅', style: TextStyle(fontSize: 48)),
+                            const SizedBox(height: 12),
                             Text(
                               'Aucun rendez-vous aujourd\'hui',
-                              style: AppTheme.body(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 15,
                                 color: AppTheme.textMuted,
                               ),
@@ -328,7 +377,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                             Text(
                               'Les réservations depuis le site\net l\'admin apparaîtront ici',
                               textAlign: TextAlign.center,
-                              style: AppTheme.body(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 13,
                                 color: AppTheme.textMuted,
                                 height: 1.5,
@@ -339,9 +388,18 @@ class DashboardScreenState extends State<DashboardScreen> {
                       ),
                     )
                   else
-                    Padding(
+                    ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                      child: BookingList(bookings: _todayBookings, onTap: _openBookingDetail),
+                      itemCount: _todayBookings.length,
+                      itemBuilder: (context, index) {
+                        final booking = _todayBookings[index];
+                        return BookingCard(
+                          booking: booking,
+                          onTap: () => _openBookingDetail(booking),
+                        );
+                      },
                     ),
                 ],
               ],
@@ -359,11 +417,12 @@ class DashboardScreenState extends State<DashboardScreen> {
         width: 46,
         height: 46,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppTheme.radius),
+          borderRadius: BorderRadius.circular(13),
           border: Border.all(color: AppTheme.border, width: 1.5),
+          boxShadow: AppTheme.shadowSm,
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppTheme.radius),
+          borderRadius: BorderRadius.circular(12),
           child: Image.network(
             logoUrl,
             fit: BoxFit.cover,
@@ -380,21 +439,22 @@ class DashboardScreenState extends State<DashboardScreen> {
     return Container(
       width: 46,
       height: 46,
-      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppTheme.textPrimary,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
+        color: AppTheme.primary,
+        borderRadius: BorderRadius.circular(13),
       ),
-      child: Text(
-        name.isEmpty ? 'S' : name[0].toUpperCase(),
-        style: AppTheme.display(fontSize: 20, color: Colors.white),
+      child: Center(
+        child: Text(
+          name[0].toUpperCase(),
+          style: GoogleFonts.bricolageGrotesque(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
       ),
     );
   }
-
-  static String _chf(Object? amount) => amount is num && amount != 0
-      ? '${NumberFormat.decimalPattern('fr_CH').format(amount)} CHF'
-      : '—';
 
   // The API returns bookings latest-first: the day's planning must read in
   // time order, and "next appointment" must be the earliest upcoming one.
@@ -422,15 +482,14 @@ class DashboardScreenState extends State<DashboardScreen> {
 
     final next = upcoming.first;
     final timeStr = DateFormat('HH:mm').format(next.dateTime);
-    final ink = AppTheme.onPrimary;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: AppTheme.primary,
-          borderRadius: BorderRadius.circular(AppTheme.radius),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -438,34 +497,81 @@ class DashboardScreenState extends State<DashboardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Prochain rendez-vous',
-                    style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w500, color: ink)),
-                Text(timeStr, style: AppTheme.display(fontSize: 24, color: ink)),
+                Text(
+                  'Prochain rendez-vous',
+                  style: GoogleFonts.dmSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withAlpha(180),
+                    letterSpacing: 0.3,
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(30),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    timeStr,
+                    style: GoogleFonts.bricolageGrotesque(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(30),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: Text(next.serviceIcon,
+                        style: const TextStyle(fontSize: 22)),
+                  ),
+                ),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(next.clientName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.display(fontSize: 20, color: ink)),
-                      const SizedBox(height: 3),
-                      Text(next.serviceName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.body(fontSize: 14, color: ink)),
+                      Text(
+                        next.clientName,
+                        style: GoogleFonts.bricolageGrotesque(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      Text(
+                        next.serviceName,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 13,
+                          color: Colors.white.withAlpha(180),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                Text('${next.price.toInt()} CHF',
-                    style: AppTheme.body(fontSize: 15, fontWeight: FontWeight.w600, color: ink)),
+                Text(
+                  '${next.price.toInt()} CHF',
+                  style: GoogleFonts.bricolageGrotesque(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    letterSpacing: -0.5,
+                  ),
+                ),
               ],
             ),
           ],
@@ -488,7 +594,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                   Image.asset('assets/images/logo.png', width: 36, height: 36),
                   const SizedBox(width: 12),
                   Text('Kreno',
-                    style: AppTheme.display(
+                    style: GoogleFonts.bricolageGrotesque(
                       fontSize: 22, fontWeight: FontWeight.w700,
                       color: AppTheme.textPrimary,
                     )),
@@ -499,7 +605,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             ListTile(
               leading: Icon(Icons.group_rounded, color: AppTheme.textSecondary, size: 22),
               title: Text('Équipe',
-                style: AppTheme.body(
+                style: GoogleFonts.dmSans(
                     fontSize: 15, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
               onTap: () {
                 Navigator.pop(context);
@@ -511,7 +617,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             ListTile(
               leading: Icon(Icons.spa_rounded, color: AppTheme.textSecondary, size: 22),
               title: Text('Services',
-                style: AppTheme.body(
+                style: GoogleFonts.dmSans(
                     fontSize: 15, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
               onTap: () {
                 Navigator.pop(context);
@@ -523,7 +629,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             ListTile(
               leading: Icon(Icons.block_rounded, color: AppTheme.textSecondary, size: 22),
               title: Text('Créneaux bloqués',
-                style: AppTheme.body(
+                style: GoogleFonts.dmSans(
                     fontSize: 15, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
               onTap: () {
                 Navigator.pop(context);
@@ -535,7 +641,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             ListTile(
               leading: Icon(Icons.star_outline_rounded, color: AppTheme.textSecondary, size: 22),
               title: Text('Avis clients',
-                style: AppTheme.body(
+                style: GoogleFonts.dmSans(
                     fontSize: 15, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
               onTap: () {
                 Navigator.pop(context);
@@ -549,7 +655,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             ListTile(
               leading: Icon(Icons.privacy_tip_outlined, color: AppTheme.textSecondary, size: 22),
               title: Text('Politique de confidentialité',
-                style: AppTheme.body(
+                style: GoogleFonts.dmSans(
                     fontSize: 15, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
               onTap: () {
                 Navigator.pop(context);
@@ -563,7 +669,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               child: Text('Version 1.0 · Kreno',
-                style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
+                style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
             ),
           ],
         ),

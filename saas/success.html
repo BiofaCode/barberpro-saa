@@ -376,7 +376,7 @@
         const hasReferral = params.get('ref') === '1';
         const trialDays = hasReferral ? 30 : 14;
 
-        const planNames = { fidelite: 'Fidélité — 20 CHF/mois', starter: 'Starter — 39 CHF/mois', pro: 'Pro — 49 CHF/mois', premium: 'Premium — 89 CHF/mois' };
+        const planNames = { fidelite: 'Fidélité — 29 CHF/mois', starter: 'Starter — 39 CHF/mois', pro: 'Pro — 59 CHF/mois', premium: 'Premium — 89 CHF/mois' };
 
         document.getElementById('salonNameDisplay').textContent = decodeURIComponent(salonName);
         document.getElementById('planDisplay').textContent = planNames[plan] || plan;

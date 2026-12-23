@@ -26,7 +26,7 @@ void main() {
 
   test('carte de fidélité : rien si non activée, tampons ou récompense sinon', () {
     expect(loyaltyLabel({'name': 'Ali'}), isNull);
-    expect(loyaltyLabel({'loyalty': {'stamps': 6, 'stampsRequired': 10, 'rewardsAvailable': 0}})!.$1, 'Carte 6/10');
-    expect(loyaltyLabel({'loyalty': {'stamps': 10, 'stampsRequired': 10, 'rewardsAvailable': 1}})!.$1, 'Récompense à offrir');
+    expect(loyaltyLabel({'loyalty': {'stamps': 6, 'stampsRequired': 10, 'rewardsAvailable': 0}})!.$1, '🎟️ 6/10');
+    expect(loyaltyLabel({'loyalty': {'stamps': 10, 'stampsRequired': 10, 'rewardsAvailable': 1}})!.$1, '🎁 Récompense à offrir');
   });
 }

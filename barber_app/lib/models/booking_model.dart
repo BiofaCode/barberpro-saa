@@ -160,6 +160,23 @@ enum BookingStatus {
         return 'Absent';
     }
   }
+
+  String get emoji {
+    switch (this) {
+      case BookingStatus.pending:
+        return '⏳';
+      case BookingStatus.confirmed:
+        return '✅';
+      case BookingStatus.inProgress:
+        return '✂️';
+      case BookingStatus.completed:
+        return '✨';
+      case BookingStatus.cancelled:
+        return '❌';
+      case BookingStatus.noShow:
+        return '🚫';
+    }
+  }
 }
 
 class ServiceModel {

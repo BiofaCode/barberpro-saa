@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
@@ -43,26 +44,26 @@ class _BlocksScreenState extends State<BlocksScreen> {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Supprimer ce créneau ?',
-          style: AppTheme.display(
+          style: GoogleFonts.bricolageGrotesque(
               color: AppTheme.textPrimary, fontWeight: FontWeight.w600),
         ),
         content: Text(
           'Cette action est irréversible.',
-          style: AppTheme.body(color: AppTheme.textSecondary),
+          style: GoogleFonts.dmSans(color: AppTheme.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text('Annuler',
-                style: AppTheme.body(color: AppTheme.textMuted)),
+                style: GoogleFonts.dmSans(color: AppTheme.textMuted)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             child: Text('Supprimer',
-                style: AppTheme.body(
+                style: GoogleFonts.dmSans(
                     color: AppTheme.error, fontWeight: FontWeight.w600)),
           ),
         ],
@@ -77,20 +78,20 @@ class _BlocksScreenState extends State<BlocksScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Créneau supprimé',
-                style: AppTheme.body(color: Colors.white)),
+                style: GoogleFonts.dmSans(color: Colors.white)),
             backgroundColor: AppTheme.success,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Erreur lors de la suppression',
-                style: AppTheme.body(color: Colors.white)),
+                style: GoogleFonts.dmSans(color: Colors.white)),
             backgroundColor: AppTheme.error,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
       }
@@ -103,18 +104,18 @@ class _BlocksScreenState extends State<BlocksScreen> {
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => _AddBlockSheet(
         onCreated: () {
           _load();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Créneau bloqué ajouté',
-                  style: AppTheme.body(color: Colors.white)),
+                  style: GoogleFonts.dmSans(color: Colors.white)),
               backgroundColor: AppTheme.success,
               behavior: SnackBarBehavior.floating,
               shape:
-                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
+                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
           );
         },
@@ -122,11 +123,11 @@ class _BlocksScreenState extends State<BlocksScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Erreur lors de la création',
-                  style: AppTheme.body(color: Colors.white)),
+                  style: GoogleFonts.dmSans(color: Colors.white)),
               backgroundColor: AppTheme.error,
               behavior: SnackBarBehavior.floating,
               shape:
-                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
+                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
           );
         },
@@ -153,14 +154,14 @@ class _BlocksScreenState extends State<BlocksScreen> {
           children: [
             Text(
               'Créneaux bloqués',
-              style: AppTheme.display(
+              style: GoogleFonts.bricolageGrotesque(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary),
             ),
             Text(
               'Gérez les indisponibilités',
-              style: AppTheme.body(
+              style: GoogleFonts.dmSans(
                   fontSize: 12,
                   color: AppTheme.textMuted,
                   fontWeight: FontWeight.w400),
@@ -169,12 +170,12 @@ class _BlocksScreenState extends State<BlocksScreen> {
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.refresh_rounded, color: AppTheme.primaryText),
+            icon: Icon(Icons.refresh_rounded, color: AppTheme.primary),
             tooltip: 'Actualiser',
             onPressed: _load,
           ),
           IconButton(
-            icon: Icon(Icons.add_rounded, color: AppTheme.primaryText),
+            icon: Icon(Icons.add_rounded, color: AppTheme.primary),
             tooltip: 'Ajouter',
             onPressed: _showAddSheet,
           ),
@@ -215,7 +216,7 @@ class _BlocksScreenState extends State<BlocksScreen> {
           const SizedBox(height: 16),
           Text(
             'Aucun créneau bloqué',
-            style: AppTheme.display(
+            style: GoogleFonts.bricolageGrotesque(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.textMuted),
@@ -223,7 +224,7 @@ class _BlocksScreenState extends State<BlocksScreen> {
           const SizedBox(height: 8),
           Text(
             'Ajoutez des indisponibilités pour votre salon',
-            style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted),
+            style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
@@ -231,7 +232,7 @@ class _BlocksScreenState extends State<BlocksScreen> {
             onPressed: _showAddSheet,
             icon: Icon(Icons.add_rounded),
             label: Text('Ajouter un créneau',
-                style: AppTheme.body(fontWeight: FontWeight.w600)),
+                style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -247,27 +248,109 @@ class _BlocksScreenState extends State<BlocksScreen> {
     final employeeName = block['employeeName'] as String?;
     final displayEmployee =
         (employeeName == null || employeeName.isEmpty) ? 'Tout le salon' : employeeName;
+    final isWholeSalon = employeeName == null || employeeName.isEmpty;
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: AppTheme.panel,
+      decoration: BoxDecoration(
+        color: AppTheme.bgCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.primary.withAlpha(20)),
+        boxShadow: AppTheme.shadowSm,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Left color accent
+          Container(
+            width: 4,
+            height: 64,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [AppTheme.warning, Color(0xFFF97316)],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          const SizedBox(width: 14),
           // Content
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('$date · $startTime – $endTime',
-                    style: AppTheme.body(
-                        fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
-                const SizedBox(height: 5),
-                Text(
-                  [displayEmployee, if (reason != null && reason.isNotEmpty) reason].join(' · '),
-                  style: AppTheme.body(fontSize: 14, height: 1.35, color: AppTheme.textSecondary),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
+                // Date + time row
+                Row(
+                  children: [
+                    Icon(Icons.calendar_today_rounded,
+                        size: 14, color: AppTheme.primary),
+                    const SizedBox(width: 4),
+                    Text(
+                      date,
+                      style: GoogleFonts.dmSans(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textPrimary),
+                    ),
+                    const SizedBox(width: 12),
+                    Icon(Icons.access_time_rounded,
+                        size: 14, color: AppTheme.textMuted),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$startTime — $endTime',
+                      style: GoogleFonts.dmSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.textSecondary),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                // Reason
+                if (reason != null && reason.isNotEmpty) ...[
+                  Text(
+                    reason,
+                    style: GoogleFonts.dmSans(
+                        fontSize: 13, color: AppTheme.textSecondary),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                // Employee badge
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: isWholeSalon
+                        ? AppTheme.primary.withAlpha(20)
+                        : AppTheme.success.withAlpha(20),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isWholeSalon
+                            ? Icons.store_rounded
+                            : Icons.person_rounded,
+                        size: 11,
+                        color: isWholeSalon ? AppTheme.primary : AppTheme.success,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        displayEmployee,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 11,
+                          color: isWholeSalon
+                              ? AppTheme.primary
+                              : AppTheme.success,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -279,8 +362,8 @@ class _BlocksScreenState extends State<BlocksScreen> {
             child: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.bgSurface,
-                borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+                color: AppTheme.error.withAlpha(20),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(Icons.delete_outline_rounded,
                   color: AppTheme.error, size: 18),
@@ -349,12 +432,12 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
         data: Theme.of(ctx).copyWith(
           colorScheme: ColorScheme.light(
             primary: AppTheme.primary,
-            onPrimary: AppTheme.onPrimary,
+            onPrimary: Colors.white,
             surface: AppTheme.bgCard,
             onSurface: AppTheme.textPrimary,
           ),
           textButtonTheme: TextButtonThemeData(
-            style: TextButton.styleFrom(foregroundColor: AppTheme.primaryText),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.primary),
           ),
         ),
         child: child!,
@@ -401,10 +484,10 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text("L'heure de fin doit être après l'heure de début",
-              style: AppTheme.body(color: Colors.white)),
+              style: GoogleFonts.dmSans(color: Colors.white)),
           backgroundColor: AppTheme.warning,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
       );
       return;
@@ -461,14 +544,14 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
           // Title
           Text(
             'Bloquer un créneau',
-            style: AppTheme.display(
+            style: GoogleFonts.bricolageGrotesque(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.textPrimary),
           ),
           Text(
             'Ajoutez une indisponibilité',
-            style: AppTheme.body(
+            style: GoogleFonts.dmSans(
                 fontSize: 13, color: AppTheme.textMuted),
           ),
           const SizedBox(height: 24),
@@ -524,10 +607,11 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
           const SizedBox(height: 8),
           TextField(
             controller: _reasonCtrl,
-            style: AppTheme.body(color: AppTheme.textPrimary),
+            style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
             decoration: InputDecoration(
               hintText: 'Ex: Réunion, Congé, Formation…',
-              prefixIcon: Icon(Icons.notes_rounded, color: AppTheme.textMuted, size: 20),
+              prefixIcon: Icon(Icons.notes_rounded,
+                  color: AppTheme.primary, size: 20),
             ),
           ),
           const SizedBox(height: 16),
@@ -548,9 +632,9 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
               : Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   decoration: BoxDecoration(
-                    color: AppTheme.bgCard,
-                    borderRadius: BorderRadius.circular(AppTheme.radius),
-                    border: Border.all(color: AppTheme.borderDark),
+                    color: AppTheme.bgSurface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.border),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<Map<String, dynamic>?>(
@@ -559,7 +643,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
                       icon: Icon(Icons.keyboard_arrow_down_rounded,
                           color: AppTheme.textMuted),
                       dropdownColor: AppTheme.bgCard,
-                      style: AppTheme.body(
+                      style: GoogleFonts.dmSans(
                           color: AppTheme.textPrimary, fontSize: 14),
                       items: [
                         DropdownMenuItem<Map<String, dynamic>?>(
@@ -567,10 +651,10 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
                           child: Row(
                             children: [
                               Icon(Icons.store_rounded,
-                                  color: AppTheme.textMuted, size: 18),
+                                  color: AppTheme.primary, size: 18),
                               const SizedBox(width: 10),
                               Text('Tout le salon',
-                                  style: AppTheme.body(
+                                  style: GoogleFonts.dmSans(
                                       color: AppTheme.textPrimary,
                                       fontWeight: FontWeight.w500)),
                             ],
@@ -586,7 +670,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
                                     color: AppTheme.textMuted, size: 18),
                                 const SizedBox(width: 10),
                                 Text(name,
-                                    style: AppTheme.body(
+                                    style: GoogleFonts.dmSans(
                                         color: AppTheme.textPrimary)),
                               ],
                             ),
@@ -608,24 +692,24 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
               onPressed: _saving ? null : _save,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.primary,
-                
+                disabledBackgroundColor: AppTheme.primary.withAlpha(100),
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.radius)),
+                    borderRadius: BorderRadius.circular(14)),
               ),
               child: _saving
                   ? const SizedBox(
                       height: 20,
                       width: 20,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2),
+                          color: Colors.white, strokeWidth: 2),
                     )
                   : Text(
                       'Enregistrer le créneau',
-                      style: AppTheme.body(
+                      style: GoogleFonts.dmSans(
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
-                          color: AppTheme.onPrimary),
+                          color: Colors.white),
                     ),
             ),
           ),
@@ -645,7 +729,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       label,
-      style: AppTheme.body(
+      style: GoogleFonts.dmSans(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: AppTheme.textSecondary,
@@ -669,18 +753,18 @@ class _PickerButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(AppTheme.radius),
-          border: Border.all(color: AppTheme.borderDark),
+          color: AppTheme.bgSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.border),
         ),
         child: Row(
           children: [
-            Icon(icon, color: AppTheme.textMuted, size: 18),
+            Icon(icon, color: AppTheme.primary, size: 18),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 label,
-                style: AppTheme.body(
+                style: GoogleFonts.dmSans(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: AppTheme.textPrimary),
@@ -727,7 +811,7 @@ class _TimeListSheet extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
       decoration: const BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -748,7 +832,7 @@ class _TimeListSheet extends StatelessWidget {
               Row(
                 children: [
                   Text(title,
-                      style: AppTheme.display(
+                      style: GoogleFonts.bricolageGrotesque(
                           fontSize: 17, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                   const Spacer(),
                   GestureDetector(
@@ -757,7 +841,7 @@ class _TimeListSheet extends StatelessWidget {
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                         color: AppTheme.bgSurface,
-                        borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Icon(Icons.close_rounded, size: 16, color: AppTheme.textSecondary),
                     ),
@@ -790,7 +874,7 @@ class _TimeListSheet extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
           child: Text(label,
-              style: AppTheme.body(
+              style: GoogleFonts.dmSans(
                   fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textMuted, letterSpacing: 0.5)),
         ),
         Wrap(
@@ -805,16 +889,16 @@ class _TimeListSheet extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: BoxDecoration(
                   color: isSelected ? AppTheme.primary : AppTheme.bgSurface,
-                  borderRadius: BorderRadius.circular(AppTheme.radius),
+                  borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: isSelected ? AppTheme.primary : AppTheme.border),
                 ),
                 child: Center(
                   child: Text(
                     label,
-                    style: AppTheme.body(
+                    style: GoogleFonts.dmSans(
                       fontSize: 14,
                       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected ? AppTheme.onPrimary : AppTheme.textPrimary,
+                      color: isSelected ? Colors.white : AppTheme.textPrimary,
                     ),
                   ),
                 ),

@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
-import '../widgets/initials_avatar.dart';
 import '../services/api_service.dart';
 import '../services/free_slots.dart';
 import 'admin_salons_screen.dart';
@@ -74,10 +74,10 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text('Mode admin · $name',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+                  style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
             ),
             Text('Changer de salon',
-                style: AppTheme.body(
+                style: GoogleFonts.dmSans(
                     fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFFFBBF24))),
           ]),
         ),
@@ -97,9 +97,18 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
         if (ApiService.isAdminSession) _adminBanner(context),
         Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppTheme.bgCard,
-          border: Border(top: BorderSide(color: AppTheme.border)),
+          border: Border(
+            top: BorderSide(color: AppTheme.primary.withAlpha(20), width: 1),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withAlpha(20),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
+            ),
+          ],
         ),
         child: SafeArea(
           top: false,
@@ -138,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
       useSafeArea: true,
       backgroundColor: AppTheme.bgCard,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => _NewBookingSheet(initialDate: initialDate),
     );
@@ -160,7 +169,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Image.asset('assets/images/logo.png', width: 36, height: 36),
                   const SizedBox(width: 12),
                   Text('Kreno',
-                    style: AppTheme.display(
+                    style: GoogleFonts.bricolageGrotesque(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.textPrimary,
@@ -219,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Text('Version 1.0 · Kreno',
-                style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
+                style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
             ),
           ],
         ),
@@ -379,7 +388,7 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
         data: Theme.of(ctx).copyWith(
           colorScheme: ColorScheme.light(
             primary: AppTheme.primary,
-            onPrimary: AppTheme.onPrimary,
+            onPrimary: Colors.white,
             surface: AppTheme.bgCard,
             onSurface: AppTheme.textPrimary,
           ),
@@ -477,11 +486,11 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('RDV créé',
-              style: AppTheme.body(color: Colors.white, fontWeight: FontWeight.w500)),
+          content: Text('RDV créé avec succès ✓',
+              style: GoogleFonts.dmSans(color: Colors.white, fontWeight: FontWeight.w500)),
           backgroundColor: AppTheme.success,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -534,7 +543,7 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                       children: [
                         Text(
                           'Nouveau rendez-vous',
-                          style: AppTheme.display(
+                          style: GoogleFonts.bricolageGrotesque(
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
                             color: AppTheme.textPrimary,
@@ -548,7 +557,7 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                             height: 32,
                             decoration: BoxDecoration(
                               color: AppTheme.bgSurface,
-                              borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+                              borderRadius: BorderRadius.circular(8),
                             ),
                             child: Icon(Icons.close_rounded, size: 18, color: AppTheme.textMuted),
                           ),
@@ -567,7 +576,7 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
                     color: AppTheme.error.withAlpha(30),
-                    borderRadius: BorderRadius.circular(AppTheme.radius),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: AppTheme.error.withAlpha(120)),
                   ),
                   child: Row(
@@ -577,7 +586,7 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                       Expanded(
                         child: Text(
                           _errorBanner!,
-                          style: AppTheme.body(
+                          style: GoogleFonts.dmSans(
                             fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.error),
                         ),
                       ),
@@ -664,12 +673,12 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                             const SizedBox(height: 6),
                             Row(
                               children: [
-                                Icon(Icons.person_add_alt_1_rounded, size: 16, color: AppTheme.primaryText),
+                                Icon(Icons.person_add_alt_1_rounded, size: 16, color: AppTheme.primary),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
                                     'Nouveau client : il sera créé avec le rendez-vous.',
-                                    style: AppTheme.body(fontSize: 12, color: AppTheme.primaryText),
+                                    style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.primary),
                                   ),
                                 ),
                               ],
@@ -719,17 +728,17 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
   Widget _buildClientSearch() {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: AppTheme.borderDark),
+        color: AppTheme.bgSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.border),
       ),
       child: TextField(
         controller: _clientSearchCtrl,
         onChanged: _onClientSearchChanged,
-        style: AppTheme.body(fontSize: 14, color: AppTheme.textPrimary),
+        style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textPrimary),
         decoration: InputDecoration(
           hintText: 'Nom du client (existant ou nouveau)',
-          hintStyle: AppTheme.body(fontSize: 14, color: AppTheme.textMuted),
+          hintStyle: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted),
           prefixIcon: Icon(Icons.search_rounded, size: 20, color: AppTheme.textMuted),
           suffixIcon: _searchingClients
               ? Padding(
@@ -767,11 +776,12 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppTheme.border),
+        boxShadow: AppTheme.shadowMd,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderRadius: BorderRadius.circular(12),
         child: ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -788,18 +798,35 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 child: Row(
                   children: [
-                    InitialsAvatar(name, size: 34),
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: AppTheme.primary.withAlpha(20),
+                        borderRadius: BorderRadius.circular(17),
+                      ),
+                      child: Center(
+                        child: Text(
+                          name.isNotEmpty ? name[0].toUpperCase() : '?',
+                          style: GoogleFonts.dmSans(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.primary,
+                          ),
+                        ),
+                      ),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(name,
-                            style: AppTheme.body(
+                            style: GoogleFonts.dmSans(
                               fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                           if (phone.isNotEmpty || email.isNotEmpty)
                             Text(phone.isNotEmpty ? phone : email,
-                              style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
+                              style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
                         ],
                       ),
                     ),
@@ -823,25 +850,34 @@ class _NewBookingSheetState extends State<_NewBookingSheet> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: AppTheme.borderDark),
+        color: AppTheme.bgSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.border),
       ),
       child: TextField(
         controller: controller,
         keyboardType: keyboardType,
         maxLines: maxLines,
-        style: AppTheme.body(fontSize: 14, color: AppTheme.textPrimary),
+        style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textPrimary),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: AppTheme.body(fontSize: 14, color: AppTheme.textMuted),
+          hintStyle: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted),
           prefixIcon: maxLines == 1
               ? Icon(icon, size: 20, color: AppTheme.textMuted)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 0, 0),
+                  child: Icon(icon, size: 20, color: AppTheme.textMuted),
+                ),
+          prefixIconConstraints: maxLines > 1
+              ? const BoxConstraints(minWidth: 48, minHeight: 0)
               : null,
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: maxLines > 1 ? 14 : 14,
+          ),
           filled: false,
         ),
       ),
@@ -863,7 +899,7 @@ class _SectionLabel extends StatelessWidget {
     return Row(
       children: [
         Text(label,
-          style: AppTheme.body(
+          style: GoogleFonts.dmSans(
             fontSize: 13,
             fontWeight: FontWeight.w600,
             color: AppTheme.textSecondary,
@@ -896,25 +932,25 @@ class _ServiceDropdown extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(AppTheme.radius),
-          border: Border.all(color: AppTheme.borderDark),
+          color: AppTheme.bgSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.border),
         ),
         child: Text('Aucune prestation configurée',
-          style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted)),
+          style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
       );
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
+        color: AppTheme.bgSurface,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: showError
               ? AppTheme.error
               : selected != null
-                  ? AppTheme.textPrimary
-                  : AppTheme.borderDark,
+                  ? AppTheme.primary.withAlpha(100)
+                  : AppTheme.border,
           width: showError ? 1.5 : 1.0,
         ),
       ),
@@ -923,10 +959,10 @@ class _ServiceDropdown extends StatelessWidget {
           isExpanded: true,
           value: selected,
           hint: Text('Choisir une prestation',
-            style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted)),
+            style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
           icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.textMuted),
           dropdownColor: AppTheme.bgCard,
-          style: AppTheme.body(fontSize: 14, color: AppTheme.textPrimary),
+          style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textPrimary),
           items: services.map((svc) {
             final name = svc['name'] ?? '';
             final price = svc['price'];
@@ -946,7 +982,7 @@ class _ServiceDropdown extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(name,
-                          style: AppTheme.body(
+                          style: GoogleFonts.dmSans(
                             fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                         if (price != null || duration != null)
                           Text(
@@ -954,7 +990,7 @@ class _ServiceDropdown extends StatelessWidget {
                               if (price != null) '$price CHF',
                               if (duration != null) '$duration min',
                             ].join(' · '),
-                            style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted),
+                            style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
                           ),
                       ],
                     ),
@@ -982,7 +1018,7 @@ class _ServiceDropdown extends StatelessWidget {
                       if (price != null) '$price CHF',
                       if (duration != null) '$duration min',
                     ].join(' · '),
-                    style: AppTheme.body(
+                    style: GoogleFonts.dmSans(
                       fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textPrimary),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1014,7 +1050,7 @@ class _EmployeeDropdown extends StatelessWidget {
       DropdownMenuItem<Map<String, dynamic>?>(
         value: null,
         child: Text('Aucun / Au choix',
-          style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted)),
+          style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
       ),
       ...employees.map((emp) {
         final name = emp['name'] ?? '';
@@ -1023,7 +1059,21 @@ class _EmployeeDropdown extends StatelessWidget {
           value: emp,
           child: Row(
             children: [
-              InitialsAvatar(name, size: 28),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: AppTheme.primary.withAlpha(20),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Center(
+                  child: Text(
+                    name.isNotEmpty ? name[0].toUpperCase() : '?',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.primary),
+                  ),
+                ),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -1031,10 +1081,10 @@ class _EmployeeDropdown extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(name,
-                      style: AppTheme.body(
+                      style: GoogleFonts.dmSans(
                         fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                     if (role.isNotEmpty)
-                      Text(role, style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
+                      Text(role, style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
                   ],
                 ),
               ),
@@ -1047,19 +1097,19 @@ class _EmployeeDropdown extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: AppTheme.borderDark),
+        color: AppTheme.bgSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.border),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<Map<String, dynamic>?>(
           isExpanded: true,
           value: selected,
           hint: Text('Aucun / Au choix',
-            style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted)),
+            style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
           icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.textMuted),
           dropdownColor: AppTheme.bgCard,
-          style: AppTheme.body(fontSize: 14, color: AppTheme.textPrimary),
+          style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textPrimary),
           items: items,
           onChanged: onChanged,
         ),
@@ -1086,18 +1136,18 @@ class _PickerButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(AppTheme.radius),
-          border: Border.all(color: AppTheme.borderDark),
+          color: AppTheme.bgSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.border),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: AppTheme.textSecondary),
+            Icon(icon, size: 18, color: AppTheme.primary),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 label,
-                style: AppTheme.body(
+                style: GoogleFonts.dmSans(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: AppTheme.textPrimary,
@@ -1120,19 +1170,41 @@ class _SubmitButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: ElevatedButton(
-        onPressed: loading ? null : onTap,
-        child: loading
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              )
-            : Text('Créer le RDV',
-                style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600)),
+    return GestureDetector(
+      onTap: loading ? null : onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        height: 52,
+        decoration: BoxDecoration(
+          color: loading ? AppTheme.primary.withAlpha(120) : AppTheme.primary,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Center(
+          child: loading
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2.5,
+                  ),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.check_circle_outline_rounded, size: 20, color: Colors.white),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Créer le RDV',
+                      style: GoogleFonts.dmSans(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -1169,21 +1241,26 @@ class _NavItem extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: active ? AppTheme.primary.withAlpha(26) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(20),
+                ),
                 child: Icon(
                   icon,
-                  size: 24,
-                  color: active ? AppTheme.textPrimary : AppTheme.textMuted,
+                  size: 22,
+                  color: active ? AppTheme.primary : AppTheme.textMuted,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 label,
-                style: AppTheme.body(
-                  fontSize: 11,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                  color: active ? AppTheme.textPrimary : AppTheme.textMuted,
+                style: GoogleFonts.dmSans(
+                  fontSize: 10,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                  color: active ? AppTheme.primary : AppTheme.textMuted,
                 ),
               ),
             ],
@@ -1214,17 +1291,17 @@ class _NewButton extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: AppTheme.primary,
-                  borderRadius: BorderRadius.circular(AppTheme.radius),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(Icons.add_rounded, size: 26, color: AppTheme.onPrimary),
+                child: const Icon(Icons.add_rounded, size: 26, color: Colors.white),
               ),
               const SizedBox(height: 2),
               Text(
                 'Nouveau',
-                style: AppTheme.body(
-                  fontSize: 11,
+                style: GoogleFonts.dmSans(
+                  fontSize: 10,
                   fontWeight: FontWeight.w600,
-                  color: AppTheme.textPrimary,
+                  color: AppTheme.primary,
                 ),
               ),
             ],
@@ -1247,7 +1324,7 @@ class _DrawerItem extends StatelessWidget {
     return ListTile(
       leading: Icon(icon, color: AppTheme.textSecondary, size: 22),
       title: Text(label,
-        style: AppTheme.body(
+        style: GoogleFonts.dmSans(
           fontSize: 15, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
@@ -1271,7 +1348,7 @@ class _TimeSlotSheet extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1293,7 +1370,7 @@ class _TimeSlotSheet extends StatelessWidget {
               Row(
                 children: [
                   Text('Choisir l\'heure',
-                      style: AppTheme.display(
+                      style: GoogleFonts.bricolageGrotesque(
                           fontSize: 17, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                   const Spacer(),
                   GestureDetector(
@@ -1302,7 +1379,7 @@ class _TimeSlotSheet extends StatelessWidget {
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                         color: AppTheme.bgSurface,
-                        borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Icon(Icons.close_rounded, size: 16, color: AppTheme.textSecondary),
                     ),

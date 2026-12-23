@@ -1074,12 +1074,14 @@ function showBookingDetail(b) {
 
 async function updateBookingStatus(bookingId, status) {
     try {
-        await apiFetch(`${API}/api/pro/salon/${salonId}/bookings/${bookingId}`, {
+        const r = await apiFetch(`${API}/api/pro/salon/${salonId}/bookings/${bookingId}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ status })
-        });
-        showToast('Statut mis à jour ✅');
+        }).then(r => r.json());
+        // Refused (e.g. cancelled booking restored on a slot taken since): say why.
+        if (r.success) showToast('Statut mis à jour ✅');
+        else { showToast(r.error || 'Erreur', 'error'); closeModal(); }
         loadBookings();
     } catch (e) { showToast('Erreur', 'error'); }
 }
