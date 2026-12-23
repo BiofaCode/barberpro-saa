@@ -11,9 +11,9 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
 `claude/beautiful-edison-u9lm2z`, en PR à fusionner. Tests : **230 Jest + 9 Flutter**, verts en CI (GitHub Actions,
 `.github/workflows/tests.yml`, sur chaque PR et push sur `main`).
 
-### Offre « Fidélité » à 20 CHF (22 décembre 2026)
+### Offre « Fidélité » (22 décembre 2026, prix du 23 décembre)
 
-- Prix et contenu des formules : `lib/plans.js` (fidelite 20, starter 39, pro 49, premium 89). La carte de fidélité
+- Prix et contenu des formules : `lib/plans.js` (fidelite 29, starter 39, pro 59, premium 89 ; les abonnés d'avant gardent 20 / 49, voir `monthlyPrice`). La carte de fidélité
   est incluse dans Fidélité, Pro et Premium. Un salon Starter qui l'utilisait déjà la garde (`loyalty.kept`).
 - Formule `fidelite` : aucune réservation (site, portail, app) ; `/s/<slug>` mène à `/carte/<slug>`.
 - `/carte/<slug>` : le client crée sa carte (QR code du portail → Mes Clients → QR code). Si le numéro ou l'e-mail
@@ -130,7 +130,7 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
   par des faits vérifiables. Champ « domaine personnalisé » (non fonctionnel)
   retiré du portail pro.
 - **Forfaits alignés partout** : Starter 39 CHF = vous + 1 employé ;
-  Pro 49 CHF = vous + 5 (200 SMS/mois) ; Premium 89 CHF = illimité (400 SMS/mois).
+  Pro 59 CHF = vous + 5 (200 SMS/mois) ; Premium 89 CHF = illimité (400 SMS/mois).
 - **Admin** : bouton « 🍎 Compte démo App Store » (`POST /api/admin/demo-seed`)
   qui recrée `demo@kreno.ch` / `demo1234` sans terminal.
 - **App Store** : 6 captures 1320×2868 de la vraie app dans
