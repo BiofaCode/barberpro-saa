@@ -24,6 +24,7 @@ console.log(process.env.RESEND_API_KEY
 
 // Expéditeur au nom du salon (réglage par salon) : voir lib/email-settings.js
 const { senderFields } = require('./lib/email-settings');
+const loyaltyBrand = require('./lib/loyalty-brand');
 const { pointsText, pts } = require('./lib/loyalty-points');
 
 // Beautiful HTML email template
@@ -343,6 +344,51 @@ async function sendWelcomeEmail(email, ownerName, salonName, plan, baseUrl) {
     console.log(`  📧 Email de bienvenue envoyé à ${email} (ID: ${data.id})`);
   } catch (err) {
     console.error(`  ❌ Erreur critique email (Welcome): ${err.message}`);
+  }
+}
+
+// E-mail de bienvenue des comptes créés sur le site de la marque fidélité (lib/loyalty-brand.js).
+async function sendLoyaltyWelcomeEmail(email, ownerName, shopName, trialDays = 14) {
+  const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
+  const base = loyaltyBrand.SITE;
+  const steps = [
+    ['Réglez votre carte', 'Logo, couleurs et récompense.'],
+    ['Posez le QR code au comptoir', 'Vos clients le scannent et leur carte arrive dans leur téléphone.'],
+    ['Scannez à chaque visite', 'Vous voyez tout de suite quand une carte est pleine.'],
+  ];
+  try {
+    const { data, error } = await resend.emails.send({
+      from: `${loyaltyBrand.NAME} <${fromEmail}>`,
+      to: [email],
+      subject: `Bienvenue chez ${loyaltyBrand.NAME}, votre compte est prêt`,
+      html: `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:24px 12px;background:#FFE4EE;font-family:Outfit,'Segoe UI',Arial,sans-serif;color:#1D1420;">
+  <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:24px;padding:32px;">
+    <table style="border-collapse:collapse;margin-bottom:28px"><tr>
+      <td><img src="${base}${loyaltyBrand.BASE}/logo.png" alt="" height="34" style="display:block;height:34px;border:0"></td>
+      <td style="padding-left:9px;font-size:26px;font-weight:600;letter-spacing:-.5px">${loyaltyBrand.NAME.toLowerCase()}</td>
+    </tr></table>
+    <h1 style="font-size:30px;line-height:1.15;font-weight:600;margin:0 0 14px">Votre compte est prêt.</h1>
+    <p style="font-size:17px;line-height:1.55;margin:0 0 24px">Bonjour ${escEmail(ownerName)}, la carte de fidélité de <strong>${escEmail(shopName)}</strong> vous attend. Votre essai gratuit dure ${trialDays} jours.</p>
+    <a href="${base}/pro" style="display:inline-block;background:#F99BBC;color:#1D1420;padding:15px 26px;border-radius:14px;text-decoration:none;font-weight:600;font-size:17px">Régler ma carte</a>
+    <ol style="margin:30px 0 0;padding:0 0 0 22px;font-size:16px;line-height:1.5">
+      ${steps.map(([t, d]) => `<li style="margin-bottom:12px"><strong>${t}</strong><br>${d}</li>`).join('')}
+    </ol>
+    <p style="font-size:14px;line-height:1.5;color:#5E5162;margin:26px 0 0">${loyaltyBrand.NAME}, un service d'${loyaltyBrand.COMPANY.name}. <a href="mailto:${loyaltyBrand.COMPANY.email}" style="color:#5E5162">${loyaltyBrand.COMPANY.email}</a></p>
+  </div>
+</body>
+</html>`,
+    });
+    if (error) {
+      console.error(`  ❌ Erreur email (bienvenue fidélité): ${error.message}`);
+      return { success: false, error: error.message };
+    }
+    return { success: true, data };
+  } catch (err) {
+    console.error(`  ❌ Erreur critique email (bienvenue fidélité): ${err.message}`);
+    return { success: false, error: err.message };
   }
 }
 
@@ -793,7 +839,7 @@ async function sendLoyaltyCardEmail(client, salon, loyalty) {
 // OTP, welcome and password e-mails go to the address the user typed himself.
 const { skipForDemo } = require('./lib/demo');
 module.exports = {
-  sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail, sendAdminNewSubscriptionEmail, sendReferralRewardEmail, sendPaymentFailedEmail, sendEmail,
+  sendOTPEmail, sendWelcomeEmail, sendLoyaltyWelcomeEmail, sendPasswordResetEmail, sendAdminNewSubscriptionEmail, sendReferralRewardEmail, sendPaymentFailedEmail, sendEmail,
   sendBookingConfirmation: skipForDemo(sendBookingConfirmation),
   sendReminderEmail: skipForDemo(sendReminderEmail),
   sendCancellationConfirmation: skipForDemo(sendCancellationConfirmation),
