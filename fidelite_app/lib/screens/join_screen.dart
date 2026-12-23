@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../brand.dart';
 import '../models.dart';
@@ -36,6 +37,14 @@ class JoinScreen extends StatelessWidget {
               const SizedBox(height: 16),
               const Text('Avec l\'appareil photo du téléphone. Aucune app à installer.', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: Brand.muted, height: 1.4)),
               const SizedBox(height: 28),
+              FilledButton(
+                onPressed: () async {
+                  final ok = await launchUrl(Uri.parse('${settings.joinUrl!}/affiche'), mode: LaunchMode.externalApplication).catchError((_) => false);
+                  if (!ok && context.mounted) ui.showMessage(context, 'Impossible d\'ouvrir l\'affiche.');
+                },
+                child: const Text('Affiche à imprimer'),
+              ),
+              const SizedBox(height: 10),
               OutlinedButton(
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: settings.joinUrl!));

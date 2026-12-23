@@ -98,6 +98,12 @@ class Api {
     return [for (final c in j['data'] as List) Client.fromJson(Map<String, dynamic>.from(c as Map))];
   }
 
+  Future<History> history(String clientId) async => History.fromJson(_data(await _send('GET', '${_client(clientId)}/history')));
+
+  Future<MonthSummary> month() async => MonthSummary.fromJson(_data(await _send('GET', '$_shop/loyalty/month')));
+
+  String get privacyUrl => '$baseUrl/privacy';
+
   Future<CardSettings> settings() async => CardSettings.fromJson(_data(await _send('GET', '$_shop/loyalty-settings')));
 
   Future<CardSettings> saveSettings(Map<String, dynamic> changes) async =>

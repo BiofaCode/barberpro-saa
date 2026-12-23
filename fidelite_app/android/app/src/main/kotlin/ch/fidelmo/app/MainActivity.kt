@@ -1,4 +1,4 @@
-package ch.kreno.fidelite
+package ch.fidelmo.app
 
 import io.flutter.embedding.android.FlutterActivity
 

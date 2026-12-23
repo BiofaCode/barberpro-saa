@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../brand.dart';
@@ -208,6 +209,11 @@ class _CardScreenState extends State<CardScreen> {
                 child: Text('Seul le compte du propriétaire peut modifier la carte.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: Brand.muted))),
           const SizedBox(height: 8),
           TextButton(onPressed: widget.api.logout, child: const Text('Se déconnecter')),
+          TextButton(
+            onPressed: () => launchUrl(Uri.parse(widget.api.privacyUrl), mode: LaunchMode.externalApplication).catchError((_) => false),
+            style: TextButton.styleFrom(foregroundColor: Brand.muted),
+            child: const Text('Protection des données'),
+          ),
         ]),
       ),
     );

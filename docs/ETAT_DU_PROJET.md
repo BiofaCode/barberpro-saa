@@ -22,10 +22,11 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
 
 ### App fidélité à part (23 décembre 2026, branche `claude/project-thread-chnw2j`)
 
-- Dossier `fidelite_app/` (Flutter), marque Fidjo (à vérifier), rose et noir, logo provisoire, voir son `README.md`. Même serveur et mêmes comptes que Kreno.
+- Dossier `fidelite_app/` (Flutter), marque Fidelmo (UE et France non vérifiées), rose et noir, logo provisoire, voir son `README.md`. Même serveur et mêmes comptes que Kreno.
 - `salon.loyalty.mode` : `stamps` (tampons, comme avant) ou `points` (`pointsPerChf`, `rewards`), voir `lib/loyalty-points.js`.
 - Scan : `POST …/clients/:id/loyalty/scan`. Deuxième scan dans les 10 min = confirmation demandée.
 - `salon.loyalty.cardColor` : couleur propre à la carte, réglée dans l'app.
+- Historique d'une carte et chiffres du mois : `lib/loyalty-activity.js`. Affiche A4 du comptoir : `/carte/<slug>/affiche`.
 
 ### Fidélité dans Kreno : onglet, points et passage depuis la formule Fidélité (23 décembre 2026)
 

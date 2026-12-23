@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "ch.kreno.fidelite"
+    namespace = "ch.fidelmo.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "ch.kreno.fidelite"
+        applicationId = "ch.fidelmo.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

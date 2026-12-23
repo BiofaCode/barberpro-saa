@@ -25,6 +25,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/mark.png
   # Police de la marque (Outfit, licence OFL). Pour en changer : remplacer les fichiers.
   fonts:
     - family: Brand

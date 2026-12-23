@@ -147,3 +147,51 @@ workflows:
         # list the external group (e.g. "Beta Testers") under beta_groups, or add
         # the build to that group by hand in App Store Connect.
         submit_to_testflight: false
+
+
+  # ─────────────────────────────────────────────
+  #  Fidelmo (fidelite_app) : iOS, TestFlight, testeurs internes uniquement
+  #  Avant le premier build : identifiant ch.fidelmo.app et profil « App Store » chez Apple, profil
+  #  importé dans Codemagic (Code signing identities), fiche de l'app dans App Store Connect.
+  # ─────────────────────────────────────────────
+  fidelmo-testflight:
+    name: Fidelmo TestFlight
+    max_build_duration: 60
+    environment:
+      flutter: 3.47.9   # même version que Kreno
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: ch.fidelmo.app
+      groups:
+        - app_store_connect
+      vars:
+        APP_STORE_CONNECT_ALTOOL_ADDITIONAL_ARGUMENTS: --use-old-altool   # voir ios-testflight
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+        working_directory: fidelite_app
+
+      - name: Set up signing
+        script: xcode-project use-profiles
+        working_directory: fidelite_app
+
+      - name: Build IPA
+        script: |
+          flutter build ipa \
+            --release \
+            --build-name=1.0.0 \
+            --build-number=$BUILD_NUMBER \
+            --export-options-plist=/Users/builder/export_options.plist
+        working_directory: fidelite_app
+
+    artifacts:
+      - fidelite_app/build/ios/ipa/*.ipa
+
+    publishing:
+      app_store_connect:
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+        submit_to_testflight: false   # testeurs internes seulement, comme Kreno

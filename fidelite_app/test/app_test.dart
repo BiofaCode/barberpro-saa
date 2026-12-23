@@ -5,6 +5,7 @@ import 'package:fidelite_app/brand.dart';
 import 'package:fidelite_app/main.dart';
 import 'package:fidelite_app/models.dart';
 import 'package:fidelite_app/screens/card_screen.dart';
+import 'package:fidelite_app/screens/clients_screen.dart';
 import 'package:fidelite_app/screens/scan_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,6 +91,30 @@ void main() {
     expect(server.calls.last, 'POST scan {"force":true}');
   });
 
+  testWidgets('rendez-vous du jour : il compte déjà, on peut ajouter quand même', (t) async {
+    const booked = {'minutesAgo': 0, 'reason': 'booking'};
+    server.answers.addAll([scan('recent', stampCard(8), booked), scan('stamped', stampCard(9))]);
+    await showScanner(t, code);
+    expect(find.text('Le rendez-vous d\'aujourd\'hui compte déjà'), findsOneWidget);
+    await t.tap(find.text('Ajouter quand même un tampon'));
+    await t.pumpAndSettle();
+    expect(find.text('9 tampons sur 10'), findsOneWidget);
+    await t.tap(find.text('Client suivant'));
+    await t.pumpAndSettle();
+
+    server.answers.addAll([scan('amount', pointCard(40)), scan('recent', pointCard(40), {...booked, 'points': 8}), scan('earned', pointCard(48), {'points': 8})]);
+    await showScanner(t, code);
+    await t.tap(find.text('8'));
+    await t.pump();
+    await t.tap(find.text('Ajouter 8 points'));
+    await t.pumpAndSettle();
+    expect(find.text('Le rendez-vous d\'aujourd\'hui compte déjà.'), findsOneWidget);
+    await t.tap(find.text('Ajouter quand même ces points'));
+    await t.pumpAndSettle();
+    expect(find.text('8 points ajoutés'), findsOneWidget);
+    expect(server.calls.last, 'POST scan {"force":true,"amount":8.0}');
+  });
+
   testWidgets('carte pleine : offrir la récompense', (t) async {
     server.answers.addAll([scan('full', stampCard(10)), stampCard(0)]);
     await showScanner(t, code);
@@ -116,6 +141,26 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Offert : Boisson offerte'), findsOneWidget);
     expect(server.calls, ['POST scan {"force":false}', 'POST scan {"force":false,"amount":18.5}', 'POST redeem {"rewardId":"b"}']);
+  });
+
+  testWidgets('clients : chiffres du mois, puis historique d\'une fiche', (t) async {
+    t.view.physicalSize = const Size(1170, 2532);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    server.answers.addAll([
+      [{'_id': 'c1', 'name': 'Léa Morel', 'phone': '', 'email': '', 'loyalty': stampCard(3)}],
+      {'visits': 84, 'rewards': 1, 'newClients': 9},
+      {'booking': false, 'events': [{'at': '2026-01-05T10:00:00Z', 'kind': 'reward', 'name': ''}, {'at': '2026-01-05T09:00:00Z', 'kind': 'stamps', 'value': 1}]},
+    ]);
+    await t.pumpWidget(MaterialApp(theme: Brand.theme(), home: Scaffold(body: ClientsScreen(api: server.api, settings: CardSettings.fromJson({'enabled': true})))));
+    await t.pumpAndSettle();
+    expect(find.text('84'), findsOneWidget);
+    expect(find.text('récompense offerte'), findsOneWidget);
+    await t.tap(find.text('Léa Morel'));
+    await t.pumpAndSettle();
+    expect(find.text('+ 1 tampon'), findsOneWidget);
+    expect(find.text('Récompense offerte'), findsOneWidget);
+    expect(find.text('05.01.2026'), findsNWidgets(2));
   });
 
   testWidgets('mauvais code, autre commerce, réseau coupé', (t) async {

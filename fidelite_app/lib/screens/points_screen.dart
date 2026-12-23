@@ -168,9 +168,11 @@ class _PointsScreenState extends State<PointsScreen> {
                   FilledButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: Text(widget.doneLabel)),
                   if (_undoable > 0) TextButton(onPressed: _busy ? null : _undo, child: const Text('Annuler ces points')),
                 ] else if (_repeat != null) ...[
-                  _band(_repeat!.minutesAgo < 1 ? 'Ce montant vient déjà d\'être ajouté.' : 'Ce montant a déjà été ajouté il y a ${_repeat!.minutesAgo} min.'),
+                  _band(_repeat!.fromBooking
+                      ? 'Le rendez-vous d\'aujourd\'hui compte déjà.'
+                      : _repeat!.minutesAgo < 1 ? 'Ce montant vient déjà d\'être ajouté.' : 'Ce montant a déjà été ajouté il y a ${_repeat!.minutesAgo} min.'),
                   FilledButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: Text(widget.doneLabel)),
-                  TextButton(onPressed: _busy ? null : () => _add(force: true), child: const Text('L\'ajouter encore une fois')),
+                  TextButton(onPressed: _busy ? null : () => _add(force: true), child: Text(_repeat!.fromBooking ? 'Ajouter quand même ces points' : 'L\'ajouter encore une fois')),
                 ] else
                   ..._entry(),
               ]),
