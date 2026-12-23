@@ -24,6 +24,7 @@ console.log(process.env.RESEND_API_KEY
 
 // Expéditeur au nom du salon (réglage par salon) : voir lib/email-settings.js
 const { senderFields } = require('./lib/email-settings');
+const { winbackActive } = require('./lib/winback');
 
 // Beautiful HTML email template
 // Carte de fidélité dans l'email de confirmation (seulement si le salon l'a activée).
@@ -118,7 +119,10 @@ function buildConfirmationEmail(booking, salon, cancelUrl, receiptUrl, loyalty =
       <!-- Note -->
       <p style="font-size:13px;color:#71717a;margin:20px 0 0;line-height:1.6">
         Si vous devez modifier votre rendez-vous, veuillez contacter le salon directement.
-      </p>
+      </p>${winbackActive(salon) ? `
+      <p style="font-size:12px;color:#71717a;margin:12px 0 0;line-height:1.6">
+        Si vous ne revenez pas pendant un moment, ${escEmail(salonName)} peut vous proposer un nouveau rendez-vous par e-mail. Vous pouvez refuser à tout moment, gratuitement : dites-le simplement au salon.
+      </p>` : ''}
 
       <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap">
         ${receiptUrl ? `<a href="${receiptUrl}" style="flex:1;min-width:130px;text-align:center;background:${primaryColor};color:#fff;padding:12px 16px;border-radius:10px;text-decoration:none;font-size:13px;font-weight:600">🧾 Voir le reçu</a>` : ''}
@@ -787,6 +791,47 @@ async function sendLoyaltyCardEmail(client, salon, loyalty) {
   }
 }
 
+// Relance d'un client qui n'est pas revenu (lib/winback.js).
+// Le bouton « Se désabonner » de Gmail et Apple Mail utilise les en-têtes List-Unsubscribe.
+async function sendWinbackEmail(mail, salon) {
+  const primaryColor = salon.branding?.primaryColor || '#6366F1';
+  const salonName = String(salon.name || 'Kreno').replace(/[\r\n]/g, ' ');
+  const contact = [salon.address, salon.phone].filter(Boolean).map(escEmail).join(' · ');
+  const html = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:'Segoe UI',Roboto,Arial,sans-serif;">
+  <div style="max-width:560px;margin:32px auto;background:#fff;border-radius:16px;overflow:hidden">
+    <div style="background:${primaryColor};padding:20px 28px">
+      <p style="margin:0;font-size:17px;font-weight:700;color:#fff">${escEmail(salonName)}</p>
+    </div>
+    <div style="padding:32px 28px">
+      <h1 style="margin:0 0 14px;font-size:22px;line-height:1.3;color:#18181b">${escEmail(mail.subject)}</h1>
+      <p style="margin:0 0 24px;font-size:16px;line-height:1.6;color:#3f3f46;white-space:pre-line">${escEmail(mail.message)}</p>
+      <a href="${escEmail(mail.bookUrl)}" style="display:inline-block;background:${primaryColor};color:#fff;padding:14px 28px;border-radius:12px;text-decoration:none;font-size:16px;font-weight:700">Prendre rendez-vous</a>
+      <p style="margin:24px 0 0;font-size:13px;color:#71717a">Dernière visite : ${mail.serviceName ? `${escEmail(mail.serviceName)}, ` : ''}${escEmail(formatDateFR(mail.lastVisit).toLowerCase())}</p>
+    </div>
+    <div style="background:#fafafa;padding:16px 28px;border-top:1px solid #e4e4e7;font-size:12px;line-height:1.6;color:#71717a">
+      ${escEmail(salonName)}${contact ? ` · ${contact}` : ''}<br>
+      <a href="${escEmail(mail.stopUrl)}" style="color:#71717a">Ne plus recevoir ces messages</a>
+    </div>
+  </div>
+</body></html>`;
+  try {
+    const { data, error } = (await resend.emails.send({
+      ...senderFields(salon, process.env.RESEND_FROM_EMAIL || `${salonName.replace(/[<>"]/g, '')} <noreply@kreno.ch>`),
+      to: [mail.to],
+      subject: mail.subject,
+      html,
+      headers: { 'List-Unsubscribe': `<${mail.oneClickStopUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    })) || {};
+    if (error) { console.error('Winback email error:', error.message); return { error: error.message }; }
+    return { id: data?.id || null };
+  } catch (e) {
+    console.error('Winback email error:', e.message);
+    return { error: e.message };
+  }
+}
+
 // Messages about a booking of the demo salon are never sent (lib/demo.js).
 // OTP, welcome and password e-mails go to the address the user typed himself.
 const { skipForDemo } = require('./lib/demo');
@@ -799,6 +844,7 @@ module.exports = {
   sendRescheduleEmail: skipForDemo(sendRescheduleEmail),
   sendReviewRequestEmail: skipForDemo(sendReviewRequestEmail),
   sendLoyaltyCardEmail: skipForDemo(sendLoyaltyCardEmail),
+  sendWinbackEmail: skipForDemo(sendWinbackEmail),
   sendEmployeeBookingNotification: skipForDemo(sendEmployeeBookingNotification),
 };
 

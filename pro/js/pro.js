@@ -1976,6 +1976,102 @@ async function saveLoyaltySettings() {
     } catch (e) { showToast('Erreur réseau', 'error'); }
 }
 
+// ---- Relance automatique des clients inactifs ----
+// Le bouton reste caché tant que la relance n'est pas ouverte à ce salon (RELANCE_SALONS côté serveur).
+async function initWinbackButton() {
+    const btn = document.getElementById('winbackBtn');
+    if (!btn || currentUser?.role === 'employee') return;
+    try {
+        const data = await (await apiFetch(`${API}/api/pro/salon/${salonId}/winback-settings`)).json();
+        btn.style.display = data.success && data.data.available ? '' : 'none';
+    } catch (e) { btn.style.display = 'none'; }
+}
+
+const winbackDate = ymd => new Date(`${ymd}T12:00:00`).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' });
+
+function winbackStatusHtml(d) {
+    if (!d.enabled) return 'La relance est désactivée : aucun message ne part.';
+    const lines = [`Active depuis le ${winbackDate(d.since)}. Seuls les clients qui réservent et viennent depuis cette date sont concernés, jamais vos anciens clients.`];
+    if (d.stats.sent) lines.push(`<strong>${d.stats.sent}</strong> client${d.stats.sent > 1 ? 's' : ''} relancé${d.stats.sent > 1 ? 's' : ''}, <strong>${d.stats.back}</strong> ${d.stats.back > 1 ? 'ont repris' : 'a repris'} rendez-vous.`);
+    lines.push(d.nextCount
+        ? `<strong>Prochaines relances (${d.nextCount})</strong>${d.next.map(n => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--border)"><span>${esc(n.name || 'Sans nom')}</span><span style="color:var(--text-muted)">${winbackDate(n.sendOn)}</span></div>`).join('')}`
+        : 'Aucune relance prévue pour le moment.');
+    return lines.map(l => `<div style="margin-bottom:8px">${l}</div>`).join('');
+}
+
+async function showWinbackSettings() {
+    let d;
+    try {
+        const data = await (await apiFetch(`${API}/api/pro/salon/${salonId}/winback-settings`)).json();
+        if (!data.success || !data.data.available) { showToast(data.error || 'Relance non disponible', 'error'); return; }
+        d = data.data;
+    } catch (e) { showToast('Erreur réseau', 'error'); return; }
+    document.getElementById('modalTitle').textContent = '💌 Relance automatique';
+    document.getElementById('modalBody').innerHTML = `
+        <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:14px;line-height:1.5">
+            Un client n'est pas revenu et n'a pas de rendez-vous prévu ? Il reçoit un seul e-mail avec un bouton pour réserver.
+        </p>
+        <label style="display:flex;gap:8px;align-items:center;margin-bottom:14px;font-weight:600">
+            <input type="checkbox" id="wbEnabled" ${d.enabled ? 'checked' : ''}> Activer la relance
+        </label>
+        <div class="form-group">
+            <label class="form-label" for="wbWeeks">Relancer après (semaines sans visite)</label>
+            <input type="number" class="form-input" id="wbWeeks" min="${d.minWeeks}" max="${d.maxWeeks}" value="${d.weeks}">
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="wbSubject">Objet de l'e-mail</label>
+            <input type="text" class="form-input form-input-full" id="wbSubject" maxlength="100" value="${esc(d.subject)}">
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="wbMessage">Message</label>
+            <textarea class="form-input form-input-full" id="wbMessage" rows="3" maxlength="400">${esc(d.message)}</textarea>
+            <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px">{prenom} est remplacé par le prénom du client.</div>
+        </div>
+        <div id="wbStatus" style="background:var(--bg-surface);border-radius:10px;padding:12px;font-size:.85rem;line-height:1.5">${winbackStatusHtml(d)}</div>`;
+    document.getElementById('modalFooter').innerHTML = `
+        <button class="btn btn-ghost" onclick="closeModal()">Fermer</button>
+        <button class="btn btn-ghost" onclick="testWinback()">M'envoyer un test</button>
+        <button class="btn btn-primary" onclick="saveWinbackSettings()">💾 Enregistrer</button>`;
+    document.getElementById('modal').classList.add('active');
+}
+
+async function winbackRequest(method, path, body) {
+    try {
+        const res = await apiFetch(`${API}/api/pro/salon/${salonId}/${path}`, {
+            method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!data.success) { showToast(data.error || 'Erreur', 'error'); return null; }
+        return data.data || {};
+    } catch (e) { showToast('Erreur réseau', 'error'); return null; }
+}
+const winbackTexts = () => ({
+    subject: document.getElementById('wbSubject').value.trim(),
+    message: document.getElementById('wbMessage').value.trim(),
+});
+
+async function saveWinbackSettings() {
+    const d = await winbackRequest('PUT', 'winback-settings', {
+        enabled: document.getElementById('wbEnabled').checked,
+        weeks: Number(document.getElementById('wbWeeks').value),
+        ...winbackTexts(),
+    });
+    if (!d) return;
+    document.getElementById('wbStatus').innerHTML = winbackStatusHtml(d);
+    showToast(d.enabled ? 'Relance activée ✅' : 'Réglages enregistrés ✅');
+}
+
+async function testWinback() {
+    const d = await winbackRequest('POST', 'winback-settings/test', winbackTexts());
+    if (d) showToast(`E-mail de test envoyé à ${d.to} ✅`);
+}
+
+async function setClientWinback(clientId, box) {
+    const d = await winbackRequest('PUT', `clients/${clientId}/winback`, { optOut: !box.checked });
+    if (!d) { box.checked = !box.checked; return; }
+    showToast(box.checked ? 'Relances autorisées' : 'Ce client ne sera plus relancé');
+}
+
 function clientBadge(c) {
     const i = c.insights || {};
     const segs = i.segments || [];
@@ -2043,6 +2139,7 @@ async function loadClients() {
         _allClientsCache = data.data || [];
         renderClientSegments();
         filterClients();
+        initWinbackButton();
     } catch (e) { console.error(e); }
 }
 
@@ -2089,6 +2186,10 @@ async function showClientProfile(clientId) {
             </div>
             ${insightLines.length ? `<div style="background:var(--bg-surface);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:.85rem;line-height:1.6">${insightLines.join('<br>')}</div>` : ''}
             ${c.loyalty ? `<div id="loyaltyBox">${loyaltyBoxHtml(clientId, c.loyalty)}</div>` : ''}
+            ${c.winbackAvailable ? `<label style="display:flex;gap:8px;align-items:center;font-size:.85rem;margin-bottom:14px">
+                <input type="checkbox" ${c.winbackOptOut ? '' : 'checked'} onchange="setClientWinback('${clientId}', this)">
+                <span>Peut recevoir la relance par e-mail${c.winback?.sentAt ? ` (dernière le ${winbackDate(c.winback.sentAt.slice(0, 10))})` : ''}</span>
+            </label>` : ''}
             <div class="form-group">
                 <label class="form-label">Notes internes</label>
                 <textarea class="form-input form-input-full" id="clientNotesField" rows="3" placeholder="Allergies, préférences, notes…">${esc(c.notes || '')}</textarea>

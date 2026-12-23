@@ -11,6 +11,17 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
 `claude/beautiful-edison-u9lm2z`, en PR à fusionner. Tests : **230 Jest + 9 Flutter**, verts en CI (GitHub Actions,
 `.github/workflows/tests.yml`, sur chaque PR et push sur `main`).
 
+### Relance automatique des clients inactifs (23 décembre 2026)
+
+- Un e-mail au client qui n'est pas revenu après X semaines (4 par défaut) et n'a pas de RDV prévu. Une seule fois
+  par absence, du lundi au samedi entre 10 h et 18 h, 30 par jour et par salon au plus. Règles : `lib/winback.js`.
+- **Rien ne part sans deux autorisations** : la variable Render `RELANCE_SALONS` (slugs séparés par des virgules, ou `*` ;
+  vide = aucun envoi et bouton caché), puis l'activation par le propriétaire (portail → Mes Clients → 💌 Relance).
+- Seuls les clients qui réservent et viennent **après l'activation** sont relancés : la page de réservation et l'e-mail de
+  confirmation les préviennent alors (publicité par e-mail aux clients existants, art. 3 al. 1 let. o LCD).
+- Désinscription : lien dans l'e-mail (`/stop/…`), bouton de Gmail / Apple Mail, ou case dans la fiche client.
+- Pas encore : SMS, app mobile, mention dans la politique de confidentialité (à ajouter après la PR #95).
+
 ### Offre « Fidélité » à 20 CHF (22 décembre 2026)
 
 - Prix et contenu des formules : `lib/plans.js` (fidelite 20, starter 39, pro 49, premium 89). La carte de fidélité

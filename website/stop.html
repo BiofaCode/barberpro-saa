@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Ne plus recevoir de relance</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4f4f5; color: #18181b; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+    main { max-width: 420px; margin: 24px; padding: 32px 28px; background: #fff; border-radius: 16px; }
+    h1 { margin: 0 0 12px; font-size: 1.3rem; }
+    p { margin: 0 0 20px; line-height: 1.6; color: #52525b; }
+    button { width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #18181b; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: default; }
+  </style>
+</head>
+<body>
+  <main aria-live="polite">
+    <h1 id="title">Ne plus recevoir de relance ?</h1>
+    <p id="text">Le salon ne vous écrira plus pour vous proposer un nouveau rendez-vous. Vous recevrez toujours les confirmations et rappels des rendez-vous que vous prenez.</p>
+    <button id="stop">Ne plus recevoir ces messages</button>
+  </main>
+  <script>
+    const btn = document.getElementById('stop');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      let ok = false, invalid = false;
+      try {
+        const res = await fetch('/api/winback' + location.pathname, { method: 'POST' });
+        ok = res.ok;
+        invalid = res.status === 404;
+      } catch (e) { /* message ci-dessous */ }
+      document.getElementById('title').textContent = ok ? 'C\'est noté' : invalid ? 'Lien invalide' : 'Ça n\'a pas marché';
+      document.getElementById('text').textContent = ok ? 'Vous ne recevrez plus de relance de ce salon.'
+        : invalid ? 'Ouvrez de nouveau le lien depuis l\'e-mail, ou répondez-y pour prévenir le salon.' : 'Vérifiez votre connexion et réessayez.';
+      if (ok || invalid) btn.remove(); else btn.disabled = false;
+    });
+  </script>
+</body>
+</html>

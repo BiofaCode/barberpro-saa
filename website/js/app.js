@@ -24,6 +24,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (data.success) {
         SALON_DATA = data.data;
         applySalonBranding(SALON_DATA);
+        if (SALON_DATA.winback) {
+          document.getElementById('bmPrivacyText').textContent = 'Vos coordonnées servent à confirmer et rappeler ce rendez-vous, et à vous en proposer un nouveau par e-mail si vous ne revenez pas pendant un moment (vous pouvez refuser à tout moment).';
+        }
       }
     } catch (e) { console.warn('Could not load salon data:', e); }
   }
