@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
@@ -149,7 +148,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
   Widget _buildPeriodSelector() {
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: AppTheme.bgSurface, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: AppTheme.bgSurface, borderRadius: BorderRadius.circular(AppTheme.radius)),
       child: Row(
         children: _periods.entries.map((e) {
           final selected = e.key == _period;
@@ -165,15 +164,14 @@ class _RevenueScreenState extends State<RevenueScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
                   color: selected ? AppTheme.bgCard : Colors.transparent,
-                  borderRadius: BorderRadius.circular(9),
-                  boxShadow: selected ? AppTheme.shadowSm : null,
+                  borderRadius: BorderRadius.circular(7),
                 ),
                 alignment: Alignment.center,
                 child: Text(e.value,
-                    style: GoogleFonts.dmSans(
+                    style: AppTheme.body(
                       fontSize: 13,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? AppTheme.primary : AppTheme.textSecondary,
+                      color: selected ? AppTheme.textPrimary : AppTheme.textSecondary,
                     )),
               ),
             ),
@@ -190,16 +188,16 @@ class _RevenueScreenState extends State<RevenueScreen> {
         Expanded(
           child: InkWell(
             onTap: _pickDate,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppTheme.radius),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.calendar_month_rounded, size: 16, color: AppTheme.primary),
+                const Icon(Icons.calendar_month_rounded, size: 16, color: AppTheme.textMuted),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(_periodTitle(),
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                      style: AppTheme.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                 ),
               ]),
             ),
@@ -212,12 +210,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
 
   Widget _card({required Widget child}) => Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.border),
-          boxShadow: AppTheme.shadowSm,
-        ),
+        decoration: AppTheme.panel,
         child: child,
       );
 
@@ -234,26 +227,26 @@ class _RevenueScreenState extends State<RevenueScreen> {
       trend = '${pct >= 0 ? '+' : ''}$pct % par rapport à $_previousLabel (${_chf(prev)})';
       trendColor = pct >= 0 ? AppTheme.success : AppTheme.error;
     }
-    final small = GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted);
+    final small = AppTheme.body(fontSize: 12, color: AppTheme.textMuted);
     return _card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Chiffre d\'affaires', style: small),
         const SizedBox(height: 6),
         Text(_chf(total),
-            style: GoogleFonts.bricolageGrotesque(fontSize: 30, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
+            style: AppTheme.display(fontSize: 30, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
         if (trend != null) ...[
           const SizedBox(height: 4),
-          Text(trend, style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600, color: trendColor)),
+          Text(trend, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600, color: trendColor)),
         ],
         const SizedBox(height: 14),
         Row(children: [
-          _miniStat('Réalisé', _chf(realized), AppTheme.success),
-          _miniStat('Prévu', _chf(expected), AppTheme.warning),
+          _miniStat('Réalisé', _chf(realized)),
+          _miniStat('Prévu', _chf(expected)),
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          _miniStat('Rendez-vous', '${d['bookings'] ?? 0}', AppTheme.primary),
-          _miniStat('Ticket moyen', _chf(d['averageTicket'] as num?), Colors.blueAccent),
+          _miniStat('Rendez-vous', '${d['bookings'] ?? 0}'),
+          _miniStat('Ticket moyen', _chf(d['averageTicket'] as num?)),
         ]),
         if (expected > 0) ...[
           const SizedBox(height: 10),
@@ -263,16 +256,11 @@ class _RevenueScreenState extends State<RevenueScreen> {
     );
   }
 
-  Widget _miniStat(String label, String value, Color color) => Expanded(
-        child: Row(children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: GoogleFonts.dmSans(fontSize: 11, color: AppTheme.textMuted)),
-              Text(value, style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
-            ]),
-          ),
+  Widget _miniStat(String label, String value) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: AppTheme.body(fontSize: 13, color: AppTheme.textMuted)),
+          const SizedBox(height: 2),
+          Text(value, style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
         ]),
       );
 
@@ -283,7 +271,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
     final dense = buckets.length > 12; // mois : 28-31 barres → libellés allégés
     return _card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Détail', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+        Text('Détail', style: AppTheme.body(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
         const SizedBox(height: 12),
         SizedBox(
           height: 150,
@@ -304,14 +292,14 @@ class _RevenueScreenState extends State<RevenueScreen> {
                     if (!dense && rev > 0)
                       FittedBox(
                         child: Text('${rev.round()}',
-                            style: GoogleFonts.dmSans(fontSize: 9, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
+                            style: AppTheme.body(fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
                       ),
                     Container(
                       height: h.toDouble().clamp(rev > 0 ? 3.0 : 0.0, 110.0),
                       margin: EdgeInsets.symmetric(horizontal: dense ? 1 : 3, vertical: 3),
                       decoration: BoxDecoration(
                         color: future ? AppTheme.primary.withAlpha(90) : AppTheme.primary,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
                       ),
                     ),
                     SizedBox(
@@ -319,7 +307,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
                       child: showLabel
                           ? FittedBox(
                               child: Text('${b['label']}',
-                                  style: GoogleFonts.dmSans(fontSize: 9, color: AppTheme.textMuted)),
+                                  style: AppTheme.body(fontSize: 10, color: AppTheme.textMuted)),
                             )
                           : null,
                     ),
@@ -331,7 +319,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
         ),
         const SizedBox(height: 6),
         Text('Barres claires = prévu · touchez une barre pour le détail',
-            style: GoogleFonts.dmSans(fontSize: 11, color: AppTheme.textMuted)),
+            style: AppTheme.body(fontSize: 11, color: AppTheme.textMuted)),
       ]),
     );
   }
@@ -340,7 +328,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
     final total = (_data!['revenue'] ?? 0) as num;
     return _card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+        Text(title, style: AppTheme.body(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
         const SizedBox(height: 10),
         ...items.take(8).map((raw) {
           final it = raw as Map;
@@ -353,10 +341,10 @@ class _RevenueScreenState extends State<RevenueScreen> {
                 Expanded(
                   child: Text('${it['name']}',
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                      style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                 ),
                 Text('${it['bookings']} RDV · ${_chf(rev)}',
-                    style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textSecondary)),
+                    style: AppTheme.body(fontSize: 12, color: AppTheme.textSecondary)),
               ]),
               const SizedBox(height: 4),
               ClipRRect(
@@ -381,7 +369,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
           const Icon(Icons.wifi_off_rounded, size: 40, color: AppTheme.textMuted),
           const SizedBox(height: 12),
           Text('Impossible de charger le chiffre d\'affaires.',
-              textAlign: TextAlign.center, style: GoogleFonts.dmSans(color: AppTheme.textSecondary)),
+              textAlign: TextAlign.center, style: AppTheme.body(color: AppTheme.textSecondary)),
           const SizedBox(height: 12),
           ElevatedButton(onPressed: _load, child: const Text('Réessayer')),
         ]),

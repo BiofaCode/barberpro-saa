@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
@@ -124,7 +123,7 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
         int m(TimeOfDay t) => t.hour * 60 + t.minute;
         final valid = m(close) > m(open) &&
@@ -139,14 +138,14 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
                   decoration: BoxDecoration(
                     color: AppTheme.bgSurface,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.primary.withAlpha(40)),
+                    borderRadius: BorderRadius.circular(AppTheme.radius),
+                    border: Border.all(color: AppTheme.border),
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(label, style: GoogleFonts.dmSans(fontSize: 11, color: AppTheme.textMuted)),
+                    Text(label, style: AppTheme.body(fontSize: 11, color: AppTheme.textMuted)),
                     const SizedBox(height: 2),
                     Text(_hm(t),
-                        style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.primary)),
+                        style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                   ]),
                 ),
               ),
@@ -155,14 +154,14 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
           padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Ouvrir le ${_prettyDate(date)}',
-                style: GoogleFonts.bricolageGrotesque(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                style: AppTheme.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
             const SizedBox(height: 4),
             Text('Seule cette date est ouverte. Vos horaires de la semaine ne changent pas.',
-                style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textSecondary)),
+                style: AppTheme.body(fontSize: 13, color: AppTheme.textSecondary)),
             if (_isClosedOn(date)) ...[
               const SizedBox(height: 8),
               Text('Attention : cette date est dans vos congés. Le salon reste fermé tant que le congé existe.',
-                  style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.error)),
+                  style: AppTheme.body(fontSize: 13, color: AppTheme.error)),
             ],
             const SizedBox(height: 16),
             Row(children: [
@@ -172,12 +171,10 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
             ]),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text('Pause', style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textPrimary)),
+              Text('Pause', style: AppTheme.body(fontSize: 14, color: AppTheme.textPrimary)),
               Switch(
                 value: hasBreak,
                 onChanged: (v) => setSheet(() => hasBreak = v),
-                activeThumbColor: Colors.white,
-                activeTrackColor: AppTheme.primary,
               ),
             ]),
             if (hasBreak)
@@ -194,7 +191,7 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
             if (!valid) ...[
               const SizedBox(height: 8),
               Text('La fermeture doit être après l\'ouverture, et la pause comprise dans les horaires.',
-                  style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.error)),
+                  style: AppTheme.body(fontSize: 12, color: AppTheme.error)),
             ],
             const SizedBox(height: 16),
             SizedBox(
@@ -203,7 +200,7 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
                 onPressed: valid ? () => Navigator.pop(ctx, true) : null,
                 style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.primary, padding: const EdgeInsets.symmetric(vertical: 14)),
-                child: Text('Ouvrir ce jour', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
+                child: Text('Ouvrir ce jour', style: AppTheme.body(fontWeight: FontWeight.w600)),
               ),
             ),
           ]),
@@ -222,7 +219,7 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
       if (hasBreak) 'breakEnd': _hm(brEnd),
     };
     final list = [..._openDates.where((o) => o['date'] != date), entry];
-    await _save({'openDates': list}, '✓ ${_prettyDate(date)} ouvert exceptionnellement');
+    await _save({'openDates': list}, '${_prettyDate(date)} ouvert exceptionnellement');
   }
 
   Future<void> _removeOpenDate(Map<String, dynamic> od) async {
@@ -258,7 +255,7 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
       ..._closedDates,
       {'start': _ymd(range.start), 'end': _ymd(range.end), 'reason': reason},
     ]..sort((a, b) => '${a['start']}'.compareTo('${b['start']}'));
-    await _save({'closedDates': list}, '✓ Fermeture ajoutée');
+    await _save({'closedDates': list}, 'Fermeture ajoutée');
   }
 
   Future<void> _removeClosed(int idx) async {
@@ -270,11 +267,7 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
   Widget _card({required Widget child}) => Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.border),
-        ),
+        decoration: AppTheme.panel,
         child: child,
       );
 
@@ -284,19 +277,19 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title,
-                  style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
-              Text(subtitle, style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                  style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+              Text(subtitle, style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
             ]),
           ),
           IconButton(
-            icon: Icon(Icons.add_circle_outline, color: AppTheme.primary),
+            icon: Icon(Icons.add_circle_outline, color: AppTheme.primaryText),
             onPressed: _saving ? null : onAdd,
           ),
         ]),
       );
 
   Widget _empty(String text) => _card(
-        child: Text(text, style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
+        child: Text(text, style: AppTheme.body(fontSize: 13, color: AppTheme.textMuted)),
       );
 
   @override
@@ -312,12 +305,12 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 12, bottom: 8),
             child: Text('Réservation en ligne',
-                style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
           ),
           _card(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Les clients peuvent réserver jusqu\'à',
-                  style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textSecondary)),
+                  style: AppTheme.body(fontSize: 13, color: AppTheme.textSecondary)),
               DropdownButton<int>(
                 value: _maxAdvance,
                 isExpanded: true,
@@ -326,7 +319,7 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
                     .map((o) => DropdownMenuItem<int>(
                           value: o.key,
                           child: Text(o.value,
-                              style: GoogleFonts.dmSans(fontSize: 15, color: AppTheme.textPrimary)),
+                              style: AppTheme.body(fontSize: 15, color: AppTheme.textPrimary)),
                         ))
                     .toList(),
                 onChanged: _saving
@@ -334,12 +327,12 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
                     : (v) {
                         if (v == null || v == _maxAdvance) return;
                         final label = kMaxAdvanceOptions.firstWhere((o) => o.key == v).value;
-                        _save({'bookingSettings': {'maxAdvanceDays': v}}, '✓ Réservation : ${label.toLowerCase()}');
+                        _save({'bookingSettings': {'maxAdvanceDays': v}}, 'Réservation : ${label.toLowerCase()}');
                       },
               ),
               Text(
                   'Ex. 2 mois : personne ne peut réserver dans 3 mois. Vous pouvez toujours ajouter un rendez-vous plus loin vous-même.',
-                  style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                  style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
             ]),
           ),
 
@@ -354,12 +347,12 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(_prettyDate('${od['date']}'),
-                        style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                        style: AppTheme.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                     Text(
                       '${od['openTime']} - ${od['closeTime']}'
                       '${od['breakStart'] is String ? ' · pause ${od['breakStart']}-${od['breakEnd']}' : ''}'
                       '${'${od['reason'] ?? ''}'.isNotEmpty ? ' · ${od['reason']}' : ''}',
-                      style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textSecondary),
+                      style: AppTheme.body(fontSize: 12, color: AppTheme.textSecondary),
                     ),
                   ]),
                 ),
@@ -386,13 +379,13 @@ class _SpecialDaysScreenState extends State<SpecialDaysScreen> {
                         _closedDates[i]['start'] == (_closedDates[i]['end'] ?? _closedDates[i]['start'])
                             ? _prettyDate('${_closedDates[i]['start']}')
                             : '${_prettyDate('${_closedDates[i]['start']}', weekday: false)} → ${_prettyDate('${_closedDates[i]['end']}', weekday: false)}',
-                        style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                        style: AppTheme.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
                       ),
                       Text(
                         '${_closedDates[i]['reason'] ?? ''}'.isNotEmpty
                             ? '${_closedDates[i]['reason']}'
                             : 'Fermeture exceptionnelle',
-                        style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textSecondary),
+                        style: AppTheme.body(fontSize: 12, color: AppTheme.textSecondary),
                       ),
                     ]),
                   ),

@@ -3,7 +3,6 @@ import 'dart:io' show Platform;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import '../models/booking_model.dart';
 import '../screens/booking_detail_screen.dart';
@@ -133,15 +132,15 @@ class PushService {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title,
-              style: GoogleFonts.dmSans(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+              style: AppTheme.body(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
             if (body.isNotEmpty)
               Text(body,
-                style: GoogleFonts.dmSans(color: Colors.white.withAlpha(220), fontSize: 13)),
+                style: AppTheme.body(color: Colors.white.withAlpha(220), fontSize: 13)),
           ],
         ),
-        backgroundColor: AppTheme.primary,
+        backgroundColor: AppTheme.textPrimary,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
         margin: const EdgeInsets.all(16),
         duration: const Duration(seconds: 5),
       ),
@@ -194,11 +193,11 @@ class PushService {
             SnackBar(
               content: Text(
                 'Impossible d\'ouvrir le rendez-vous (connexion ?)',
-                style: GoogleFonts.dmSans(color: Colors.white, fontWeight: FontWeight.w500),
+                style: AppTheme.body(color: Colors.white, fontWeight: FontWeight.w500),
               ),
               backgroundColor: AppTheme.error,
               behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
               margin: const EdgeInsets.all(16),
             ),
           );

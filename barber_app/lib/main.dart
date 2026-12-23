@@ -23,6 +23,7 @@ void main() async {
       .then((_) => PushService.init())
       .catchError((e) { debugPrint('Firebase init skipped: $e'); });
 
+  await AppTheme.loadFonts();
   await initializeDateFormatting('fr_FR', null);
   Intl.defaultLocale = 'fr_FR';
   SystemChrome.setSystemUIOverlayStyle(

@@ -1,10 +1,11 @@
-﻿import 'dart:io';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
+import '../widgets/initials_avatar.dart';
 import '../services/api_service.dart';
 import 'login_screen.dart';
 import 'admin_salons_screen.dart';
@@ -89,18 +90,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Supprimer votre compte ?', style: GoogleFonts.dmSans(color: AppTheme.textPrimary, fontWeight: FontWeight.w600)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
+        title: Text('Supprimer votre compte ?', style: AppTheme.body(color: AppTheme.textPrimary, fontWeight: FontWeight.w600)),
         content: Text(
           'Votre demande sera traitée sous 30 jours et vous recevrez une confirmation par e-mail. '
           'Pour un compte propriétaire, le salon, ses rendez-vous et ses clients seront supprimés '
           'et l\'abonnement résilié. Vous serez déconnecté.',
-          style: GoogleFonts.dmSans(color: AppTheme.textSecondary),
+          style: AppTheme.body(color: AppTheme.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
-            child: Text('Annuler', style: GoogleFonts.dmSans(color: AppTheme.textMuted)),
+            child: Text('Annuler', style: AppTheme.body(color: AppTheme.textMuted)),
           ),
           TextButton(
             onPressed: () async {
@@ -123,7 +124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               messenger.showSnackBar(const SnackBar(
                   content: Text('Demande de suppression envoyée. Confirmation par e-mail.')));
             },
-            child: Text('Supprimer', style: GoogleFonts.dmSans(color: AppTheme.error, fontWeight: FontWeight.w600)),
+            child: Text('Supprimer', style: AppTheme.body(color: AppTheme.error, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -135,13 +136,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Se déconnecter ?', style: GoogleFonts.dmSans(color: AppTheme.textPrimary, fontWeight: FontWeight.w600)),
-        content: Text('Voulez-vous vraiment vous déconnecter ?', style: GoogleFonts.dmSans(color: AppTheme.textSecondary)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
+        title: Text('Se déconnecter ?', style: AppTheme.body(color: AppTheme.textPrimary, fontWeight: FontWeight.w600)),
+        content: Text('Voulez-vous vraiment vous déconnecter ?', style: AppTheme.body(color: AppTheme.textSecondary)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Annuler', style: GoogleFonts.dmSans(color: AppTheme.textMuted)),
+            child: Text('Annuler', style: AppTheme.body(color: AppTheme.textMuted)),
           ),
           TextButton(
             onPressed: () async {
@@ -161,7 +162,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 (_) => false,
               );
             },
-            child: Text('Déconnexion', style: GoogleFonts.dmSans(color: AppTheme.error, fontWeight: FontWeight.w600)),
+            child: Text('Déconnexion', style: AppTheme.body(color: AppTheme.error, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -180,7 +181,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 20, right: 20, top: 20),
@@ -191,7 +192,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               // drag handle
               Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppTheme.textMuted.withAlpha(80), borderRadius: BorderRadius.circular(2)))),
               const SizedBox(height: 16),
-              Text('Informations du salon', style: GoogleFonts.bricolageGrotesque(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+              Text('Informations du salon', style: AppTheme.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
               const SizedBox(height: 20),
               _buildTextField(nameCtrl, 'Nom du salon', Icons.storefront_rounded),
               const SizedBox(height: 12),
@@ -215,13 +216,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (ok) {
                       _loadSalonData();
-                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Informations mises à jour')));
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Informations mises à jour')));
                     } else {
                       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Erreur lors de la sauvegarde')));
                     }
                   },
                   style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, padding: const EdgeInsets.symmetric(vertical: 16)),
-                  child: saving ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : Text('Sauvegarder', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
+                  child: saving ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text('Sauvegarder', style: AppTheme.body(fontWeight: FontWeight.w600)),
                 ),
               ),
               const SizedBox(height: 24),
@@ -253,7 +254,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           bool saving = false;
@@ -273,7 +274,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Horaires d\'ouverture', style: GoogleFonts.bricolageGrotesque(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                          Text('Horaires d\'ouverture', style: AppTheme.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                           ElevatedButton(
                             onPressed: saving ? null : () async {
                               setModalState(() => saving = true);
@@ -290,11 +291,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               if (ctx.mounted) Navigator.pop(ctx);
                               if (ok) {
                                 _loadSalonData();
-                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Horaires mis à jour')));
+                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Horaires mis à jour')));
                               }
                             },
                             style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
-                            child: saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : Text('Sauvegarder', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600)),
+                            child: saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Text('Sauvegarder', style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600)),
                           ),
                         ],
                       ),
@@ -311,18 +312,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        decoration: BoxDecoration(color: AppTheme.bgDark, borderRadius: BorderRadius.circular(12)),
+                        decoration: AppTheme.panel,
                         child: Column(
                           children: [
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(day[0].toUpperCase() + day.substring(1), style: GoogleFonts.dmSans(color: AppTheme.textPrimary, fontWeight: FontWeight.w600)),
+                                Text(day[0].toUpperCase() + day.substring(1), style: AppTheme.body(color: AppTheme.textPrimary, fontWeight: FontWeight.w600)),
                                 Switch(
                                   value: h['open'] as bool,
                                   onChanged: (v) => setModalState(() => h['open'] = v),
-                                  activeThumbColor: Colors.white,
-                                  activeTrackColor: AppTheme.primary,
                                 ),
                               ],
                             ),
@@ -339,7 +338,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text('Pause (midi)', style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textSecondary)),
+                                  Text('Pause (midi)', style: AppTheme.body(fontSize: 13, color: AppTheme.textSecondary)),
                                   Switch(
                                     value: h['breakStart'] is String,
                                     onChanged: (v) => setModalState(() {
@@ -351,8 +350,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         h['breakEnd'] = null;
                                       }
                                     }),
-                                    activeThumbColor: Colors.white,
-                                    activeTrackColor: AppTheme.primary,
                                   ),
                                 ],
                               ),
@@ -399,8 +396,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           Text(
                             'Mon Salon',
-                            style: GoogleFonts.bricolageGrotesque(
-                              fontSize: 28,
+                            style: AppTheme.display(
+                              fontSize: 26,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.textPrimary,
                             ),
@@ -408,11 +405,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           GestureDetector(
                             onTap: _logout,
                             child: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: AppTheme.error.withAlpha(20),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
+                              padding: const EdgeInsets.all(9),
+                              decoration: AppTheme.panel,
                               child: const Icon(Icons.logout_rounded, color: AppTheme.error, size: 20),
                             ),
                           ),
@@ -428,9 +422,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Informations du salon', style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                          Text('Informations du salon', style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                           IconButton(
-                            icon: Icon(Icons.edit_rounded, color: AppTheme.primary, size: 20),
+                            icon: Icon(Icons.edit_rounded, color: AppTheme.primaryText, size: 20),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             onPressed: _editSalonInfo,
@@ -438,10 +432,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      _buildInfoTile(Icons.store_rounded, 'Nom', _salon?['name'] ?? '—'),
-                      _buildInfoTile(Icons.location_on_rounded, 'Adresse', _salon?['address'] ?? '—'),
-                      _buildInfoTile(Icons.phone_rounded, 'Téléphone', _salon?['phone'] ?? '—'),
-                      _buildInfoTile(Icons.email_rounded, 'Email', _salon?['email'] ?? '—'),
+                      Container(
+                        decoration: AppTheme.panel,
+                        child: Column(children: [
+                          _buildInfoTile(Icons.store_rounded, 'Nom', _salon?['name'] ?? '—'),
+                          const Divider(height: 1),
+                          _buildInfoTile(Icons.location_on_rounded, 'Adresse', _salon?['address'] ?? '—'),
+                          const Divider(height: 1),
+                          _buildInfoTile(Icons.phone_rounded, 'Téléphone', _salon?['phone'] ?? '—'),
+                          const Divider(height: 1),
+                          _buildInfoTile(Icons.email_rounded, 'Email', _salon?['email'] ?? '—'),
+                        ]),
+                      ),
                       const SizedBox(height: 24),
 
                       // Website link
@@ -528,10 +530,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           Text(
                             'Galerie Photos',
-                            style: GoogleFonts.bricolageGrotesque(fontSize: 20, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
+                            style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
                           ),
                           IconButton(
-                            icon: Icon(Icons.add_photo_alternate_outlined, color: AppTheme.primary),
+                            icon: Icon(Icons.add_photo_alternate_outlined, color: AppTheme.primaryText),
                             onPressed: _pickAndUploadPhoto,
                           ),
                         ],
@@ -546,10 +548,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           Text(
                             'Avis & Témoignages',
-                            style: GoogleFonts.bricolageGrotesque(fontSize: 20, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
+                            style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
                           ),
                           IconButton(
-                            icon: Icon(Icons.add_circle_outline, color: AppTheme.primary),
+                            icon: Icon(Icons.add_circle_outline, color: AppTheme.primaryText),
                             onPressed: () => _showTestimonialSheet(null),
                           ),
                         ],
@@ -562,9 +564,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Horaires d\'ouverture', style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                          Text('Horaires d\'ouverture', style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                           IconButton(
-                            icon: Icon(Icons.edit_rounded, color: AppTheme.primary, size: 20),
+                            icon: Icon(Icons.edit_rounded, color: AppTheme.primaryText, size: 20),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             onPressed: _editHours,
@@ -597,7 +599,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: TextButton(
                           onPressed: _requestAccountDeletion,
                           child: Text('Supprimer mon compte',
-                              style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.error)),
+                              style: AppTheme.body(fontSize: 13, color: AppTheme.error)),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -607,7 +609,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: Text(
                           'Kreno v1.0.0\nPlateforme SaaS pour professionnels',
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted, height: 1.6),
+                          style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted, height: 1.6),
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -626,44 +628,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final reviews = _salon?['reviewCount'] ?? 0;
 
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppTheme.primary.withAlpha(31), AppTheme.primary.withAlpha(8)],
-          begin: Alignment.topLeft, end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.primary.withAlpha(51)),
-      ),
+      padding: const EdgeInsets.all(16),
+      decoration: AppTheme.panel,
       child: Row(
         children: [
-          Container(
-            width: 64, height: 64,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [AppTheme.primary, AppTheme.primaryDark]),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Center(
-              child: Text(
-                ownerName.isNotEmpty ? ownerName[0].toUpperCase() : '?',
-                style: GoogleFonts.dmSans(fontSize: 26, fontWeight: FontWeight.w700, color: AppTheme.bgDark),
-              ),
-            ),
-          ),
+          InitialsAvatar(ownerName.toString(), size: 56),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(ownerName, style: GoogleFonts.bricolageGrotesque(fontSize: 20, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                Text(ownerName, style: AppTheme.display(fontSize: 20, color: AppTheme.textPrimary)),
                 const SizedBox(height: 4),
-                Text(salonName, style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textSecondary)),
+                Text(salonName, style: AppTheme.body(fontSize: 14, color: AppTheme.textSecondary)),
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(Icons.star_rounded, color: AppTheme.warning, size: 16),
+                    const Icon(Icons.star_rounded, color: AppTheme.star, size: 16),
                     const SizedBox(width: 4),
-                    Text('$rating ($reviews avis)', style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.primary, fontWeight: FontWeight.w500)),
+                    Text('$rating ($reviews avis)', style: AppTheme.body(fontSize: 13, color: AppTheme.textSecondary)),
                   ],
                 ),
               ],
@@ -686,21 +669,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.primary.withAlpha(31)),
-        ),
+        decoration: AppTheme.panel,
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppTheme.primary.withAlpha(26),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(Icons.language_rounded, color: AppTheme.primary, size: 22),
-            ),
+            Icon(Icons.language_rounded, color: AppTheme.textSecondary, size: 22),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -708,20 +680,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   Text(
                     '/s/$slug',
-                    style: GoogleFonts.dmSans(
+                    style: AppTheme.body(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.primary,
+                      color: AppTheme.primaryText,
                       decoration: TextDecoration.underline,
-                      decorationColor: AppTheme.primary,
+                      decorationColor: AppTheme.primaryText,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text('Site de réservation de vos clients', style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                  Text('Site de réservation de vos clients', style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
                 ],
               ),
             ),
-            Icon(Icons.launch_rounded, color: AppTheme.primary, size: 18),
+            const Icon(Icons.launch_rounded, color: AppTheme.textMuted, size: 18),
           ],
         ),
       ),
@@ -732,16 +704,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withAlpha(10)),
-      ),
+      decoration: AppTheme.panel,
       child: Column(
         children: [
-          Text(title, style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
+          Text(title, style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted)),
           const SizedBox(height: 4),
-          Text(subtitle, style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+          Text(subtitle, style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
         ],
       ),
     );
@@ -752,29 +720,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.primary.withAlpha(31)),
-        ),
+        decoration: AppTheme.panel,
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppTheme.primary.withAlpha(26),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: AppTheme.primary, size: 22),
-            ),
+            Icon(icon, color: AppTheme.textSecondary, size: 22),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: GoogleFonts.bricolageGrotesque(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                  Text(title, style: AppTheme.display(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
+                  Text(subtitle, style: AppTheme.body(fontSize: 13, color: AppTheme.textMuted)),
                 ],
               ),
             ),
@@ -786,28 +743,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildSectionTitle(String title) {
-    return Text(title, style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary));
+    return Text(title, style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary));
   }
 
   Widget _buildInfoTile(IconData icon, String label, String value) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard, borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withAlpha(10)),
-      ),
       child: Row(
         children: [
-          Icon(icon, color: AppTheme.primary, size: 20),
+          Icon(icon, color: AppTheme.textMuted, size: 20),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                Text(label, style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
                 const SizedBox(height: 2),
-                Text(value, style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textPrimary, fontWeight: FontWeight.w500)),
+                Text(value, style: AppTheme.body(fontSize: 14, color: AppTheme.textPrimary, fontWeight: FontWeight.w500)),
               ],
             ),
           ),
@@ -839,20 +791,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppTheme.bgCard, borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withAlpha(10)),
-        ),
+        decoration: AppTheme.panel,
         child: Row(
           children: [
-            Icon(Icons.event_note_rounded, color: AppTheme.primary, size: 20),
+            const Icon(Icons.event_note_rounded, color: AppTheme.textMuted, size: 20),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Jours spéciaux & réservation', style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
-                  Text(subtitle, style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                  Text('Jours spéciaux & réservation', style: AppTheme.body(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
+                  Text(subtitle, style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
                 ],
               ),
             ),
@@ -869,10 +818,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard, borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withAlpha(10)),
-      ),
+      decoration: AppTheme.panel,
       child: Column(
         children: days.entries.map((entry) {
           final h = hours[entry.key];
@@ -893,8 +839,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(entry.value, style: GoogleFonts.dmSans(fontSize: 14, color: isClosed ? AppTheme.textMuted : AppTheme.textPrimary)),
-                Text(timeStr, style: GoogleFonts.dmSans(fontSize: 14, color: isClosed ? AppTheme.error : AppTheme.primary, fontWeight: FontWeight.w500)),
+                Text(entry.value, style: AppTheme.body(fontSize: 14, color: isClosed ? AppTheme.textMuted : AppTheme.textPrimary)),
+                Text(timeStr, style: AppTheme.body(fontSize: 14, color: isClosed ? AppTheme.textMuted : AppTheme.textPrimary, fontWeight: FontWeight.w500)),
               ],
             ),
           );
@@ -907,27 +853,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard, borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withAlpha(10)),
-      ),
+      decoration: AppTheme.panel,
       child: Row(
         children: [
-          Icon(icon, color: AppTheme.primary, size: 20),
+          Icon(icon, color: AppTheme.textMuted, size: 20),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
-                Text(subtitle, style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                Text(title, style: AppTheme.body(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
+                Text(subtitle, style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
               ],
             ),
           ),
           Switch(
             value: value, onChanged: onChanged,
-            activeThumbColor: AppTheme.primary,
-            activeTrackColor: AppTheme.primary.withAlpha(77),
           ),
         ],
       ),
@@ -944,32 +885,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withAlpha(10)),
-      ),
+      decoration: AppTheme.panel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Plan professionnel', style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppTheme.success.withAlpha(26),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(status.toString().toUpperCase(), style: GoogleFonts.dmSans(fontSize: 11, color: AppTheme.success, fontWeight: FontWeight.w600)),
-              ),
+              Text('Plan professionnel', style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted)),
+              Text(status == 'active' ? 'Actif' : status.toString(),
+                  style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.success)),
             ],
           ),
           const SizedBox(height: 12),
           Text(
             'Pack ${plan.toString().toUpperCase()}',
-            style: GoogleFonts.bricolageGrotesque(fontSize: 20, fontWeight: FontWeight.w700, color: AppTheme.primary),
+            style: AppTheme.display(fontSize: 20, color: AppTheme.textPrimary),
           ),
         ],
       ),
@@ -987,37 +918,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ? AppTheme.error
         : credits < 20
             ? AppTheme.warning
-            : AppTheme.success;
+            : AppTheme.textPrimary;
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withAlpha(10)),
-      ),
+      decoration: AppTheme.panel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!configured) ...[
             Text('Envoi SMS bientôt disponible',
-                style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
+                style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted)),
           ] else ...[
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('Crédits disponibles',
-                    style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: creditColor.withAlpha(26),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text('$credits SMS',
-                      style: GoogleFonts.dmSans(
-                          fontSize: 14, fontWeight: FontWeight.w700, color: creditColor)),
-                ),
+                    style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted)),
+                Text('$credits SMS',
+                    style: AppTheme.body(fontSize: 15, fontWeight: FontWeight.w700, color: creditColor)),
               ],
             ),
             const SizedBox(height: 6),
@@ -1027,7 +946,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   : plan == 'premium'
                       ? 'Inclus dans votre plan : 400 SMS par mois.'
                       : 'Inclus dans votre plan : 200 SMS par mois.',
-              style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
+              style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted),
             ),
             const SizedBox(height: 14),
             _buildSmsToggle(
@@ -1052,13 +971,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         Expanded(
           child: Text(label,
-              style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textPrimary)),
+              style: AppTheme.body(fontSize: 13, color: AppTheme.textPrimary)),
         ),
         Switch(
           value: value,
           onChanged: onChanged,
-          activeThumbColor: AppTheme.primary,
-          activeTrackColor: AppTheme.primary.withAlpha(77),
         ),
       ],
     );
@@ -1096,31 +1013,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (preview?['replyTo'] != null) 'Réponses vers : ${preview!['replyTo']}',
         google.isEmpty
             ? 'Bouton « Laisser un avis » : page d\'avis Kreno (aucun lien Google)'
-            : 'Bouton « Laisser un avis » : avis Google ✓',
+            : 'Bouton « Laisser un avis » : avis Google',
       ],
     ];
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withAlpha(10)),
-      ),
+      decoration: AppTheme.panel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Envoyé environ 2 h après chaque rendez-vous pour demander un avis.',
-              style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+              style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
           const SizedBox(height: 10),
           for (final l in lines)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Text(l, style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textPrimary)),
+              child: Text(l, style: AppTheme.body(fontSize: 13, color: AppTheme.textPrimary)),
             ),
           if (_isEmployee) ...[
             const SizedBox(height: 6),
             Text('Seul le propriétaire peut modifier ce réglage.',
-                style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
           ] else if (e != null) ...[
             const SizedBox(height: 6),
             Align(
@@ -1128,8 +1041,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: TextButton.icon(
                 key: const Key('reviewEmailEdit'),
                 onPressed: _editReviewEmailSettings,
-                icon: Icon(Icons.tune_rounded, size: 18, color: AppTheme.primary),
-                label: Text('Modifier / envoyer un test', style: GoogleFonts.dmSans(color: AppTheme.primary, fontWeight: FontWeight.w600)),
+                icon: Icon(Icons.tune_rounded, size: 18, color: AppTheme.primaryText),
+                label: Text('Modifier / envoyer un test', style: AppTheme.body(color: AppTheme.primaryText, fontWeight: FontWeight.w600)),
               ),
             ),
           ],
@@ -1169,7 +1082,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 20, right: 20, top: 20),
@@ -1180,19 +1093,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppTheme.textMuted.withAlpha(80), borderRadius: BorderRadius.circular(2)))),
                 const SizedBox(height: 16),
-                Text('E-mail après la prestation', style: GoogleFonts.bricolageGrotesque(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                Text('E-mail après la prestation', style: AppTheme.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                 const SizedBox(height: 16),
                 _buildTextField(senderCtrl, 'Nom de l\'expéditeur${salonName.isEmpty ? '' : ' (ex. $salonName)'}', Icons.badge_outlined),
                 const SizedBox(height: 12),
                 _buildTextField(replyCtrl, 'E-mail du salon pour les réponses', Icons.alternate_email_rounded, keyboardType: TextInputType.emailAddress),
                 const SizedBox(height: 4),
                 Text('Vide = l\'e-mail du salon (${salonEmail.isEmpty ? 'non renseigné' : salonEmail}).',
-                    style: GoogleFonts.dmSans(fontSize: 11, color: AppTheme.textMuted)),
+                    style: AppTheme.body(fontSize: 11, color: AppTheme.textMuted)),
                 const SizedBox(height: 12),
                 _buildTextField(googleCtrl, 'Lien pour laisser un avis Google', Icons.star_rounded, keyboardType: TextInputType.url),
                 const SizedBox(height: 4),
                 Text('Où le trouver : sur Google, connecté au compte qui gère la fiche du salon, cherchez le salon → « Demander des avis » → copiez le lien (g.page/r/…/review). Vide = page d\'avis Kreno.',
-                    style: GoogleFonts.dmSans(fontSize: 11, color: AppTheme.textMuted)),
+                    style: AppTheme.body(fontSize: 11, color: AppTheme.textMuted)),
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
@@ -1200,13 +1113,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onPressed: busy ? null : () async {
                       if (await save(ctx, setModalState) && ctx.mounted) {
                         Navigator.pop(ctx);
-                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Réglages enregistrés')));
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Réglages enregistrés')));
                       }
                     },
                     style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, padding: const EdgeInsets.symmetric(vertical: 16)),
                     child: busy
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : Text('Enregistrer', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text('Enregistrer', style: AppTheme.body(fontWeight: FontWeight.w600)),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -1220,11 +1133,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       if (!mounted) return;
                       if (ctx.mounted) setModalState(() => busy = false);
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(error ?? 'E-mail de test envoyé à $to ✓'),
+                        content: Text(error ?? 'E-mail de test envoyé à $to'),
                       ));
                     },
-                    icon: Icon(Icons.send_rounded, size: 18, color: AppTheme.primary),
-                    label: Text('Envoyer un e-mail de test', style: GoogleFonts.dmSans(color: AppTheme.primary, fontWeight: FontWeight.w600)),
+                    icon: Icon(Icons.send_rounded, size: 18, color: AppTheme.primaryText),
+                    label: Text('Envoyer un e-mail de test', style: AppTheme.body(color: AppTheme.primaryText, fontWeight: FontWeight.w600)),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       side: BorderSide(color: AppTheme.primary.withAlpha(120)),
@@ -1248,11 +1161,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final reward = (l?['reward'] ?? '').toString();
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withAlpha(10)),
-      ),
+      decoration: AppTheme.panel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1260,7 +1169,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Expanded(
                 child: Text('Activer la carte de fidélité',
-                    style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                    style: AppTheme.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
               ),
               if (_loyaltySaving)
                 const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -1269,8 +1178,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   key: const Key('loyaltySwitch'),
                   value: enabled,
                   onChanged: (l == null || _isEmployee || l['allowed'] == false) ? null : (v) => _toggleLoyalty(v),
-                  activeThumbColor: AppTheme.primary,
-                  activeTrackColor: AppTheme.primary.withAlpha(77),
                 ),
             ],
           ),
@@ -1283,20 +1190,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : enabled
                     ? '$n visites → ${reward.isEmpty ? 'récompense' : reward}. ${_loyaltyOnly ? 'Ouvrez la fiche du client pour ajouter un tampon.' : 'Un tampon est ajouté après chaque visite.'}'
                     : 'Désactivée. Un tampon par visite, la récompense quand la carte est pleine.',
-            style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted),
+            style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted),
           ),
           if (_isEmployee) ...[
             const SizedBox(height: 6),
             Text('Seul le propriétaire peut modifier ce réglage.',
-                style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
           ] else if (l != null) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: () => _editLoyaltySettings(),
-                icon: Icon(Icons.tune_rounded, size: 18, color: AppTheme.primary),
-                label: Text('Modifier les réglages', style: GoogleFonts.dmSans(color: AppTheme.primary, fontWeight: FontWeight.w600)),
+                icon: Icon(Icons.tune_rounded, size: 18, color: AppTheme.primaryText),
+                label: Text('Modifier les réglages', style: AppTheme.body(color: AppTheme.primaryText, fontWeight: FontWeight.w600)),
               ),
             ),
           ],
@@ -1323,7 +1230,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (data != null) _loyalty = data;
     });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(error ?? (data?['enabled'] == true ? 'Carte de fidélité activée ✓' : 'Réglages enregistrés ✓')),
+      content: Text(error ?? (data?['enabled'] == true ? 'Carte de fidélité activée' : 'Réglages enregistrés')),
     ));
     return error == null;
   }
@@ -1342,7 +1249,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 20, right: 20, top: 20),
@@ -1353,10 +1260,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppTheme.textMuted.withAlpha(80), borderRadius: BorderRadius.circular(2)))),
                 const SizedBox(height: 16),
-                Text('Carte de fidélité', style: GoogleFonts.bricolageGrotesque(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                Text('Carte de fidélité', style: AppTheme.display(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                 const SizedBox(height: 6),
                 Text('Un tampon est ajouté automatiquement après chaque visite (les RDV annulés ou « Absent » ne comptent pas).',
-                    style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                    style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
                 const SizedBox(height: 12),
                 _buildSmsToggle('Activer la carte de fidélité', enabled, (v) => setModalState(() => enabled = v)),
                 const SizedBox(height: 8),
@@ -1389,8 +1296,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     },
                     style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, padding: const EdgeInsets.symmetric(vertical: 16)),
                     child: saving
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : Text('Enregistrer', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text('Enregistrer', style: AppTheme.body(fontWeight: FontWeight.w600)),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -1405,43 +1312,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildBrandingCard() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withAlpha(10)),
-      ),
+      decoration: AppTheme.panel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: AppTheme.primary.withAlpha(26), borderRadius: BorderRadius.circular(10)),
-                child: Icon(Icons.palette_rounded, color: AppTheme.primary, size: 22),
-              ),
+              Icon(Icons.palette_rounded, color: AppTheme.textSecondary, size: 22),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Apparence du site', style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
-                    Text('Personnalisez votre site public', style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                    Text('Apparence du site', style: AppTheme.body(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                    Text('Personnalisez votre site public', style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
                   ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          ElevatedButton(
+          OutlinedButton(
             onPressed: _showBrandingBottomSheet,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primary.withAlpha(26),
-              foregroundColor: AppTheme.primary,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
             child: const Text('Choisir un thème, une police…'),
           ),
         ],
@@ -1547,18 +1439,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Container(
                     width: 22, height: 22,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: AppTheme.primary, shape: BoxShape.circle),
-                    child: Text(n, style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                    decoration: const BoxDecoration(color: AppTheme.textPrimary, shape: BoxShape.circle),
+                    child: Text(n, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
                   ),
                   const SizedBox(width: 8),
-                  Text(label, style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                  Text(label, style: AppTheme.body(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                 ]),
               );
 
           Widget buildThemeSelector() {
             if (themes.isEmpty) {
               return Text('Thèmes indisponibles hors connexion. Vous pouvez régler les couleurs plus bas.',
-                  style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted));
+                  style: AppTheme.body(fontSize: 13, color: AppTheme.textMuted));
             }
             return Wrap(
               spacing: 10,
@@ -1584,9 +1476,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
                     decoration: BoxDecoration(
                       color: hexToColor((t['backgroundColor'] ?? '#000000').toString()),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppTheme.radius),
                       border: Border.all(
-                        color: isActive ? AppTheme.primary : Colors.white.withAlpha(40),
+                        color: isActive ? AppTheme.textPrimary : AppTheme.borderDark,
                         width: isActive ? 2.5 : 1,
                       ),
                     ),
@@ -1609,9 +1501,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Expanded(
                             child: Text((t['name'] ?? '').toString(),
                                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.dmSans(fontSize: 10.5, color: tText.withAlpha(210))),
+                                style: AppTheme.body(fontSize: 10.5, color: tText.withAlpha(210))),
                           ),
-                          if (isActive) Icon(Icons.check_circle_rounded, size: 14, color: AppTheme.primary),
+                          if (isActive) Icon(Icons.check_circle_rounded, size: 14, color: tText),
                         ]),
                       ],
                     ),
@@ -1638,9 +1530,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       margin: EdgeInsets.only(right: id == (styles.last['id'] ?? '') ? 0 : 8),
                       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                       decoration: BoxDecoration(
-                        color: on ? AppTheme.primary.withAlpha(30) : AppTheme.bgDark,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: on ? AppTheme.primary : Colors.white.withAlpha(25), width: on ? 1.5 : 1),
+                        color: on ? AppTheme.bgSurface : AppTheme.bgCard,
+                        borderRadius: BorderRadius.circular(AppTheme.radius),
+                        border: Border.all(color: on ? AppTheme.textPrimary : AppTheme.borderDark, width: on ? 1.5 : 1),
                       ),
                       child: Text(
                         id == 'affiche' ? (st['label'] ?? '').toString().toUpperCase() : (st['label'] ?? '').toString(),
@@ -1670,14 +1562,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       margin: EdgeInsets.only(right: id == (fonts.last['id'] ?? '') ? 0 : 8),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                        color: on ? AppTheme.primary.withAlpha(30) : AppTheme.bgDark,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: on ? AppTheme.primary : Colors.white.withAlpha(25), width: on ? 1.5 : 1),
+                        color: on ? AppTheme.bgSurface : AppTheme.bgCard,
+                        borderRadius: BorderRadius.circular(AppTheme.radius),
+                        border: Border.all(color: on ? AppTheme.textPrimary : AppTheme.borderDark, width: on ? 1.5 : 1),
                       ),
                       child: Column(children: [
                         Text('Aa', style: _siteHeading('elegant', id, size: 22, color: AppTheme.textPrimary)),
                         const SizedBox(height: 4),
-                        Text((f['label'] ?? '').toString(), style: GoogleFonts.dmSans(fontSize: 11, color: AppTheme.textMuted)),
+                        Text((f['label'] ?? '').toString(), style: AppTheme.body(fontSize: 11, color: AppTheme.textMuted)),
                       ]),
                     ),
                   ),
@@ -1699,14 +1591,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Row(
                   children: [
-                    Text(label, style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
+                    Text(label, style: AppTheme.body(fontSize: 13, color: AppTheme.textMuted)),
                     const SizedBox(width: 8),
                     Container(
                       width: 16, height: 16,
                       decoration: BoxDecoration(
                         color: hexToColor(ctrl.text),
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white.withAlpha(50)),
+                        border: Border.all(color: AppTheme.borderDark),
                       ),
                     ),
                   ],
@@ -1726,15 +1618,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           color: color,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: isSelected ? Colors.white : Colors.white.withAlpha(30),
+                            color: isSelected ? AppTheme.textPrimary : AppTheme.border,
                             width: isSelected ? 2.5 : 1,
                           ),
-                          boxShadow: isSelected
-                              ? [BoxShadow(color: color.withAlpha(120), blurRadius: 6, spreadRadius: 1)]
-                              : null,
                         ),
                         child: isSelected
-                            ? Icon(Icons.check_rounded, color: Colors.white.withAlpha(220), size: 16)
+                            ? Icon(Icons.check_rounded, color: AppTheme.onColor(color), size: 16)
                             : null,
                       ),
                     );
@@ -1751,10 +1640,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         builder: (dialogCtx) => StatefulBuilder(
                           builder: (dialogCtx, setDialogState) => AlertDialog(
                             backgroundColor: AppTheme.bgCard,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
                             title: Text(
                               'Couleur personnalisée',
-                              style: GoogleFonts.bricolageGrotesque(
+                              style: AppTheme.display(
                                 color: AppTheme.textPrimary,
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
@@ -1775,7 +1664,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 onPressed: () => Navigator.pop(dialogCtx),
                                 child: Text(
                                   'OK',
-                                  style: GoogleFonts.dmSans(color: AppTheme.primary, fontWeight: FontWeight.w600),
+                                  style: AppTheme.body(color: AppTheme.primaryText, fontWeight: FontWeight.w600),
                                 ),
                               ),
                             ],
@@ -1784,9 +1673,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       );
                     },
                     icon: const Icon(Icons.colorize_rounded, size: 16),
-                    label: Text('Couleur personnalisée', style: GoogleFonts.dmSans(fontSize: 13)),
+                    label: Text('Couleur personnalisée', style: AppTheme.body(fontSize: 13)),
                     style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.primary,
+                      foregroundColor: AppTheme.primaryText,
                       padding: EdgeInsets.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
@@ -1796,13 +1685,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 TextField(
                   controller: ctrl,
                   onChanged: (_) => setSheetState(() {}),
-                  style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+                  style: AppTheme.body(color: AppTheme.textPrimary),
                   decoration: InputDecoration(
                     hintText: '#6366F1',
-                    hintStyle: GoogleFonts.dmSans(color: AppTheme.textMuted),
-                    filled: true,
-                    fillColor: AppTheme.bgDark,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    hintStyle: AppTheme.body(color: AppTheme.textMuted),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     prefixIcon: Padding(
                       padding: const EdgeInsets.all(11),
@@ -1811,7 +1697,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         decoration: BoxDecoration(
                           color: hexToColor(ctrl.text),
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white.withAlpha(40)),
+                          border: Border.all(color: AppTheme.borderDark),
                         ),
                       ),
                     ),
@@ -1825,16 +1711,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
+                Text(label, style: AppTheme.body(fontSize: 13, color: AppTheme.textMuted)),
                 const SizedBox(height: 6),
                 TextField(
                   controller: controller,
                   onChanged: (_) => setSheetState(() {}),
-                  style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+                  style: AppTheme.body(color: AppTheme.textPrimary),
                   decoration: InputDecoration(
-                    filled: true,
-                    fillColor: AppTheme.bgDark,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   ),
                 ),
@@ -1855,7 +1738,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: bgColor,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppTheme.radius),
               border: Border.all(color: AppTheme.textMuted.withAlpha(50)),
             ),
             child: Column(
@@ -1867,12 +1750,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: accentColor.withAlpha(40),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
                         border: Border.all(color: accentColor.withAlpha(120)),
                       ),
                       child: Text(
                         'Aperçu live',
-                        style: GoogleFonts.dmSans(fontSize: 10, fontWeight: FontWeight.w600, color: accentColor),
+                        style: AppTheme.body(fontSize: 10, fontWeight: FontWeight.w600, color: accentColor),
                       ),
                     ),
                   ],
@@ -1886,7 +1769,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 4),
                 Text(
                   previewSubtitle,
-                  style: GoogleFonts.dmSans(fontSize: 12, color: textColor.withAlpha(180)),
+                  style: AppTheme.body(fontSize: 12, color: textColor.withAlpha(180)),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 14),
@@ -1900,7 +1783,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       child: Text(
                         'Réserver',
-                        style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600,
+                        style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600,
                             color: primaryColor.computeLuminance() > 0.35 ? Colors.black : Colors.white),
                       ),
                     ),
@@ -1917,7 +1800,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 24, right: 24, top: 20),
             decoration: const BoxDecoration(
               color: AppTheme.bgCard,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1927,7 +1810,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('Apparence du site',
-                        style: GoogleFonts.bricolageGrotesque(
+                        style: AppTheme.display(
                             fontSize: 24, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                     IconButton(
                       onPressed: () => Navigator.pop(ctx),
@@ -1958,7 +1841,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
                     child: ExpansionTile(
                       tilePadding: EdgeInsets.zero,
-                      title: Text('Ajuster les couleurs', style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                      title: Text('Ajuster les couleurs', style: AppTheme.body(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                       children: [
                         buildColorPicker('Boutons', primaryColorCtrl),
                         const SizedBox(height: 16),
@@ -1974,14 +1857,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 8),
                   previewField('Phrase de présentation (sous le nom)', subtitleCtrl),
                   const SizedBox(height: 4),
-                  Text('Vide = la description du salon.', style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                  Text('Vide = la description du salon.', style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
                   const SizedBox(height: 20),
                   // ---- Hero image ----
-                  Text('Photo principale (facultatif)', style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
+                  Text('Photo principale (facultatif)', style: AppTheme.body(fontSize: 13, color: AppTheme.textMuted)),
                   const SizedBox(height: 10),
                   if (heroImageUrl != null && heroImageUrl!.isNotEmpty) ...[
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppTheme.radius),
                       child: Image.network(
                         heroImageUrl!,
                         height: 130,
@@ -2002,8 +1885,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             if (url != null) setSheetState(() => heroImageUrl = url);
                           },
                           icon: const Icon(Icons.photo_camera_outlined, size: 16),
-                          label: Text('Changer', style: GoogleFonts.dmSans(fontSize: 13)),
-                          style: OutlinedButton.styleFrom(foregroundColor: AppTheme.primary, side: BorderSide(color: AppTheme.primary)),
+                          label: Text('Changer', style: AppTheme.body(fontSize: 13)),
+                          style: OutlinedButton.styleFrom(foregroundColor: AppTheme.primaryText, side: BorderSide(color: AppTheme.primary)),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -2014,7 +1897,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             if (ok) setSheetState(() => heroImageUrl = null);
                           },
                           icon: const Icon(Icons.delete_outline, size: 16),
-                          label: Text('Supprimer', style: GoogleFonts.dmSans(fontSize: 13)),
+                          label: Text('Supprimer', style: AppTheme.body(fontSize: 13)),
                           style: OutlinedButton.styleFrom(foregroundColor: AppTheme.error, side: BorderSide(color: AppTheme.error)),
                         ),
                       ),
@@ -2031,12 +1914,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           if (url != null) setSheetState(() => heroImageUrl = url);
                         },
                         icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
-                        label: Text('Ajouter une photo du salon', style: GoogleFonts.dmSans(fontSize: 14)),
+                        label: Text('Ajouter une photo du salon', style: AppTheme.body(fontSize: 14)),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.primary,
+                          foregroundColor: AppTheme.primaryText,
                           side: BorderSide(color: AppTheme.primary.withAlpha(120)),
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
                         ),
                       ),
                     ),
@@ -2046,19 +1929,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
                     child: ExpansionTile(
                       tilePadding: EdgeInsets.zero,
-                      title: Text('Options avancées', style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                      title: Text('Options avancées', style: AppTheme.body(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                       children: [
                         previewField('Titre en plus (facultatif)', titleCtrl),
                         const SizedBox(height: 16),
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: Text('Chiffres clés (seulement s\'ils sont vrais)', style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                          child: Text('Chiffres clés (seulement s\'ils sont vrais)', style: AppTheme.body(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                         ),
                         SwitchListTile(
-                          title: Text('Ne pas afficher de chiffres', style: GoogleFonts.dmSans(color: AppTheme.textPrimary, fontSize: 14)),
+                          title: Text('Ne pas afficher de chiffres', style: AppTheme.body(color: AppTheme.textPrimary, fontSize: 14)),
                           value: hideStats,
-                          activeThumbColor: Colors.white,
-                          activeTrackColor: AppTheme.primary,
                           onChanged: (val) => setSheetState(() => hideStats = val),
                           contentPadding: EdgeInsets.zero,
                         ),
@@ -2086,22 +1967,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           context: ctx,
                           builder: (dCtx) => AlertDialog(
                             backgroundColor: AppTheme.bgCard,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
                             title: Text('Enregistrer les modifications ?',
-                                style: GoogleFonts.bricolageGrotesque(
+                                style: AppTheme.display(
                                     color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 18)),
                             content: Text(
                                 'Le thème, la police et les textes seront appliqués à votre page publique.',
-                                style: GoogleFonts.dmSans(color: AppTheme.textSecondary)),
+                                style: AppTheme.body(color: AppTheme.textSecondary)),
                             actions: [
                               TextButton(
                                 onPressed: () => Navigator.pop(dCtx, false),
-                                child: Text('Annuler', style: GoogleFonts.dmSans(color: AppTheme.textMuted)),
+                                child: Text('Annuler', style: AppTheme.body(color: AppTheme.textMuted)),
                               ),
                               TextButton(
                                 onPressed: () => Navigator.pop(dCtx, true),
                                 child: Text('Enregistrer',
-                                    style: GoogleFonts.dmSans(color: AppTheme.primary, fontWeight: FontWeight.w700)),
+                                    style: AppTheme.body(color: AppTheme.primaryText, fontWeight: FontWeight.w700)),
                               ),
                             ],
                           ),
@@ -2162,9 +2043,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.primary,
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
                       ),
-                      child: Text('Enregistrer', style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.bgDark)),
+                      child: Text('Enregistrer', style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600)),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -2186,15 +2067,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return TextField(
       controller: ctrl,
       keyboardType: keyboardType,
-      style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+      style: AppTheme.body(color: AppTheme.textPrimary),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: GoogleFonts.dmSans(color: AppTheme.textMuted),
+        labelStyle: AppTheme.body(color: AppTheme.textMuted),
         prefixIcon: Icon(icon, color: AppTheme.textMuted, size: 20),
-        filled: true,
-        fillColor: AppTheme.bgDark,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.primary)),
       ),
     );
   }
@@ -2204,15 +2081,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
+        Text(label, style: AppTheme.body(fontSize: 13, color: AppTheme.textMuted)),
         const SizedBox(height: 6),
         TextField(
           controller: controller,
-          style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+          style: AppTheme.body(color: AppTheme.textPrimary),
           decoration: InputDecoration(
-            filled: true,
-            fillColor: AppTheme.bgDark,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           ),
         ),
@@ -2232,13 +2106,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-        decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppTheme.primary.withAlpha(40))),
+        decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(AppTheme.radiusSmall), border: Border.all(color: AppTheme.border)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: GoogleFonts.dmSans(fontSize: 11, color: AppTheme.textMuted)),
+            Text(label, style: AppTheme.body(fontSize: 11, color: AppTheme.textMuted)),
             const SizedBox(height: 2),
-            Text(time, style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.primary)),
+            Text(time, style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
           ],
         ),
       ),
@@ -2259,22 +2133,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.bgDark.withAlpha(50),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withAlpha(10)),
-      ),
+      decoration: AppTheme.panel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(t['name'] ?? '', style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+              Text(t['name'] ?? '', style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
               Row(
                 children: [
                   IconButton(
-                    icon: Icon(Icons.edit_outlined, size: 18, color: AppTheme.primary),
+                    icon: Icon(Icons.edit_outlined, size: 18, color: AppTheme.primaryText),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     onPressed: () => _showTestimonialSheet(t),
@@ -2291,14 +2161,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
           const SizedBox(height: 4),
-          Text(t['role'] ?? 'Client', style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+          Text(t['role'] ?? 'Client', style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
           const SizedBox(height: 8),
-          Text(t['text'] ?? '', style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textPrimary)),
+          Text(t['text'] ?? '', style: AppTheme.body(fontSize: 14, color: AppTheme.textPrimary)),
           const SizedBox(height: 8),
           Row(
             children: List.generate(5, (i) => Icon(
               i < (t['stars'] ?? 5) ? Icons.star : Icons.star_border,
-              color: Colors.amber, size: 16,
+              color: AppTheme.star, size: 16,
             )),
           ),
         ],
@@ -2330,24 +2200,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 24, right: 24, top: 24),
             decoration: const BoxDecoration(
               color: AppTheme.bgCard,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
             ),
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(isEdit ? 'Modifier l\'avis' : 'Ajouter un avis', style: GoogleFonts.bricolageGrotesque(fontSize: 24, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                  Text(isEdit ? 'Modifier l\'avis' : 'Ajouter un avis', style: AppTheme.display(fontSize: 24, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                   const SizedBox(height: 20),
                   _buildSimpleTextField('Nom du client', nameCtrl),
                   const SizedBox(height: 16),
                   _buildSimpleTextField('Rôle / Description', roleCtrl),
                   const SizedBox(height: 16),
-                  Text('Étoiles ($stars)', style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
+                  Text('Étoiles ($stars)', style: AppTheme.body(fontSize: 13, color: AppTheme.textMuted)),
                   Slider(
                     value: stars.toDouble(),
                     min: 1, max: 5, divisions: 4,
-                    activeColor: Colors.amber,
+                    activeColor: AppTheme.star,
                     onChanged: (v) => setStateSheet(() => stars = v.toInt()),
                   ),
                   const SizedBox(height: 16),
@@ -2381,9 +2251,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.primary,
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
                       ),
-                      child: Text('Enregistrer', style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.bgDark)),
+                      child: Text('Enregistrer', style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w600)),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -2404,10 +2274,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: const Text('Confirmer', style: TextStyle(color: AppTheme.textPrimary)),
         content: const Text('Supprimer cet avis ?', style: TextStyle(color: AppTheme.textMuted)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler', style: TextStyle(color: Colors.white70))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler', style: TextStyle(color: AppTheme.textSecondary))),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.error),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.error, foregroundColor: Colors.white),
             child: const Text('Supprimer', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -2444,9 +2315,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       width: 140,
       margin: const EdgeInsets.only(right: 12),
       decoration: BoxDecoration(
-        color: AppTheme.bgDark.withAlpha(50),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withAlpha(10)),
+        color: AppTheme.bgCard,
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        border: Border.all(color: AppTheme.border),
         image: DecorationImage(
           image: NetworkImage(photo['url'] ?? ''),
           fit: BoxFit.cover,
@@ -2456,7 +2327,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppTheme.radius),
               gradient: LinearGradient(
                 colors: [Colors.transparent, Colors.black.withAlpha(180)],
                 begin: Alignment.topCenter,
@@ -2476,7 +2347,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               bottom: 12, left: 12, right: 12,
               child: Text(
                 photo['title'],
-                style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                 maxLines: 1, overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -2506,21 +2377,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: const Text('Titre de la photo', style: TextStyle(color: AppTheme.textPrimary)),
         content: TextField(
           controller: titleCtrl,
-          style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+          style: AppTheme.body(color: AppTheme.textPrimary),
           decoration: InputDecoration(
             hintText: 'Ex: Taper Fade',
             hintStyle: TextStyle(color: AppTheme.textMuted),
-            filled: true,
-            fillColor: AppTheme.bgDark,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler', style: TextStyle(color: Colors.white70))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler', style: TextStyle(color: AppTheme.textSecondary))),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary),
-            child: const Text('Envoyer', style: TextStyle(color: AppTheme.bgDark)),
+            child: const Text('Envoyer'),
           ),
         ],
       ),
@@ -2547,10 +2415,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: const Text('Confirmer', style: TextStyle(color: AppTheme.textPrimary)),
         content: const Text('Supprimer cette photo ?', style: TextStyle(color: AppTheme.textMuted)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler', style: TextStyle(color: Colors.white70))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler', style: TextStyle(color: AppTheme.textSecondary))),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.error),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.error, foregroundColor: Colors.white),
             child: const Text('Supprimer', style: TextStyle(color: Colors.white)),
           ),
         ],

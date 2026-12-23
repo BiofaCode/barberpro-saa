@@ -11,6 +11,14 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
 `claude/beautiful-edison-u9lm2z`, en PR à fusionner. Tests : **230 Jest + 9 Flutter**, verts en CI (GitHub Actions,
 `.github/workflows/tests.yml`, sur chaque PR et push sur `main`).
 
+### Nouveau style de l'app (23 décembre 2026, branche `claude/project-thread-eo4rmz`, à valider par Biofa)
+
+- Style seulement : navigation, place des boutons, parcours et données inchangés.
+- Règles dans `barber_app/lib/theme/app_theme.dart` : fond neutre, traits fins, pas de dégradé ni d'emoji décoratif.
+  La couleur du salon sert aux actions principales et à la sélection. Texte sur cette couleur : `onPrimary` ;
+  texte dans cette couleur : `primaryText` (assombri si besoin pour rester lisible).
+- Police Archivo incluse dans l'app (`assets/google_fonts/`). Nécessite un nouveau build TestFlight.
+
 ### Offre « Fidélité » à 20 CHF (22 décembre 2026)
 
 - Prix et contenu des formules : `lib/plans.js` (fidelite 20, starter 39, pro 49, premium 89). La carte de fidélité

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
+import '../widgets/initials_avatar.dart';
 import '../services/api_service.dart';
 
 /// Modération des avis clients — équivalent mobile de la page "Avis" du
@@ -59,11 +59,11 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(approved ? 'Avis publié ✅' : 'Avis rejeté',
-              style: GoogleFonts.dmSans(color: Colors.white, fontWeight: FontWeight.w500)),
+          content: Text(approved ? 'Avis publié' : 'Avis rejeté',
+              style: AppTheme.body(color: Colors.white, fontWeight: FontWeight.w500)),
           backgroundColor: approved ? AppTheme.success : AppTheme.textSecondary,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -71,10 +71,10 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Erreur — réservé au propriétaire ?',
-              style: GoogleFonts.dmSans(color: Colors.white, fontWeight: FontWeight.w500)),
+              style: AppTheme.body(color: Colors.white, fontWeight: FontWeight.w500)),
           backgroundColor: AppTheme.error,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -121,13 +121,13 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: active ? AppTheme.primary : AppTheme.bgCard,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: active ? AppTheme.primary : AppTheme.border),
+              color: active ? AppTheme.textPrimary : AppTheme.bgCard,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: active ? AppTheme.textPrimary : AppTheme.border),
             ),
             child: Text(
               showCount ? '$label ($_pendingCount)' : label,
-              style: GoogleFonts.dmSans(
+              style: AppTheme.body(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: active ? Colors.white : AppTheme.textSecondary,
@@ -142,9 +142,9 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
       child: Row(children: [
-        tab('pending', '⏳ En attente'),
-        tab('approved', '✅ Publiés'),
-        tab('rejected', '❌ Rejetés'),
+        tab('pending', 'En attente'),
+        tab('approved', 'Publiés'),
+        tab('rejected', 'Rejetés'),
         tab('all', 'Tous'),
       ]),
     );
@@ -161,11 +161,9 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
         const SizedBox(height: 120),
-        const Center(child: Text('⭐', style: TextStyle(fontSize: 44))),
-        const SizedBox(height: 12),
         Center(
           child: Text(msgs[_filter] ?? msgs['all']!,
-              style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textMuted)),
+              style: AppTheme.body(fontSize: 14, color: AppTheme.textMuted)),
         ),
       ],
     );
@@ -179,44 +177,28 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     final comment = r['reviewComment'] as String? ?? '';
     final approved = r['reviewApproved']; // null | true | false
     final id = r['_id'] as String? ?? '';
-    final initial = clientName.isNotEmpty ? clientName[0].toUpperCase() : '?';
     final isBusy = _busyId == id;
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.primary.withAlpha(20)),
-      ),
+      decoration: AppTheme.panel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 40, height: 40,
-                decoration: BoxDecoration(
-                  color: AppTheme.primary.withAlpha(26),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Center(
-                  child: Text(initial,
-                      style: GoogleFonts.bricolageGrotesque(
-                          fontSize: 17, fontWeight: FontWeight.w700, color: AppTheme.primary)),
-                ),
-              ),
+              InitialsAvatar(clientName, size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(clientName,
-                        style: GoogleFonts.bricolageGrotesque(
+                        style: AppTheme.display(
                             fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                     if (serviceName.isNotEmpty || date.isNotEmpty)
                       Text([serviceName, date].where((s) => s.isNotEmpty).join(' · '),
-                          style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                          style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
                   ],
                 ),
               ),
@@ -228,14 +210,14 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
             children: List.generate(5, (i) => Icon(
               i < rating ? Icons.star_rounded : Icons.star_outline_rounded,
               size: 20,
-              color: const Color(0xFFF59E0B),
+              color: AppTheme.star,
             )),
           ),
           if (comment.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('"$comment"',
-                style: GoogleFonts.dmSans(
-                    fontSize: 14, color: AppTheme.textSecondary, fontStyle: FontStyle.italic, height: 1.5)),
+            Text('« $comment »',
+                style: AppTheme.body(
+                    fontSize: 14, color: AppTheme.textPrimary, height: 1.45)),
           ],
           const SizedBox(height: 14),
           _buildActions(id, approved, isBusy),
@@ -250,15 +232,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     if (approved == true) { label = 'Publié'; color = AppTheme.success; }
     else if (approved == false) { label = 'Rejeté'; color = AppTheme.error; }
     else { label = 'En attente'; color = AppTheme.warning; }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withAlpha(26),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(label,
-          style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
-    );
+    return Text(label, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600, color: color));
   }
 
   Widget _buildActions(String id, dynamic approved, bool isBusy) {
@@ -276,16 +250,16 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     if (approved == null) {
       // En attente : publier ou rejeter
       return Row(children: [
-        Expanded(child: _actionBtn('✅ Publier', AppTheme.primary, false, () => _moderate(id, true))),
+        Expanded(child: _actionBtn('Publier', AppTheme.primary, false, () => _moderate(id, true))),
         const SizedBox(width: 8),
-        Expanded(child: _actionBtn('❌ Rejeter', AppTheme.error, true, () => _moderate(id, false))),
+        Expanded(child: _actionBtn('Rejeter', AppTheme.error, true, () => _moderate(id, false))),
       ]);
     }
     if (approved == true) {
       return _actionBtn('Retirer', AppTheme.textSecondary, true, () => _moderate(id, false));
     }
     // rejeté
-    return _actionBtn('✅ Publier quand même', AppTheme.primary, true, () => _moderate(id, true));
+    return _actionBtn('Publier quand même', AppTheme.primary, true, () => _moderate(id, true));
   }
 
   Widget _actionBtn(String label, Color color, bool outlined, VoidCallback onTap) {
@@ -295,14 +269,14 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
         height: 38,
         decoration: BoxDecoration(
           color: outlined ? Colors.transparent : color,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppTheme.radius),
           border: Border.all(color: outlined ? color.withAlpha(90) : Colors.transparent),
         ),
         child: Center(
           child: Text(label,
-              style: GoogleFonts.dmSans(
+              style: AppTheme.body(
                   fontSize: 13, fontWeight: FontWeight.w600,
-                  color: outlined ? color : Colors.white)),
+                  color: outlined ? color : AppTheme.onColor(color))),
         ),
       ),
     );

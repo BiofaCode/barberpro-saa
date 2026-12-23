@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../models/booking_model.dart';
 import '../theme/app_theme.dart';
@@ -163,9 +162,9 @@ class NoSlotsNotice extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       decoration: BoxDecoration(
-        color: AppTheme.error.withAlpha(18),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.error.withAlpha(60)),
+        color: AppTheme.bgSurface,
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        border: Border.all(color: AppTheme.border),
       ),
       child: Column(children: [
         Icon(closed ? Icons.store_mall_directory_outlined : Icons.event_busy_rounded,
@@ -173,12 +172,12 @@ class NoSlotsNotice extends StatelessWidget {
         const SizedBox(height: 12),
         Text(closed ? 'Salon fermé ce jour-là' : 'Aucun créneau libre',
             textAlign: TextAlign.center,
-            style: GoogleFonts.bricolageGrotesque(
+            style: AppTheme.display(
                 fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
         const SizedBox(height: 6),
         Text('Choisis une autre date.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(fontSize: 14, color: AppTheme.textSecondary)),
+            style: AppTheme.body(fontSize: 14, color: AppTheme.textSecondary)),
       ]),
     );
   }
@@ -229,17 +228,17 @@ class FreeSlotsGrid extends StatelessWidget {
                   : muted
                       ? Colors.transparent
                       : AppTheme.bgSurface,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radius),
               border: Border.all(color: isSelected ? AppTheme.primary : AppTheme.border),
             ),
             child: Center(
               child: Text(
                 '${slot.hour.toString().padLeft(2, '0')}:${slot.minute.toString().padLeft(2, '0')}',
-                style: GoogleFonts.dmSans(
+                style: AppTheme.body(
                   fontSize: 13,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: isSelected
-                      ? Colors.white
+                      ? AppTheme.onPrimary
                       : (isPast || muted)
                           ? AppTheme.textMuted
                           : AppTheme.textPrimary,
@@ -266,16 +265,16 @@ class FreeSlotsGrid extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text('Aucune heure sans trou ce jour-là.',
-                    style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textSecondary)),
+                    style: AppTheme.body(fontSize: 13, color: AppTheme.textSecondary)),
               ),
             if (data.others.isNotEmpty) ...[
               const SizedBox(height: 18),
               Text('Autres heures libres',
-                  style: GoogleFonts.dmSans(
+                  style: AppTheme.body(
                       fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
               const SizedBox(height: 2),
               Text('Pas proposées aux clients : elles laisseraient un petit trou.',
-                  style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                  style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
               const SizedBox(height: 10),
               _grid(context, data.others, muted: true),
             ],

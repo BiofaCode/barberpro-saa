@@ -1,81 +1,77 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 
+/// Un chiffre du tableau de bord. S'utilise dans un [StatGrid].
 class StatCard extends StatelessWidget {
-  final IconData icon;
   final String label;
   final String value;
   final String subtitle;
-  final Color color;
+  final VoidCallback? onTap;
 
   const StatCard({
     super.key,
-    required this.icon,
     required this.label,
     required this.value,
     required this.subtitle,
-    required this.color,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.border),
-        boxShadow: AppTheme.shadowSm,
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label,
+                style: AppTheme.body(
+                    fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.textSecondary)),
+            const SizedBox(height: 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value,
+                  maxLines: 1,
+                  style: AppTheme.display(fontSize: 24, color: AppTheme.textPrimary)),
+            ),
+            const SizedBox(height: 4),
+            Text(subtitle, style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
+          ],
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    );
+  }
+}
+
+/// Quatre chiffres dans un seul panneau, séparés par des traits fins.
+class StatGrid extends StatelessWidget {
+  final List<StatCard> cards;
+  const StatGrid({super.key, required this.cards}) : assert(cards.length == 4);
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(StatCard a, StatCard b) => IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Flexible(
-                child: Text(
-                  label,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.textMuted,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: color.withAlpha(20),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 17, color: color),
-              ),
+              Expanded(child: a),
+              const VerticalDivider(width: 1),
+              Expanded(child: b),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            style: GoogleFonts.bricolageGrotesque(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.textPrimary,
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: GoogleFonts.dmSans(
-              fontSize: 11,
-              color: AppTheme.textMuted,
-            ),
-          ),
-        ],
+        );
+    return Container(
+      decoration: AppTheme.panel,
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: Column(children: [
+          row(cards[0], cards[1]),
+          const Divider(height: 1),
+          row(cards[2], cards[3]),
+        ]),
       ),
     );
   }

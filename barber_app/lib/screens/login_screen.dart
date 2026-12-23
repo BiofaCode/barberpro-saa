@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
@@ -71,7 +70,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
@@ -87,21 +86,21 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 child: Container(
                   width: 40, height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: AppTheme.borderDark,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               const SizedBox(height: 20),
               Text('Mot de passe oublié',
-                style: GoogleFonts.bricolageGrotesque(
+                style: AppTheme.display(
                   fontSize: 22, fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary,
                 )),
               const SizedBox(height: 8),
               Text(
                 'Entrez votre email. Si un compte existe, vous recevrez un lien de réinitialisation valable 1 heure.',
-                style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted, height: 1.5),
+                style: AppTheme.body(fontSize: 13, color: AppTheme.textMuted, height: 1.5),
               ),
               const SizedBox(height: 20),
               if (msg != null)
@@ -110,28 +109,21 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   margin: const EdgeInsets.only(bottom: 16),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppTheme.primary.withAlpha(20),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.primary.withAlpha(60)),
+                    color: AppTheme.bgSurface,
+                    borderRadius: BorderRadius.circular(AppTheme.radius),
+                    border: Border.all(color: AppTheme.borderDark),
                   ),
-                  child: Text(msg!, style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.primary)),
+                  child: Text(msg!, style: AppTheme.body(fontSize: 13, color: AppTheme.primaryText)),
                 ),
               TextField(
                 controller: ctrl,
                 keyboardType: TextInputType.emailAddress,
                 autofocus: true,
-                style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+                style: AppTheme.body(color: AppTheme.textPrimary),
                 decoration: InputDecoration(
                   hintText: 'votre@email.com',
-                  hintStyle: GoogleFonts.dmSans(color: AppTheme.textMuted),
+                  hintStyle: AppTheme.body(color: AppTheme.textMuted),
                   prefixIcon: const Icon(Icons.email_outlined, color: AppTheme.textMuted, size: 20),
-                  filled: true,
-                  fillColor: AppTheme.bgDark,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: AppTheme.primary),
-                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -146,18 +138,18 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                     await ApiService.forgotPassword(email);
                     setModalState(() {
                       sending = false;
-                      msg = '✅ Si un compte existe pour cet email, un lien vous a été envoyé.';
+                      msg = 'Si un compte existe pour cet email, un lien vous a été envoyé.';
                     });
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    foregroundColor: AppTheme.onPrimary,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
                     elevation: 0,
                   ),
                   child: sending
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : Text('Envoyer le lien', style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w600)),
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text('Envoyer le lien', style: AppTheme.body(fontSize: 15, fontWeight: FontWeight.w600)),
                 ),
               ),
             ],
@@ -173,40 +165,33 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('URL du serveur', style: GoogleFonts.dmSans(color: AppTheme.textPrimary, fontWeight: FontWeight.w600)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
+        title: Text('URL du serveur', style: AppTheme.body(color: AppTheme.textPrimary, fontWeight: FontWeight.w600)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Entrez l\'URL de votre instance SalonPro :', style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.textMuted)),
+            Text('Entrez l\'URL de votre instance Kreno :', style: AppTheme.body(fontSize: 13, color: AppTheme.textMuted)),
             const SizedBox(height: 12),
             TextField(
               controller: ctrl,
-              style: GoogleFonts.dmSans(color: AppTheme.textPrimary, fontSize: 13),
+              style: AppTheme.body(color: AppTheme.textPrimary, fontSize: 13),
               decoration: InputDecoration(
                 hintText: 'https://votre-app.onrender.com',
-                hintStyle: GoogleFonts.dmSans(color: AppTheme.textMuted, fontSize: 12),
-                filled: true,
-                fillColor: AppTheme.bgDark,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: AppTheme.primary),
-                ),
+                hintStyle: AppTheme.body(color: AppTheme.textMuted, fontSize: 12),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogCtx), child: Text('Annuler', style: GoogleFonts.dmSans(color: AppTheme.textMuted))),
+          TextButton(onPressed: () => Navigator.pop(dialogCtx), child: Text('Annuler', style: AppTheme.body(color: AppTheme.textMuted))),
           TextButton(
             onPressed: () async {
               await ApiService.saveServerUrl(ctrl.text);
               if (dialogCtx.mounted) Navigator.pop(dialogCtx);
             },
-            child: Text('Enregistrer', style: GoogleFonts.dmSans(color: AppTheme.primary, fontWeight: FontWeight.w600)),
+            child: Text('Enregistrer', style: AppTheme.body(color: AppTheme.primaryText, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -234,10 +219,10 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 const SizedBox(height: 24),
 
                 Text('Kreno',
-                  style: GoogleFonts.bricolageGrotesque(fontSize: 32, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                  style: AppTheme.display(fontSize: 32, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                 const SizedBox(height: 6),
                 Text('Connectez-vous à votre salon',
-                  style: GoogleFonts.dmSans(fontSize: 15, color: AppTheme.textMuted)),
+                  style: AppTheme.body(fontSize: 15, color: AppTheme.textMuted)),
 
                 const SizedBox(height: 48),
 
@@ -249,13 +234,13 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: AppTheme.error.withAlpha(20),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppTheme.radius),
                       border: Border.all(color: AppTheme.error.withAlpha(51)),
                     ),
                     child: Row(children: [
                       const Icon(Icons.error_outline_rounded, color: AppTheme.error, size: 18),
                       const SizedBox(width: 10),
-                      Expanded(child: Text(_error!, style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.error))),
+                      Expanded(child: Text(_error!, style: AppTheme.body(fontSize: 13, color: AppTheme.error))),
                     ]),
                   ),
 
@@ -278,7 +263,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   child: GestureDetector(
                     onTap: _showForgotPassword,
                     child: Text('Mot de passe oublié ?',
-                      style: GoogleFonts.dmSans(fontSize: 13, color: AppTheme.primary, decoration: TextDecoration.underline, decorationColor: AppTheme.primary)),
+                      style: AppTheme.body(fontSize: 13, color: AppTheme.primaryText, decoration: TextDecoration.underline, decorationColor: AppTheme.primaryText)),
                   ),
                 ),
 
@@ -291,13 +276,13 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                     onPressed: _loading ? null : _login,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      foregroundColor: AppTheme.onPrimary,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radius)),
                       elevation: 0,
                     ),
                     child: _loading
-                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                      : Text('Se connecter', style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w700)),
+                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                      : Text('Se connecter', style: AppTheme.body(fontSize: 16, fontWeight: FontWeight.w700)),
                   ),
                 ),
 
@@ -311,7 +296,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   ),
                   child: Text(
                     'Politique de confidentialité',
-                    style: GoogleFonts.dmSans(
+                    style: AppTheme.body(
                       fontSize: 12,
                       color: AppTheme.textMuted,
                       decoration: TextDecoration.underline,
@@ -326,7 +311,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 GestureDetector(
                   onTap: _showAdminLogin,
                   child: Text('Accès admin',
-                      style: GoogleFonts.dmSans(fontSize: 12, color: AppTheme.textMuted)),
+                      style: AppTheme.body(fontSize: 12, color: AppTheme.textMuted)),
                 ),
 
                 const SizedBox(height: 8),
@@ -364,31 +349,31 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
           return AlertDialog(
             backgroundColor: AppTheme.bgCard,
             title: Text('Console admin',
-                style: GoogleFonts.bricolageGrotesque(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                style: AppTheme.display(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(
                 controller: ctrl,
                 obscureText: true,
                 autofocus: true,
                 onSubmitted: (_) => submit(),
-                style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+                style: AppTheme.body(color: AppTheme.textPrimary),
                 decoration: const InputDecoration(labelText: 'Mot de passe admin'),
               ),
               if (err != null) ...[
                 const SizedBox(height: 10),
-                Text(err!, style: GoogleFonts.dmSans(color: AppTheme.error, fontSize: 13)),
+                Text(err!, style: AppTheme.body(color: AppTheme.error, fontSize: 13)),
               ],
             ]),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogCtx),
-                child: Text('Annuler', style: GoogleFonts.dmSans(color: AppTheme.textMuted)),
+                child: Text('Annuler', style: AppTheme.body(color: AppTheme.textMuted)),
               ),
               TextButton(
                 onPressed: busy ? null : submit,
                 child: busy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text('Entrer', style: GoogleFonts.dmSans(color: AppTheme.primary, fontWeight: FontWeight.w700)),
+                    : Text('Entrer', style: AppTheme.body(color: AppTheme.primaryText, fontWeight: FontWeight.w700)),
               ),
             ],
           );
@@ -408,22 +393,17 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.textSecondary)),
+        Text(label, style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.textSecondary)),
         const SizedBox(height: 8),
         TextField(
           controller: controller,
           keyboardType: keyboardType,
           obscureText: obscure,
-          style: GoogleFonts.dmSans(color: AppTheme.textPrimary),
+          style: AppTheme.body(color: AppTheme.textPrimary),
           onSubmitted: (_) => _login(),
           decoration: InputDecoration(
             prefixIcon: Icon(icon, color: AppTheme.textMuted, size: 20),
             suffixIcon: suffix,
-            filled: true,
-            fillColor: AppTheme.bgCard,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withAlpha(10))),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withAlpha(10))),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.primary)),
           ),
         ),
       ],

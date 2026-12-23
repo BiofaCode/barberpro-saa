@@ -41,6 +41,18 @@ void main() {
     });
   });
 
+  group('lisibilité avec la couleur du salon', () {
+    for (final hex in ['#FF66C4', '#F5C400', '#5850E8', '#0A0A0A', '#FFFFFF']) {
+      test(hex, () {
+        final color = AppTheme.colorFromHex(hex)!;
+        expect(AppTheme.contrast(AppTheme.readable(color), AppTheme.bgMain),
+            greaterThanOrEqualTo(4.5));
+        expect(AppTheme.contrast(AppTheme.onColor(color), color),
+            greaterThanOrEqualTo(3.5));
+      });
+    }
+  });
+
   test('primaryNotifier default value is defaultPrimary', () {
     expect(AppTheme.primaryNotifier.value, AppTheme.defaultPrimary);
   });
