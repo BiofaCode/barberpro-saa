@@ -949,6 +949,7 @@ async function renderBmTimeSlots() {
 }
 
 function populateConfirmation() {
+  document.getElementById('bmSendError')?.remove();
   document.getElementById('bmConfService').textContent = bmState.service?.name || '-';
   document.getElementById('bmConfDuration').textContent = bmState.service ? bmState.service.duration + ' min' : '-';
 
@@ -973,7 +974,25 @@ function populateConfirmation() {
 }
 
 /* ---- Submit ---- */
+let bmSubmitting = false;
 async function submitBooking() {
+  if (bmSubmitting) return; // double tap
+  bmSubmitting = true;
+  const btn = document.getElementById('bmNext');
+  const label = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = 'Envoi en cours…'; }
+  try {
+    const result = await sendBooking();
+    if (btn && result === 'unsent') btn.textContent = '↻ Réessayer';
+    else if (btn && btn.textContent === 'Envoi en cours…') btn.textContent = label;
+  } finally {
+    bmSubmitting = false;
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function sendBooking() {
+  document.getElementById('bmSendError')?.remove();
   const slug = window.SALON_SLUG;
   const booking = {
     serviceName: bmState.service?.name || '',
@@ -988,6 +1007,9 @@ async function submitBooking() {
     clientEmail: document.getElementById('bmEmail').value,
     clientPhone: document.getElementById('bmPhone').value,
     notes: document.getElementById('bmNotes').value || '',
+    // Same id on every retry: if the first try was saved but its answer got lost,
+    // the server confirms it instead of answering "slot taken".
+    requestId: (bmState.requestId = bmState.requestId || newRequestId()),
   };
 
   const paymentMode = bmState.service?.paymentMode || 'none';
@@ -1028,20 +1050,39 @@ async function submitBooking() {
     const endpoint = slug ? `/api/salon/${slug}/book` : '/api/bookings';
     const r = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(booking) });
     const d = await r.json().catch(() => null);
+    // Server down (5xx, or an error page instead of our JSON): nothing is confirmed.
+    if (!d || r.status >= 500) return bookingNotSent();
     // Refused (slot just taken, closed day...): never show "confirmed".
-    if (d && d.success === false) {
-      showToast(d.error || "Ce créneau n'est plus disponible. Choisissez un autre horaire.");
+    if (d.success !== true) {
+      showToast(d.error || "Ce créneau n'est plus disponible. Choisissez un autre horaire.", 'error');
       const idx = bmSteps.findIndex(st => st.id === 'datetime');
       if (idx >= 0) { bmState.time = null; goToStep(idx); renderBmTimeSlots(); }
       return;
     }
-    if (d?.data?._id && d.data.cancelToken) bmState.created = { id: d.data._id, token: d.data.cancelToken };
+    if (d.data?._id && d.data.cancelToken) bmState.created = { id: d.data._id, token: d.data.cancelToken };
   } catch (e) {
-    const b = JSON.parse(localStorage.getItem('kreno_bookings') || '[]');
-    b.push(booking); localStorage.setItem('kreno_bookings', JSON.stringify(b));
+    return bookingNotSent(); // network cut
   }
 
   showBookingSuccess();
+}
+
+// In the page rather than a toast: a toast disappears and covers the button.
+function bookingNotSent() {
+  const box = document.createElement('p');
+  box.id = 'bmSendError';
+  box.setAttribute('role', 'alert');
+  box.style.cssText = 'margin-top:1rem;padding:12px 16px;border:1px solid var(--color-error);border-radius:10px;color:var(--color-text-primary);font-size:0.9rem;line-height:1.5';
+  box.textContent = "Votre rendez-vous n'est pas encore confirmé : la connexion a échoué. Vérifiez votre réseau, puis appuyez sur Réessayer.";
+  document.querySelector('.bm-section[data-section="confirm"]')?.appendChild(box);
+  box.scrollIntoView({ block: 'nearest' });
+  return 'unsent';
+}
+
+function newRequestId() {
+  const a = new Uint8Array(16);
+  crypto.getRandomValues(a);
+  return Array.from(a, x => x.toString(16).padStart(2, '0')).join('');
 }
 
 // Builds the "add to calendar" buttons HTML from explicit event details, so it
