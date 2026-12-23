@@ -1,0 +1,36 @@
+name: App fidélité
+
+on:
+  pull_request:
+    paths: ['fidelite_app/**', '.github/workflows/fidelite-app.yml']
+  push:
+    branches: [main]
+    paths: ['fidelite_app/**']
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fidelite_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9   # même version que barber_app
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      # Vérifie que l'app se compile avec la caméra ; l'APK s'installe sur un téléphone Android pour essayer.
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-fidelite-android
+          path: fidelite_app/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14

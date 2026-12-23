@@ -25,20 +25,22 @@ console.log(process.env.RESEND_API_KEY
 // Expéditeur au nom du salon (réglage par salon) : voir lib/email-settings.js
 const { senderFields } = require('./lib/email-settings');
 const loyaltyBrand = require('./lib/loyalty-brand');
+const { pointsText, pts } = require('./lib/loyalty-points');
 
 // Beautiful HTML email template
 // Carte de fidélité dans l'email de confirmation (seulement si le salon l'a activée).
 function buildLoyaltyBlock(loyalty, primaryColor) {
+  const points = loyalty.mode === 'points';
   const n = Number(loyalty.stampsRequired) || 10;
   const stamps = Math.min(n, Math.max(0, Number(loyalty.stamps) || 0));
   const dots = Array.from({ length: n }, (_, i) => `<span style="display:inline-block;width:18px;height:18px;border-radius:50%;margin:2px;${i < stamps ? `background:${primaryColor}` : 'border:2px solid #d4d4d8;box-sizing:border-box'}"></span>`).join('');
-  const text = loyalty.rewardsAvailable > 0
+  const text = points ? escEmail(pointsText(loyalty)) : loyalty.rewardsAvailable > 0
     ? `Votre carte est pleine : <strong>${escEmail(loyalty.reward)}</strong> vous attend !`
     : `Encore ${loyalty.remaining} visite${loyalty.remaining > 1 ? 's' : ''} avant : <strong>${escEmail(loyalty.reward)}</strong>`;
   return `
       <div style="margin-top:20px;padding:16px;border-radius:12px;background:#fafafa;border:1px solid #e4e4e7;text-align:center">
-        <div style="font-size:13px;font-weight:700;color:#18181b;margin-bottom:8px">🎁 Votre carte de fidélité · ${stamps}/${n}</div>
-        <div style="line-height:0">${dots}</div>
+        <div style="font-size:13px;font-weight:700;color:#18181b;margin-bottom:8px">🎁 Votre carte de fidélité · ${points ? pts(loyalty.points) : `${stamps}/${n}`}</div>
+        ${points ? '' : `<div style="line-height:0">${dots}</div>`}
         <div style="font-size:13px;color:#52525b;margin-top:10px">${text}</div>
         ${loyalty.url ? `<a href="${escEmail(loyalty.url)}" style="display:inline-block;margin-top:10px;font-size:13px;color:${primaryColor};font-weight:600">Voir ma carte</a>` : ''}
         ${loyalty.wallet && (loyalty.wallet.apple || loyalty.wallet.google) ? `<div style="margin-top:10px">
@@ -813,7 +815,7 @@ async function sendLoyaltyCardEmail(client, salon, loyalty) {
   <div style="max-width:560px;margin:32px auto;background:#fff;border-radius:16px;overflow:hidden">
     <div style="padding:32px 28px">
       <h1 style="margin:0 0 12px;font-size:20px;color:#18181b">Bonjour${firstName ? ` ${escEmail(firstName)}` : ''},</h1>
-      <p style="margin:0;font-size:15px;line-height:1.6;color:#52525b">Voici votre carte de fidélité <strong>${escEmail(salonName)}</strong>. Un tampon s'ajoute après chaque visite.</p>
+      <p style="margin:0;font-size:15px;line-height:1.6;color:#52525b">Voici votre carte de fidélité <strong>${escEmail(salonName)}</strong>. ${loyalty.mode === 'points' ? 'Vous gagnez des points à chaque visite.' : 'Un tampon s\'ajoute après chaque visite.'}</p>
       ${buildLoyaltyBlock(loyalty, primaryColor)}
     </div>
   </div>

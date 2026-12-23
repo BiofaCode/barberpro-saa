@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Affiche fidélité</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* Une page A4 ; à l'écran elle est réduite à la largeur du téléphone (unité --u = 1/210 de la page). */
+    @page { size: A4 portrait; margin: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --bg: #1d1420; --fg: #fff; --u: min(1mm, calc((100vw - 32px) / 210)); }
+    body { background: #eeedf0; color: #1d1420; font-family: 'Outfit', system-ui, sans-serif; }
+    .bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: center; padding: 16px; font-size: 16px; line-height: 1.4; }
+    button { font: inherit; font-weight: 700; font-size: 17px; min-height: 50px; padding: 0 28px; border: 0; border-radius: 14px; background: #1d1420; color: #fff; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+    .sheet { width: calc(210 * var(--u)); height: calc(297 * var(--u)); margin: 0 auto 32px; background: #fff; display: flex; flex-direction: column; align-items: center; text-align: center; overflow: hidden; }
+    .top { width: 100%; background: var(--bg); color: var(--fg); padding: calc(15 * var(--u)) calc(16 * var(--u)); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .logo { display: block; margin: 0 auto; height: calc(26 * var(--u)); max-width: calc(120 * var(--u)); object-fit: contain; }
+    .shop { font-size: calc(11 * var(--u)); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+    h1 { margin-top: calc(14 * var(--u)); padding: 0 calc(16 * var(--u)); font-size: calc(17 * var(--u)); font-weight: 800; line-height: 1.08; letter-spacing: -.02em; text-wrap: balance; }
+    .qr { width: calc(96 * var(--u)); height: calc(96 * var(--u)); margin-top: calc(6 * var(--u)); }
+    .how { padding: 0 calc(20 * var(--u)); font-size: calc(6.4 * var(--u)); line-height: 1.35; }
+    .gain { margin-top: auto; padding: calc(8 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u)); font-size: calc(6.4 * var(--u)); line-height: 1.35; }
+    .gain strong { display: block; font-size: calc(9.5 * var(--u)); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+    .error { text-align: center; padding: 80px 18px; font-size: 17px; line-height: 1.5; }
+    @media print { :root { --u: 1mm; } body { background: #fff; } .bar { display: none; } .sheet { margin: 0; height: 296mm; } }
+  </style>
+</head>
+<body>
+<div class="bar"><button id="print" type="button" disabled>Imprimer</button><span>Format A4, à poser au comptoir ou à coller près de la caisse.</span></div>
+<main id="app"><p class="error">Chargement…</p></main>
+<script>
+(function () {
+  var app = document.getElementById('app'), print = document.getElementById('print');
+  var slug = location.pathname.split('/').filter(Boolean)[1] || '';
+  var base = '/api/salon/' + encodeURIComponent(slug) + '/loyalty';
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function fail() { app.replaceChildren(el('p', 'error', 'Il n\'y a pas de carte de fidélité ici pour le moment.')); }
+  fetch(base).then(function (r) { return r.json(); }).then(function (res) {
+    if (!res || !res.success) return fail();
+    var d = res.data, s = d.salon, t = d.theme || {};
+    ['bg', 'fg'].forEach(function (k) { if (/^#[0-9a-f]{6}$/i.test(t[k] || '')) document.documentElement.style.setProperty('--' + k, t[k]); });
+    document.title = 'Affiche fidélité · ' + s.name;
+    var sheet = el('div', 'sheet'), top = el('div', 'top'), name = el('div', 'shop', s.name);
+    if (/^(https:\/\/|\/uploads\/)/.test(s.logo)) {
+      var logo = el('img', 'logo');
+      logo.alt = s.name;
+      logo.onerror = function () { logo.replaceWith(name); }; // logo illisible : le nom à la place
+      logo.src = s.logo;
+      top.append(logo);
+    } else top.append(name);
+    var qr = el('img', 'qr');
+    qr.alt = 'QR code d\'inscription';
+    qr.onload = function () { print.disabled = false; };
+    qr.onerror = fail;
+    qr.src = base + '/qr.svg';
+    var gain = el('div', 'gain');
+    if (d.points) {
+      gain.append(d.points.earn);
+      d.points.rewards.slice(0, 3).forEach(function (r) { gain.append(el('strong', '', r.name + ' : ' + r.points + ' points')); });
+    } else gain.append('Après ' + d.stampsRequired + ' passages', el('strong', '', d.reward));
+    sheet.append(top, el('h1', '', 'Votre carte de fidélité sur votre téléphone'), qr,
+      el('p', 'how', 'Scannez avec l\'appareil photo. Aucune app à installer.'), gain);
+    app.replaceChildren(sheet);
+  }).catch(fail);
+  print.onclick = function () { window.print(); };
+})();
+</script>
+</body>
+</html>

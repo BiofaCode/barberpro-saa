@@ -20,6 +20,27 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
   existe déjà, le lien n'est jamais affiché : il part à l'adresse enregistrée.
 - Tampon : le QR code de la carte du client ouvre sa fiche dans le portail (`/pro?carte=<id>`), puis « +1 tampon ».
 
+### App fidélité à part (23 décembre 2026, branche `claude/project-thread-chnw2j`)
+
+- Dossier `fidelite_app/` (Flutter), marque Fidelmo (UE et France non vérifiées), rose et noir, logo provisoire, voir son `README.md`. Même serveur et mêmes comptes que Kreno.
+- `salon.loyalty.mode` : `stamps` (tampons, comme avant) ou `points` (`pointsPerChf`, `rewards`), voir `lib/loyalty-points.js`.
+- Scan : `POST …/clients/:id/loyalty/scan`. Deuxième scan dans les 10 min = confirmation demandée.
+- `salon.loyalty.cardColor` : couleur propre à la carte, réglée dans l'app.
+- Historique d'une carte et chiffres du mois : `lib/loyalty-activity.js`. Affiche A4 du comptoir : `/carte/<slug>/affiche`.
+
+### Fidélité dans Kreno : onglet, points et passage depuis la formule Fidélité (23 décembre 2026)
+
+- Points avec l'agenda : recalculés à partir des rendez-vous faits (prix × points par franc), jamais enregistrés un par un.
+  Une visite annulée ou « Absent » les reprend. `salon.loyalty.pointsRates` garde le tarif par date : changer le tarif ou
+  revenir aux tampons ne touche pas aux visites passées, et une visite ne compte que dans un système.
+- `POST …/loyalty/scan` avec un rendez-vous le jour même : `recent` + `reason: 'booking'`, à confirmer (`force`).
+- Fidélité → formule avec agenda (`PUT /api/admin/salons/:id/plan`) : `loyaltyWithBooking` garde les cartes et ne compte
+  que les visites à partir de ce jour (un historique importé ne donne pas de tampons en double). L'abonnement Stripe
+  n'est pas changé par cette route.
+- `findOrCreateClient` reconnaît un numéro écrit autrement (079… / +41 79…), sinon le client perdrait sa carte.
+- App Kreno : choix « Clients / Fidélité » en haut de l'onglet Clients (`clients_tab.dart`, `loyalty_screen.dart`) pour garder « Nouveau » au centre, réglages communs avec la page Salon
+  (`loyalty_settings_sheet.dart`). Caché en Starter si la carte n'est pas utilisée. Portail : mêmes réglages.
+
 ### Fait le 22 décembre 2026 (branche `claude/project-thread-q0eugs`) — carte de fidélité : design + envoi
 
 - Look tiré du salon (`lib/wallet/theme.js`) : même thème pour Wallet, page client, portail et app. Fond du site
