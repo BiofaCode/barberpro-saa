@@ -1,0 +1,170 @@
+import 'dart:convert';
+
+import 'package:fidelite_app/api.dart';
+import 'package:fidelite_app/brand.dart';
+import 'package:fidelite_app/main.dart';
+import 'package:fidelite_app/models.dart';
+import 'package:fidelite_app/screens/card_screen.dart';
+import 'package:fidelite_app/screens/scan_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Map<String, dynamic> stampCard(int n) => {'mode': 'stamps', 'stamps': n, 'stampsRequired': 10, 'balance': n, 'rewardsAvailable': n ~/ 10, 'reward': 'Un café offert'};
+const rewards = [
+  {'id': 'b', 'name': 'Boisson offerte', 'points': 50},
+  {'id': 'm', 'name': 'Menu offert', 'points': 200},
+];
+Map<String, dynamic> pointCard(int n) => {'mode': 'points', 'balance': n, 'points': n, 'pointsPerChf': 1, 'rewards': rewards, 'rewardsAvailable': n >= 50 ? 1 : 0};
+Map<String, dynamic> scan(String result, Map<String, dynamic> card, [Map<String, dynamic> more = const {}]) =>
+    {'result': result, 'card': card, 'client': {'id': 'c1', 'name': 'Léa Morel'}, ...more};
+
+/// Faux serveur : une réponse par appel, et le journal des appels.
+class FakeServer {
+  final calls = <String>[];
+  final answers = <Object>[];
+
+  Api get api => Api(
+      baseUrl: 'http://test',
+      client: MockClient((req) async {
+        calls.add('${req.method} ${req.url.path.split('/').last} ${req.body}'.trim());
+        final a = answers.removeAt(0);
+        if (a is http.Response) return a;
+        return http.Response.bytes(utf8.encode(jsonEncode({'success': true, 'data': a})), 200);
+      }));
+}
+
+http.Response refused(int status, String error) => http.Response.bytes(utf8.encode(jsonEncode({'success': false, 'error': error})), status);
+
+void main() {
+  late FakeServer server;
+  setUp(() {
+    server = FakeServer();
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  Future<void> showScanner(WidgetTester t, String code) async {
+    t.view.physicalSize = const Size(1170, 2532);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      theme: Brand.theme(),
+      home: Scaffold(
+        body: ScanScreen(
+          api: server.api,
+          settings: CardSettings.fromJson({'enabled': true, 'salon': {'name': 'Café du Port'}}),
+          onSearch: () {},
+          camera: (onCode) => Center(child: FilledButton(onPressed: () => onCode(code), child: const Text('viser'))),
+        ),
+      ),
+    ));
+    await t.tap(find.text('viser'));
+    await t.pumpAndSettle();
+  }
+
+  const code = 'https://kreno.ch/pro?carte=c1';
+
+  testWidgets('scan : tampon ajouté, puis annulé', (t) async {
+    server.answers.addAll([scan('stamped', stampCard(8)), stampCard(7)]);
+    await showScanner(t, code);
+    expect(find.text('Léa Morel'), findsOneWidget);
+    expect(find.text('8 tampons sur 10'), findsOneWidget);
+    await t.tap(find.text('Annuler ce tampon'));
+    await t.pumpAndSettle();
+    expect(find.text('Tampon annulé'), findsOneWidget);
+    await t.tap(find.text('Client suivant'));
+    await t.pumpAndSettle();
+    expect(find.text('Visez la carte du client'), findsOneWidget);
+    expect(server.calls, ['POST scan {"force":false}', 'POST adjust {"delta":-1}']);
+  });
+
+  testWidgets('double scan : on demande avant d\'ajouter', (t) async {
+    server.answers.addAll([scan('recent', stampCard(8), {'minutesAgo': 3}), scan('stamped', stampCard(9))]);
+    await showScanner(t, code);
+    expect(find.text('Tampon déjà ajouté il y a 3 min'), findsOneWidget);
+    await t.tap(find.text('Ajouter un autre tampon'));
+    await t.pumpAndSettle();
+    expect(find.text('9 tampons sur 10'), findsOneWidget);
+    expect(server.calls.last, 'POST scan {"force":true}');
+  });
+
+  testWidgets('carte pleine : offrir la récompense', (t) async {
+    server.answers.addAll([scan('full', stampCard(10)), stampCard(0)]);
+    await showScanner(t, code);
+    await t.tap(find.text('Offrir : Un café offert'));
+    await t.pumpAndSettle();
+    expect(find.text('Récompense offerte'), findsOneWidget);
+    expect(find.textContaining('Offrir :'), findsNothing);
+  });
+
+  testWidgets('points : montant, ajout, puis récompense', (t) async {
+    server.answers.addAll([scan('amount', pointCard(40)), scan('earned', pointCard(58), {'points': 18}), pointCard(8)]);
+    await showScanner(t, code);
+    await t.enterText(find.byType(TextField), '18,50');
+    await t.pump();
+    await t.tap(find.text('Ajouter 18 points'));
+    await t.pumpAndSettle();
+    expect(find.text('18 points ajoutés'), findsOneWidget);
+    await t.tap(find.text('Offrir'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(TextButton, 'Offrir'));
+    await t.pumpAndSettle();
+    expect(find.text('Offert : Boisson offerte'), findsOneWidget);
+    expect(server.calls, ['POST scan {"force":false}', 'POST scan {"force":false,"amount":18.5}', 'POST redeem {"rewardId":"b"}']);
+  });
+
+  testWidgets('mauvais code, autre commerce, réseau coupé', (t) async {
+    await showScanner(t, 'https://kreno.ch/carte/cafe');
+    expect(find.textContaining('code d\'inscription'), findsOneWidget);
+    expect(server.calls, isEmpty);
+    await t.pump(const Duration(seconds: 4));
+
+    server.answers.add(refused(404, 'Client introuvable'));
+    await showScanner(t, code);
+    expect(find.textContaining('autre commerce'), findsOneWidget);
+    await t.tap(find.text('Scanner une autre carte').first);
+    await t.pumpAndSettle();
+
+    server.answers.addAll([refused(500, 'Erreur serveur'), scan('stamped', stampCard(1))]);
+    await t.tap(find.text('viser'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Réessayer'));
+    await t.pumpAndSettle();
+    expect(find.text('1 tampon sur 10'), findsOneWidget);
+  });
+
+  testWidgets('session expirée : retour à la connexion', (t) async {
+    SharedPreferences.setMockInitialValues({'token': 't', 'shopId': 's1', 'role': 'owner'});
+    final api = server.api;
+    await api.restore();
+    server.answers.add(refused(401, 'Authentification requise'));
+    await t.pumpWidget(FideliteApp(api: api));
+    await t.pumpAndSettle();
+    expect(find.text('Se connecter'), findsOneWidget);
+  });
+
+  testWidgets('passer aux points garde la récompense actuelle, un employé ne peut rien changer', (t) async {
+    t.view.physicalSize = const Size(1170, 3600);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final json = {'enabled': true, 'pointsAllowed': true, 'stampsRequired': 10, 'reward': 'Un café offert', 'salon': {'name': 'Café du Port'}};
+    Widget screen(Api api) => MaterialApp(
+        theme: Brand.theme(), home: Scaffold(body: CardScreen(key: UniqueKey(), api: api, settings: CardSettings.fromJson(json), onChanged: (_) {})));
+
+    await t.pumpWidget(screen(server.api..role = 'owner'));
+    server.answers.add({...json, 'mode': 'points', 'rewards': rewards});
+    await t.tap(find.text('Points'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Passer aux points'));
+    await t.pumpAndSettle();
+    expect(server.calls.single, 'PUT loyalty-settings {"mode":"points","rewards":[{"name":"Un café offert","points":100}]}');
+
+    await t.pumpWidget(screen(server.api..role = 'employee'));
+    await t.tap(find.text('Récompense'));
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.textContaining('propriétaire'), findsOneWidget);
+  });
+}

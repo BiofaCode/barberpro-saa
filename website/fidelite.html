@@ -27,6 +27,13 @@
     .stamp.next { border-style: dashed; border-color: var(--stamp); }
     .stamp.gift { border-color: var(--stamp); color: var(--stamp); }
     .stamp.on { border: none; background: var(--stamp); color: var(--stamp-icon); }
+    .bar { height: 14px; border-radius: 7px; background: color-mix(in srgb, var(--fg) 20%, transparent); overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: 7px; background: var(--stamp); }
+    .rewards { list-style: none; margin-top: 14px; padding: 4px 16px; border-radius: 16px; background: #fff; font-size: 16px; }
+    .rewards li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; color: #57575f; }
+    .rewards li + li { border-top: 1px solid #e7e7e4; }
+    .rewards li span:last-child { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .rewards .ok { color: #14532d; font-weight: 600; }
     .foot { margin-top: 18px; font-size: 15px; line-height: 1.4; }
     .foot strong { display: block; font-size: 18px; overflow-wrap: anywhere; }
     .full { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: #e7f6ec; color: #14532d; font-size: 15px; line-height: 1.45; }
@@ -63,7 +70,7 @@
     var android = /Android/i.test(navigator.userAgent);
     return '<div class="wallet">' + (android ? google + apple : apple + google) + '</div>';
   }
-  function fail() { app.innerHTML = '<p class="error">Cette carte de fidélité est introuvable.<br>Demandez le lien au salon.</p>'; }
+  function fail() { app.innerHTML = '<p class="error">Cette carte de fidélité est introuvable.<br>Demandez le lien sur place.</p>'; }
   if (!p.c || !p.s) return fail();
   fetch('/api/loyalty/' + encodeURIComponent(p.c) + '/' + encodeURIComponent(p.s))
     .then(function (r) { return r.json(); })
@@ -81,23 +88,28 @@
         var on = i < card.stamps, last = i === card.stampsRequired - 1;
         stamps += '<div class="stamp' + (on ? ' on' : (last ? ' gift' : '') + (i === card.stamps ? ' next' : '')) + '">' + icon(last ? 'gift' : t.icon) + '</div>';
       }
-      var full = card.rewardsAvailable > 0;
+      var full = card.rewardsAvailable > 0, pts = card.mode === 'points';
+      var bar = Math.round(Math.min(1, card.progress || 0) * 100);
+      var rewards = pts ? '<ul class="rewards">' + card.rewards.map(function (r) {
+        var ok = r.points <= card.points;
+        return '<li' + (ok ? ' class="ok"' : '') + '><span>' + esc(r.name) + '</span><span>' + (ok ? 'Disponible' : (r.points | 0) + ' points') + '</span></li>';
+      }).join('') + '</ul>' : '';
       var name = '<div class="salon">' + esc(s.name) + '</div>';
       var logo = /^(https:\/\/|\/uploads\/)/.test(s.logo || '');
       app.innerHTML =
         (d.firstName ? '<h1 class="hello">Bonjour ' + esc(d.firstName) + '</h1>' : '') +
         '<div class="card">' +
           '<div class="head"><div id="brand">' + (logo ? '<img class="logo" src="' + esc(s.logo) + '" alt="' + esc(s.name) + '">' : name) + '</div>' +
-            '<div class="tally"><strong>' + card.stamps + '/' + card.stampsRequired + '</strong>tampons</div></div>' +
-          '<div class="grid" role="img" aria-label="' + card.stamps + ' tampons sur ' + card.stampsRequired + '">' + stamps + '</div>' +
-          '<div class="foot">' + (full ? 'Carte pleine, à vous offrir :' : (card.remaining === 1 ? 'Plus qu\'une visite avant :' : 'Encore ' + card.remaining + ' visites avant :')) +
-            '<strong>' + esc(card.reward) + '</strong></div>' +
-        '</div>' +
-        (full ? '<div class="full">Montrez cette carte au salon lors de votre prochaine visite pour recevoir votre récompense.</div>' : '') +
-        (d.booking === false ? '<div class="scan"><img src="/api/loyalty/' + encodeURIComponent(p.c) + '/' + encodeURIComponent(p.s) + '/qr.svg" alt="QR code de votre carte">Montrez ce code au salon à chaque visite pour recevoir votre tampon.</div>' : '') +
+            '<div class="tally"><strong>' + (pts ? card.points : card.stamps + '/' + card.stampsRequired) + '</strong>' + (pts ? 'points' : 'tampons') + '</div></div>' +
+          (pts ? '<div class="bar"><i style="width:' + bar + '%"></i></div>' : '<div class="grid" role="img" aria-label="' + card.stamps + ' tampons sur ' + card.stampsRequired + '">' + stamps + '</div>') +
+          '<div class="foot">' + (pts ? (card.next ? 'Encore ' + card.next.missing + ' points avant :' : 'À vous offrir :') : full ? 'Carte pleine, à vous offrir :' : (card.remaining === 1 ? 'Plus qu\'une visite avant :' : 'Encore ' + card.remaining + ' visites avant :')) +
+            '<strong>' + esc(pts && card.next ? card.next.name : card.reward) + '</strong></div>' +
+        '</div>' + rewards +
+        (full && !pts ? '<div class="full">Montrez cette carte au comptoir lors de votre prochaine visite pour recevoir votre récompense.</div>' : '') +
+        (d.scan ? '<div class="scan"><img src="/api/loyalty/' + encodeURIComponent(p.c) + '/' + encodeURIComponent(p.s) + '/qr.svg" alt="QR code de votre carte">Montrez ce code au comptoir à chaque visite pour recevoir ' + (pts ? 'vos points' : 'votre tampon') + '.</div>' : '') +
         walletButtons(d.wallet) +
         (s.slug && d.booking !== false ? '<a class="book" href="/s/' + encodeURIComponent(s.slug) + '">Prendre rendez-vous</a>' : '') +
-        (d.booking === false ? '' : '<p class="note">Un tampon s\'ajoute tout seul après chaque visite.</p>');
+        (d.scan ? '' : '<p class="note">Un tampon s\'ajoute tout seul après chaque visite.</p>');
       // Logo illisible : on affiche le nom du salon.
       var img = app.querySelector('.logo');
       if (img) img.onerror = function () { document.getElementById('brand').innerHTML = name; };

@@ -46,7 +46,7 @@
   var slug = location.pathname.split('/').filter(Boolean)[1] || '';
   var base = '/api/salon/' + encodeURIComponent(slug) + '/loyalty';
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function fail() { app.innerHTML = '<p class="error">Ce salon ne propose pas de carte de fidélité pour le moment.</p>'; }
+  function fail() { app.innerHTML = '<p class="error">Il n\'y a pas de carte de fidélité ici pour le moment.</p>'; }
   fetch(base).then(function (r) { return r.json(); }).then(function (res) {
     if (!res || !res.success) return fail();
     var d = res.data, s = d.salon, t = d.theme || {};
@@ -55,7 +55,9 @@
     var name = '<div class="salon">' + esc(s.name) + '</div>';
     app.innerHTML =
       '<div class="card"><div id="brand">' + (/^(https:\/\/|\/uploads\/)/.test(s.logo) ? '<img class="logo" src="' + esc(s.logo) + '" alt="' + esc(s.name) + '">' : name) + '</div>' +
-        '<div class="foot">Après ' + d.stampsRequired + ' visites :<strong>' + esc(d.reward) + '</strong></div></div>' +
+        (d.points
+          ? '<div class="foot">' + esc(d.points.earn) + d.points.rewards.slice(0, 4).map(function (r) { return '<strong>' + esc(r.name) + ' · ' + (r.points | 0) + ' points</strong>'; }).join('') + '</div>'
+          : '<div class="foot">Après ' + d.stampsRequired + ' visites :<strong>' + esc(d.reward) + '</strong></div>') + '</div>' +
       '<form id="f" novalidate>' +
         '<h1 class="hello" style="margin:0">Créez votre carte de fidélité</h1>' +
         '<label>Prénom et nom<input name="name" autocomplete="name" maxlength="80"></label>' +
@@ -63,7 +65,7 @@
         '<label><span>E-mail <small>(facultatif, pour recevoir votre carte)</small></span><input name="email" type="email" autocomplete="email" maxlength="120"></label>' +
         '<div class="msg" id="err" role="alert"></div>' +
         '<button>Créer ma carte</button>' +
-        '<p class="note">Vos coordonnées servent au salon à gérer votre carte. <a href="/privacy">Confidentialité</a></p>' +
+        '<p class="note">Vos coordonnées servent seulement à gérer votre carte. <a href="/privacy">Confidentialité</a></p>' +
       '</form>';
     var img = app.querySelector('.logo');
     if (img) img.onerror = function () { document.getElementById('brand').innerHTML = name; };
@@ -76,7 +78,7 @@
           btn.disabled = false;
           if (!r.success) { err.textContent = r.error || 'Une erreur est survenue, réessayez.'; return; }
           if (r.data.url) { location.href = r.data.url; return; }
-          f.outerHTML = '<div class="msg ok">Vous avez déjà une carte ici. ' + (r.data.emailed ? 'Nous venons de vous envoyer le lien par e-mail.' : 'Demandez au salon de vous renvoyer le lien.') + '</div>';
+          f.outerHTML = '<div class="msg ok">Vous avez déjà une carte ici. ' + (r.data.emailed ? 'Nous venons de vous envoyer le lien par e-mail.' : 'Demandez sur place qu\'on vous renvoie le lien.') + '</div>';
         })
         .catch(function () { btn.disabled = false; err.textContent = 'Pas de connexion, réessayez.'; });
     };
