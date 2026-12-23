@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const db = require('./db');
-const { sendBookingConfirmation, sendOTPEmail, sendPasswordResetEmail, sendWelcomeEmail, sendReminderEmail, sendCancellationConfirmation, sendCancellationAlertToOwner, sendRescheduleEmail, sendAdminNewSubscriptionEmail, sendReviewRequestEmail, sendEmployeeBookingNotification, sendReferralRewardEmail, sendPaymentFailedEmail, sendLoyaltyCardEmail, sendEmail } = require('./email');
+const { sendBookingConfirmation, sendOTPEmail, sendPasswordResetEmail, sendWelcomeEmail, sendReminderEmail, sendCancellationConfirmation, sendCancellationAlertToOwner, sendRescheduleEmail, sendAdminNewSubscriptionEmail, sendReviewRequestEmail, sendEmployeeBookingNotification, sendReferralRewardEmail, sendPaymentFailedEmail, sendLoyaltyCardEmail, sendWinbackEmail, sendEmail } = require('./email');
 const cloudinary = require('cloudinary').v2;
 const webpush = require('web-push');
 const { sendSMSConfirmation, sendSMSReminder, sendSMSCancellation, sendSMSReschedule, sendSMSOwnerNotification, sendSMSLoyaltyCard, SMS_PACKS, smsSenderName, isProtectedSenderName, senderNameFor } = require('./sms');
@@ -2720,6 +2720,150 @@ route('POST', '/api/pro/salon/:salonId/email-settings/test', async (req, res, pa
     json(res, 200, { success: true, data: { to, from: result.from, replyTo: result.replyTo, reviewUrl, google: !!googleUrl } });
 });
 
+// ---- Relance automatique des clients inactifs (règles et verrous : lib/winback.js) ----
+const winbackLib = require('./lib/winback');
+const { isDemoSalon } = require('./lib/demo');
+const mayUseWinback = salon => winbackLib.winbackAllowed(salon) && hasBooking(salon);
+const winbackOn = salon => mayUseWinback(salon) && winbackLib.winbackActive(salon);
+const winbackSig = clientId => crypto.createHmac('sha256', JWT_SECRET).update(`winback-stop:${clientId}`).digest('hex').slice(0, 32);
+const winbackLocalDate = iso => localDateStr(new Date(iso));
+
+function winbackMail(salon, person, settings) {
+    const id = encodeURIComponent(person.clientId);
+    const stop = `${id}/${winbackSig(person.clientId)}`;
+    return {
+        to: person.email,
+        subject: winbackLib.fillText(settings.subject, person.name),
+        message: winbackLib.fillText(settings.message, person.name),
+        serviceName: person.serviceName, lastVisit: person.lastVisit,
+        bookUrl: `${SITE_URL}/s/${encodeURIComponent(salon.slug)}`,
+        stopUrl: `${SITE_URL}/stop/${stop}`,
+        oneClickStopUrl: `${SITE_URL}/api/winback/stop/${stop}`,
+    };
+}
+
+async function winbackData(salon, settings) {
+    const [clients, bookings] = await Promise.all([db.findClients({ salon: salon._id }), db.findBookings({ salon: salon._id })]);
+    return { clients, bookings, ...winbackLib.winbackCandidates({ clients, bookings, settings, today: localDateStr(), localDate: winbackLocalDate }) };
+}
+
+let winbackRunning = false;
+async function sendPendingWinbacks(now = new Date()) {
+    // En journée, jamais le dimanche.
+    if (winbackRunning || now.getDay() === 0 || now.getHours() < 10 || now.getHours() >= 18) return;
+    if (!String(process.env.RELANCE_SALONS || '').trim()) return;
+    winbackRunning = true;
+    try {
+        const salons = (await db.findSalons({ 'winback.enabled': true })).filter(s => s.active && winbackOn(s) && !isDemoSalon(s));
+        for (const salon of salons) {
+            const settings = winbackLib.winbackSettingsOf(salon);
+            const { clients, due } = await winbackData(salon, settings);
+            const sentToday = clients.filter(c => c.winback && c.winback.sentAt && winbackLocalDate(c.winback.sentAt) === localDateStr()).length;
+            let sent = 0, failed = 0;
+            for (const person of due.slice(0, Math.max(0, winbackLib.DAILY_MAX - sentToday))) {
+                // Marqué avant l'envoi et jamais réessayé : mieux vaut une relance perdue qu'une relance en double.
+                if (!(await db.claimWinback(person.clientId, person.lastVisit))) continue;
+                const r = await sendWinbackEmail(winbackMail(salon, person, settings), salon);
+                if (r && !r.error) sent++;
+                else if (++failed >= 3) break; // panne ou limite d'envoi : on garde les autres pour demain
+            }
+            if (sent || failed) console.log(`💌 Relances ${salon.slug}: ${sent} envoyée(s), ${failed} échec(s)`);
+        }
+    } catch (e) { console.error('Winback cron error:', e.message); }
+    finally { winbackRunning = false; }
+}
+setInterval(sendPendingWinbacks, 60 * 60 * 1000);
+setTimeout(sendPendingWinbacks, 150000);
+
+async function winbackOwnerSalon(req, res, params) {
+    const user = verifySalonAccess(req, params.salonId);
+    if (!user || user.role === 'employee') { json(res, 403, { success: false, error: 'Accès refusé' }); return null; }
+    const salon = await db.findSalonById(params.salonId);
+    if (!salon) { json(res, 404, { success: false }); return null; }
+    if (!mayUseWinback(salon)) { json(res, 200, { success: true, data: { available: false } }); return null; }
+    return { user, salon };
+}
+
+async function winbackView(salon) {
+    const settings = winbackLib.winbackSettingsOf(salon);
+    // Relance coupée : la liste montre ce qui se passerait si elle était active.
+    const { clients, bookings, due, upcoming } = await winbackData(salon, settings);
+    const row = ({ name, lastVisit, sendOn }) => ({ name, lastVisit, sendOn });
+    return {
+        available: true, ...settings,
+        minWeeks: winbackLib.MIN_WEEKS, maxWeeks: winbackLib.MAX_WEEKS,
+        next: [...due, ...upcoming].slice(0, 20).map(row), nextCount: due.length + upcoming.length,
+        stats: winbackLib.winbackStats(clients, bookings),
+    };
+}
+
+route('GET', '/api/pro/salon/:salonId/winback-settings', async (req, res, params) => {
+    const ctx = await winbackOwnerSalon(req, res, params);
+    if (ctx) json(res, 200, { success: true, data: await winbackView(ctx.salon) });
+});
+
+route('PUT', '/api/pro/salon/:salonId/winback-settings', async (req, res, params) => {
+    const ctx = await winbackOwnerSalon(req, res, params);
+    if (!ctx) return;
+    const body = await parseBody(req);
+    const current = winbackLib.winbackSettingsOf(ctx.salon);
+    const next = { ...current };
+    if (body.weeks !== undefined) {
+        const n = Number(body.weeks);
+        if (!Number.isInteger(n) || n < winbackLib.MIN_WEEKS || n > winbackLib.MAX_WEEKS) {
+            return json(res, 400, { success: false, error: `Le délai doit être entre ${winbackLib.MIN_WEEKS} et ${winbackLib.MAX_WEEKS} semaines.` });
+        }
+        next.weeks = n;
+    }
+    if (body.subject !== undefined) next.subject = str(body.subject, 100).replace(/[\r\n]+/g, ' ').trim();
+    if (body.message !== undefined) next.message = str(body.message, 400).trim();
+    if (!next.subject || !next.message) return json(res, 400, { success: false, error: 'Écrivez l\'objet et le message.' });
+    if (typeof body.enabled === 'boolean') next.enabled = body.enabled;
+    // Chaque activation repart d'aujourd'hui : jamais d'envoi aux anciens clients.
+    if (next.enabled && !current.enabled) next.since = localDateStr();
+    await db.updateSalon(params.salonId, { winback: next });
+    if (next.enabled !== current.enabled) await db.addSalonLog(params.salonId, 'winback_changed', { enabled: next.enabled, weeks: next.weeks }).catch(() => {});
+    json(res, 200, { success: true, data: await winbackView({ ...ctx.salon, winback: next }) });
+});
+
+// Envoi de test : seulement à l'adresse du propriétaire, avec le texte affiché à l'écran.
+route('POST', '/api/pro/salon/:salonId/winback-settings/test', async (req, res, params) => {
+    const ctx = await winbackOwnerSalon(req, res, params);
+    if (!ctx) return;
+    if (rateLimit(`${ctx.user.ownerId || ''}:${params.salonId}`, 'winback-test', 5, 60 * 60 * 1000)) {
+        return json(res, 429, { success: false, error: 'Trop d\'envois de test, réessayez dans une heure.' });
+    }
+    const body = await parseBody(req);
+    const owner = ctx.user.ownerId ? await db.findOwnerById(ctx.user.ownerId) : null;
+    const to = String(owner?.email || ctx.salon.email || '').trim();
+    if (!emailSettingsLib.MAIL_RE.test(to)) return json(res, 400, { success: false, error: 'Aucune adresse e-mail de propriétaire pour l\'envoi de test.' });
+    const settings = winbackLib.winbackSettingsOf({ winback: { ...winbackLib.winbackSettingsOf(ctx.salon), subject: str(body.subject, 100), message: str(body.message, 400) } });
+    const example = { clientId: 'test', name: owner?.name || 'Karim', email: to, serviceName: (ctx.salon.services || [])[0]?.name || 'Coupe', lastVisit: localDateStr(new Date(Date.now() - settings.weeks * 7 * 86400000)) };
+    const r = await sendWinbackEmail(winbackMail(ctx.salon, example, settings), ctx.salon);
+    if (!r || r.error) return json(res, 502, { success: false, error: `Envoi refusé : ${(r && r.error) || 'erreur inconnue'}` });
+    json(res, 200, { success: true, data: { to } });
+});
+
+// Le client dit au salon qu'il ne veut plus de relance (ou en veut de nouveau).
+route('PUT', '/api/pro/salon/:salonId/clients/:clientId/winback', async (req, res, params) => {
+    if (!verifySalonAccess(req, params.salonId)) return json(res, 403, { success: false, error: 'Accès refusé' });
+    if (!inSalon(await db.findClientById(params.clientId), params.salonId)) return json(res, 404, { success: false, error: 'Client introuvable' });
+    const { optOut } = await parseBody(req);
+    if (typeof optOut !== 'boolean') return json(res, 400, { success: false, error: 'Choix invalide.' });
+    await db.updateClient(params.clientId, { winbackOptOut: optOut ? { at: new Date().toISOString(), by: 'salon' } : null });
+    json(res, 200, { success: true });
+});
+
+// Lien « Ne plus recevoir » : la page demande une confirmation (les messageries ouvrent les
+// liens toutes seules) ; le bouton de désinscription de Gmail / Apple Mail poste directement ici.
+route('POST', '/api/winback/stop/:clientId/:sig', async (req, res, params) => {
+    if (!safeEqual(params.sig, winbackSig(params.clientId))) return json(res, 404, { success: false, error: 'Lien invalide' });
+    const client = await db.findClientById(params.clientId);
+    // Lien de l'e-mail de test, ou fiche supprimée : il n'y a plus rien à arrêter.
+    if (client && !client.winbackOptOut) await db.updateClient(params.clientId, { winbackOptOut: { at: new Date().toISOString(), by: 'client' } });
+    json(res, 200, { success: true });
+});
+
 const loyaltySettingsView = salon => ({
     ...loyaltySettingsOf(salon),
     allowed: mayUseLoyalty(salon), // false : carte réservée à Pro et Premium
@@ -3232,6 +3376,7 @@ route('GET', '/api/pro/salon/:salonId/clients/:clientId', async (req, res, param
     const loyalty = loyaltySettingsOf(salon);
     const data = { ...client, insights: clientInsights(bookings), recentBookings: bookings.slice(0, 15) };
     if (loyalty.enabled) data.loyalty = { ...loyaltyCard(bookings, client, loyalty), url: loyaltyUrl(client._id), theme: cardTheme(salon), sentAt: client.loyaltySentAt || null, whatsapp: loyaltyWhatsappUrl(salon, client) };
+    if (mayUseWinback(salon)) data.winbackAvailable = true;
     delete data.loyaltyEvents;
     json(res, 200, { success: true, data });
 });
@@ -4463,6 +4608,7 @@ route('GET', '/api/salon/:slug', async (req, res, params) => {
             openDates: (salon.openDates || []).filter(od => od && od.date >= localDateStr()),
             bookingSettings: bookingSettingsOf(salon),
             lastBookableDate: lastBookableDate(salon),
+            winback: winbackOn(salon), // la page prévient le client qu'il peut être relancé
             testimonials: salon.testimonials || [],
             employees: staff,
             rating: salon.rating, reviewCount: salon.reviewCount,
@@ -5351,6 +5497,9 @@ tr+tr td{border-top:1px solid #f0f0f0}
         });
         return;
     }
+    else if (/^\/stop\/[^/]+\/[^/]+$/.test(pathname)) {
+        filePath = path.join(__dirname, 'website', 'stop.html');
+    }
     else if (/^\/carte\/[a-z0-9-]+\/?$/.test(pathname)) {
         filePath = path.join(__dirname, 'website', 'carte.html');
     }
@@ -5505,7 +5654,7 @@ async function start() {
 
 // Export for testing
 if (process.env.NODE_ENV === 'test') {
-    module.exports = { server, db, createToken, verifyToken, _test: { publicReviewName, loyaltyCard, loyaltySettingsOf, loyaltySig, applePassAuth, walletRefresh, revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots, cleanOpenDates, lastBookableDate } };
+    module.exports = { server, db, createToken, verifyToken, _test: { publicReviewName, loyaltyCard, loyaltySettingsOf, loyaltySig, applePassAuth, walletRefresh, revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, sendPendingWinbacks, winbackSig, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots, cleanOpenDates, lastBookableDate } };
 } else {
     start();
 }

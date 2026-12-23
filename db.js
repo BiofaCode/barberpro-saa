@@ -340,6 +340,14 @@ const db = {
         await getDB().collection('clients').updateOne({ _id: id }, { $set: updates });
         return await getDB().collection('clients').findOne({ _id: id });
     },
+    // Relance automatique : réserve la relance de cette absence. false = déjà envoyée.
+    async claimWinback(id, visit) {
+        const r = await getDB().collection('clients').updateOne(
+            { _id: id, 'winback.visit': { $ne: visit }, winbackOptOut: null },
+            { $set: { winback: { visit, sentAt: new Date().toISOString() } } },
+        );
+        return r.modifiedCount === 1;
+    },
     // Carte de fidélité : ajoute un événement seulement si la carte n'a pas
     // changé entre-temps (évite d'offrir deux fois la même récompense).
     async addClientLoyaltyEvent(id, event, expectedVersion = 0) {
