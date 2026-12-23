@@ -45,6 +45,7 @@
   var app = document.getElementById('app');
   var slug = location.pathname.split('/').filter(Boolean)[1] || '';
   var base = '/api/salon/' + encodeURIComponent(slug) + '/loyalty';
+  var code = new URLSearchParams(location.search).get('parrain') || '';
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fail() { app.innerHTML = '<p class="error">Ce salon ne propose pas de carte de fidélité pour le moment.</p>'; }
   fetch(base).then(function (r) { return r.json(); }).then(function (res) {
@@ -58,6 +59,7 @@
         '<div class="foot">Après ' + d.stampsRequired + ' visites :<strong>' + esc(d.reward) + '</strong></div></div>' +
       '<form id="f" novalidate>' +
         '<h1 class="hello" style="margin:0">Créez votre carte de fidélité</h1>' +
+        '<p class="note" id="invited" hidden></p>' +
         '<label>Prénom et nom<input name="name" autocomplete="name" maxlength="80"></label>' +
         '<label>Téléphone<input name="phone" type="tel" autocomplete="tel" maxlength="30"></label>' +
         '<label><span>E-mail <small>(facultatif, pour recevoir votre carte)</small></span><input name="email" type="email" autocomplete="email" maxlength="120"></label>' +
@@ -68,9 +70,15 @@
     var img = app.querySelector('.logo');
     if (img) img.onerror = function () { document.getElementById('brand').innerHTML = name; };
     var f = document.getElementById('f'), err = document.getElementById('err'), btn = f.querySelector('button');
+    if (code) fetch('/api/salon/' + encodeURIComponent(slug) + '/referral/' + encodeURIComponent(code))
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        var el = document.getElementById('invited');
+        if (r.success && r.data.firstName && el) { el.textContent = 'Invité par ' + r.data.firstName; el.hidden = false; }
+      }).catch(function () {});
     f.onsubmit = function (e) {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
-      fetch(base + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.elements.name.value, phone: f.elements.phone.value, email: f.elements.email.value }) })
+      fetch(base + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.elements.name.value, phone: f.elements.phone.value, email: f.elements.email.value, referralCode: code || undefined }) })
         .then(function (r) { return r.json(); })
         .then(function (r) {
           btn.disabled = false;

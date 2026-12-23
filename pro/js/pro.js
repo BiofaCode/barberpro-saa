@@ -1825,6 +1825,7 @@ function loyaltyBoxHtml(clientId, l) {
                 <button class="btn btn-ghost btn-sm" onclick="adjustLoyalty('${id}', -1)">−1 tampon</button>
             </div>
             ${l.rewardsRedeemed ? `<div style="font-size:.75rem;color:var(--text-muted);margin-top:6px">${l.rewardsRedeemed} récompense${l.rewardsRedeemed > 1 ? 's' : ''} déjà offerte${l.rewardsRedeemed > 1 ? 's' : ''}</div>` : ''}
+            ${l.referrals ? `<div style="font-size:.75rem;color:var(--text-muted);margin-top:6px">Parrainage : ${l.referrals} ami${l.referrals > 1 ? 's' : ''} venu${l.referrals > 1 ? 's' : ''}, ${l.referrals} tampon${l.referrals > 1 ? 's' : ''} gagné${l.referrals > 1 ? 's' : ''}</div>` : ''}
             ${l.url ? `<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
                 <div style="font-size:.85rem;font-weight:600;margin-bottom:8px">Envoyer la carte au client</div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1942,6 +1943,10 @@ async function showLoyaltySettings() {
             <input type="checkbox" id="loyPast" ${s.countPastVisits ? 'checked' : ''}>
             <span>Compter aussi les visites déjà faites (sinon, les cartes démarrent à zéro aujourd'hui)</span>
         </label>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-size:.85rem;margin-top:12px">
+            <input type="checkbox" id="loyReferral" ${s.referral ? 'checked' : ''}>
+            <span>Parrainage : un client qui invite un ami gagne 1 tampon, après la première visite de l'ami. Le bouton « Inviter un ami » apparaît sur sa carte.</span>
+        </label>
         <div class="form-group" style="margin-top:14px">
             <label class="form-label" for="loyStyle">Couleur de la carte</label>
             <select class="form-input" id="loyStyle">
@@ -1963,6 +1968,7 @@ async function saveLoyaltySettings() {
         reward: document.getElementById('loyReward').value.trim(),
         countPastVisits: document.getElementById('loyPast').checked,
         cardStyle: document.getElementById('loyStyle').value,
+        referral: document.getElementById('loyReferral').checked,
     };
     try {
         const res = await apiFetch(`${API}/api/pro/salon/${salonId}/loyalty-settings`, {
@@ -2065,6 +2071,7 @@ async function showClientProfile(clientId) {
         const insightLines = [];
         if ((ins.segments || []).includes('at_risk')) insightLines.push(`⚠️ À risque : ${esc((ins.riskReasons || []).join(', '))} sur 12 mois`);
         if ((ins.segments || []).includes('inactive')) insightLines.push(`💤 Pas venu depuis ${ins.inactiveDays} jours, aucun RDV prévu`);
+        if (c.referredByName) insightLines.push(`🤝 Invité par ${esc(c.referredByName)}`);
         if ((ins.segments || []).includes('loyal')) insightLines.push(`⭐ ${ins.visitsLastYear} visites sur 12 mois`);
 
         document.getElementById('modalTitle').textContent = `👤 ${c.name}`;

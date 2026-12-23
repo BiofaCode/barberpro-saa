@@ -11,6 +11,16 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
 `claude/beautiful-edison-u9lm2z`, en PR à fusionner. Tests : **230 Jest + 9 Flutter**, verts en CI (GitHub Actions,
 `.github/workflows/tests.yml`, sur chaque PR et push sur `main`).
 
+### Parrainage entre clients (23 décembre 2026)
+
+- **Désactivé par défaut** (`salon.loyalty.referral`) : portail pro → Clients → « 🎁 Carte de fidélité » → Parrainage.
+- La carte du client affiche « Inviter un ami » : lien signé `/s/<slug>?parrain=<code>` (ou `/carte/<slug>?parrain=…`
+  en offre Fidélité). Ce lien ne donne pas accès à la carte du parrain.
+- L'ami doit être nouveau dans le salon (ni son numéro ni son e-mail n'y sont) : `client.referredBy`.
+- +1 tampon au parrain après la 1re visite de l'ami (`syncReferral`), une seule fois par ami, repris si le RDV
+  passe en « Absent » ou annulé. En offre Fidélité : au premier « +1 tampon » de l'ami.
+- App mobile : pas encore de réglage (elle conserve celui du portail).
+
 ### Offre « Fidélité » à 20 CHF (22 décembre 2026)
 
 - Prix et contenu des formules : `lib/plans.js` (fidelite 20, starter 39, pro 49, premium 89). La carte de fidélité

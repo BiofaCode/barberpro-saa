@@ -521,7 +521,7 @@ async function autoCompletePastBookings() {
             apptEnd.setMinutes(apptEnd.getMinutes() + (b.duration || 30) + 2); // +2 min buffer
             if (now > apptEnd) {
                 await db.updateBooking(b._id, { status: 'completed' });
-                walletRefresh(b.client);
+                loyaltyChanged(b.client);
                 count++;
             }
         }
@@ -2345,7 +2345,7 @@ route('PUT', '/api/pro/salon/:salonId/bookings/:bookingId', async (req, res, par
     // La carte de fidélité dans le Wallet suit le statut (visite faite, absent, annulé)
     // et la date (un RDV déplacé dans le passé compte comme une visite).
     if ((updates.status && updates.status !== existing.status) || (updates.date && updates.date !== existing.date)) {
-        walletRefresh(booking.client || existing.client);
+        loyaltyChanged(booking.client || existing.client);
     }
 
     // ---- Non-blocking client notifications ----
@@ -2408,7 +2408,7 @@ route('POST', '/api/pro/salon/:salonId/bookings', async (req, res, params) => {
     console.log(`  📅 RDV manuel: ${body.clientName} - ${body.serviceName} @ ${body.date} ${body.time}`);
     json(res, 201, { success: true, data: booking });
     // Visite saisie après coup (date passée) : elle compte tout de suite sur la carte Wallet.
-    if (body.date < localDateStr()) walletRefresh(client._id);
+    if (body.date < localDateStr()) loyaltyChanged(client._id);
 
     // Non-blocking: email + SMS
     const salon = await db.findSalonById(params.salonId);
@@ -2558,11 +2558,11 @@ function groupBookingsByClient(bookings) {
 
 // ---- Carte de fidélité numérique (demandée par Da Cutzz, déc. 2026) ----
 // Désactivée par défaut : sans salon.loyalty.enabled, rien ne change.
-//   salon.loyalty  = { enabled, stampsRequired, reward, countPastVisits, startDate }
-//   client.loyaltyEvents = [{ type: 'redeem'|'adjust', stamps, at, by, note }]
+//   salon.loyalty  = { enabled, stampsRequired, reward, countPastVisits, startDate, referral }
+//   client.loyaltyEvents = [{ type: 'redeem'|'adjust'|'referral', stamps, at, by, note, friendId }]
 //   client.loyaltyVersion = compteur pour éviter deux récompenses offertes en double
 // Un tampon = une visite faite (pas annulée, pas « Absent »), depuis startDate.
-const LOYALTY_DEFAULTS = { enabled: false, stampsRequired: 10, reward: '', countPastVisits: true, startDate: null, cardStyle: 'site' };
+const LOYALTY_DEFAULTS = { enabled: false, stampsRequired: 10, reward: '', countPastVisits: true, startDate: null, cardStyle: 'site', referral: false };
 // Formule « Fidélité » : la carte marche dès l'inscription, le salon change la récompense quand il veut.
 const LOYALTY_START = { ...LOYALTY_DEFAULTS, enabled: true, reward: 'Une prestation offerte' };
 
@@ -2575,6 +2575,7 @@ function loyaltySettingsOf(salon) {
         reward: typeof l.reward === 'string' ? l.reward : '',
         countPastVisits: l.countPastVisits !== false,
         cardStyle: CARD_STYLES.includes(l.cardStyle) ? l.cardStyle : LOYALTY_DEFAULTS.cardStyle,
+        referral: l.referral === true, // parrainage : +1 tampon quand un ami invité vient
         startDate: typeof l.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.startDate) ? l.startDate : null,
     };
 }
@@ -2592,10 +2593,11 @@ function loyaltyVisitCount(bookings, startDate, today) {
 function loyaltyCard(bookings, client, settings, today = localDateStr()) {
     const N = settings.stampsRequired;
     const visits = loyaltyVisitCount(bookings, settings.startDate, today);
-    let adjusted = 0, redeemed = 0, rewardsRedeemed = 0, lastRedeemedAt = null;
+    let adjusted = 0, redeemed = 0, rewardsRedeemed = 0, referrals = 0, lastRedeemedAt = null;
     for (const e of (client && Array.isArray(client.loyaltyEvents)) ? client.loyaltyEvents : []) {
         const s = Number(e && e.stamps) || 0;
         if (e.type === 'adjust') adjusted += s;
+        else if (e.type === 'referral') { adjusted += s; referrals++; }
         else if (e.type === 'redeem') { redeemed += s; rewardsRedeemed++; lastRedeemedAt = e.at || lastRedeemedAt; }
     }
     const balance = Math.max(0, visits + adjusted - redeemed);
@@ -2606,7 +2608,7 @@ function loyaltyCard(bookings, client, settings, today = localDateStr()) {
         reward: settings.reward,
         stamps: rewardsAvailable ? N : balance,
         remaining: rewardsAvailable ? 0 : N - balance,
-        balance, rewardsAvailable, rewardsRedeemed, lastRedeemedAt, visits,
+        balance, rewardsAvailable, rewardsRedeemed, lastRedeemedAt, visits, referrals,
         version: Number(client && client.loyaltyVersion) || 0,
     };
 }
@@ -2617,6 +2619,78 @@ function loyaltySig(clientId) {
 }
 function loyaltyUrl(clientId) {
     return `${SITE_URL}/fidelite/${encodeURIComponent(String(clientId))}/${loyaltySig(clientId)}`;
+}
+
+// ---- Parrainage : un client invite un ami, il gagne un tampon après la 1re visite de l'ami ----
+// Lien d'invitation signé, sans stockage. Il ne donne jamais accès à la carte du parrain.
+//   client.referredBy = id du parrain, seulement pour un client nouveau dans ce salon.
+const referralSig = clientId => crypto.createHmac('sha256', JWT_SECRET).update(`referral:${clientId}`).digest('hex').slice(0, 16);
+const referralCode = clientId => `${clientId}.${referralSig(clientId)}`;
+const referralUrl = (salon, clientId) => `${SITE_URL}/${hasBooking(salon) ? 's' : 'carte'}/${encodeURIComponent(salon.slug)}?parrain=${encodeURIComponent(referralCode(clientId))}`;
+const firstNameOf = client => String((client && client.name) || '').trim().split(/\s+/)[0] || '';
+
+// Parrain désigné par un code, ou null (code faux, autre salon, parrainage désactivé).
+async function referralSponsor(salon, code) {
+    const m = /^([0-9a-zA-Z_-]{1,64})\.([0-9a-f]{16})$/.exec(typeof code === 'string' ? code : '');
+    if (!m || !safeEqual(m[2], referralSig(m[1]))) return null;
+    const settings = loyaltySettingsOf(salon);
+    if (!settings.enabled || !settings.referral) return null;
+    const sponsor = await db.findClientById(m[1]);
+    return inSalon(sponsor, salon._id) ? sponsor : null;
+}
+
+// Client du salon avec ce numéro (peu importe la façon de l'écrire) ou cet e-mail.
+async function findKnownClient(salonId, { phone, email }) {
+    const number = intlPhone(phone), mail = String(email || '').trim().toLowerCase();
+    if (!number && !mail) return null;
+    return (await db.findClients({ salon: salonId })).find(c =>
+        (number && intlPhone(c.phone) === number) || (mail && String(c.email || '').trim().toLowerCase() === mail)) || null;
+}
+
+// À appeler AVANT de créer le client : le parrain, si la personne est vraiment nouvelle.
+// Ne bloque jamais une réservation.
+async function sponsorForNewClient(salon, code, contact) {
+    try {
+        if (!code || (!intlPhone(contact.phone) && !contact.email)) return null;
+        const sponsor = await referralSponsor(salon, code);
+        return sponsor && !(await findKnownClient(salon._id, contact)) ? sponsor : null;
+    } catch (e) {
+        console.error('  ⚠️ Parrainage:', e.message);
+        return null;
+    }
+}
+async function linkReferral(client, sponsor) {
+    if (!sponsor || !client || client.referredBy || String(client._id) === String(sponsor._id)) return;
+    await db.updateClient(client._id, { referredBy: String(sponsor._id), referredAt: new Date().toISOString() })
+        .catch(e => console.error('  ⚠️ Parrainage:', e.message));
+}
+
+// Donne le tampon au parrain dès que l'ami est venu, et le reprend si la visite est
+// finalement annulée ou « Absent » (les RDV passent « terminé » tout seuls).
+async function syncReferral(friendId) {
+    try {
+        const friend = friendId ? await db.findClientById(friendId) : null;
+        if (!friend || !friend.referredBy) return;
+        const salon = await db.findSalonById(friend.salon);
+        const settings = loyaltySettingsOf(salon);
+        if (!settings.enabled || !settings.referral) return;
+        const bookings = await db.findBookings({ salon: friend.salon, client: friend._id });
+        // Un RDV jamais payé (« pending ») n'est pas une visite. Tampon mis à la main : le salon l'a vu.
+        const visits = loyaltyVisitCount(bookings.filter(b => b.status !== 'pending'), null, localDateStr());
+        const manual = (friend.loyaltyEvents || []).reduce((n, e) => n + (e.type === 'adjust' ? Number(e.stamps) || 0 : 0), 0);
+        const id = String(friend._id);
+        const changed = visits > 0 || manual > 0
+            ? await db.addReferralStamp(friend.referredBy, { type: 'referral', stamps: 1, at: new Date().toISOString(), friendId: id })
+            : await db.removeReferralStamp(friend.referredBy, id);
+        if (changed) await walletRefresh(friend.referredBy);
+    } catch (e) {
+        console.error('  ⚠️ Parrainage:', e.message);
+    }
+}
+
+// Les visites d'un client ont changé : sa carte Wallet et le tampon de son parrain suivent.
+function loyaltyChanged(clientId) {
+    return Promise.all([walletRefresh(clientId), syncReferral(clientId)]);
 }
 
 // Page d'inscription du salon (QR code au comptoir).
@@ -2755,6 +2829,7 @@ route('PUT', '/api/pro/salon/:salonId/loyalty-settings', async (req, res, params
     }
     if (body.reward !== undefined) next.reward = str(body.reward, 120);
     if (CARD_STYLES.includes(body.cardStyle)) next.cardStyle = body.cardStyle;
+    if (typeof body.referral === 'boolean') next.referral = body.referral;
     if (typeof body.countPastVisits === 'boolean') next.countPastVisits = body.countPastVisits;
     if (next.enabled && !next.reward.trim()) {
         return json(res, 400, { success: false, error: 'Indiquez la récompense (ex. « 10e coupe offerte »).' });
@@ -2806,7 +2881,7 @@ route('POST', '/api/pro/salon/:salonId/clients/:clientId/loyalty/adjust', async 
     const event = { type: 'adjust', stamps: delta, at: new Date().toISOString(), by: ctx.user.role, byId: String(ctx.user.employeeId || ctx.user.ownerId || ''), note: str(body.note, 200) };
     const ok = await db.addClientLoyaltyEvent(params.clientId, event, ctx.card.version);
     if (!ok) return json(res, 409, { success: false, error: 'La carte vient d\'être modifiée, rechargez la fiche.' });
-    walletRefresh(params.clientId);
+    loyaltyChanged(params.clientId);
     const client = { ...ctx.client, loyaltyEvents: [...(ctx.client.loyaltyEvents || []), event], loyaltyVersion: ctx.card.version + 1 };
     const bookings = await db.findBookings({ salon: params.salonId, client: params.clientId });
     json(res, 200, { success: true, data: loyaltyCard(bookings, client, ctx.settings) });
@@ -2883,6 +2958,14 @@ route('GET', '/api/salon/:slug/loyalty', async (req, res, params) => {
     json(res, 200, { success: true, data: { salon: { name: salon.name || '', logo: salon.logo || '' }, theme: cardTheme(salon), stampsRequired: s.stampsRequired, reward: s.reward } });
 });
 
+// Prénom de la personne qui invite, pour la page ouverte par l'ami.
+route('GET', '/api/salon/:slug/referral/:code', async (req, res, params) => {
+    const salon = await db.findSalonBySlug(params.slug);
+    const sponsor = salon && salon.active ? await referralSponsor(salon, params.code) : null;
+    if (!sponsor) return json(res, 404, { success: false });
+    json(res, 200, { success: true, data: { firstName: firstNameOf(sponsor) } });
+});
+
 route('GET', '/api/salon/:slug/loyalty/qr.svg', async (req, res, params) => {
     const salon = await joinableSalon(params.slug);
     if (!salon) return json(res, 404, { success: false });
@@ -2903,7 +2986,7 @@ route('POST', '/api/salon/:slug/loyalty/join', async (req, res, params) => {
     if (!number) return json(res, 400, { success: false, error: 'Indiquez un numéro de téléphone valable.' });
     if (email && !emailSettingsLib.MAIL_RE.test(email)) return json(res, 400, { success: false, error: 'Adresse e-mail invalide.' });
 
-    const existing = (await db.findClients({ salon: salon._id })).find(c => intlPhone(c.phone) === number || (email && String(c.email || '').toLowerCase() === email));
+    const existing = await findKnownClient(salon._id, { phone, email });
     if (existing) {
         // Jamais le lien d'une carte existante à l'écran : n'importe qui pourrait saisir ce numéro.
         // Il part seulement à l'adresse déjà enregistrée.
@@ -2915,6 +2998,7 @@ route('POST', '/api/salon/:slug/loyalty/join', async (req, res, params) => {
         return json(res, 200, { success: true, data: { existing: true, emailed: canMail } });
     }
     const client = await db.createClient(salon._id, { name, email, phone });
+    if (body.referralCode) await linkReferral(client, await referralSponsor(salon, body.referralCode));
     json(res, 201, { success: true, data: { url: loyaltyUrl(client._id) } });
     if (email) {
         const card = loyaltyCard([], client, loyaltySettingsOf(salon));
@@ -2945,6 +3029,7 @@ route('GET', '/api/loyalty/:clientId/:sig', async (req, res, params) => {
             firstName: String(client.name || '').trim().split(/\s+/)[0] || '',
             card,
             wallet: walletLinks(client._id),
+            referralUrl: settings.referral && salon.slug ? referralUrl(salon, client._id) : null,
         },
     });
 });
@@ -3232,6 +3317,10 @@ route('GET', '/api/pro/salon/:salonId/clients/:clientId', async (req, res, param
     const loyalty = loyaltySettingsOf(salon);
     const data = { ...client, insights: clientInsights(bookings), recentBookings: bookings.slice(0, 15) };
     if (loyalty.enabled) data.loyalty = { ...loyaltyCard(bookings, client, loyalty), url: loyaltyUrl(client._id), theme: cardTheme(salon), sentAt: client.loyaltySentAt || null, whatsapp: loyaltyWhatsappUrl(salon, client) };
+    if (client.referredBy) {
+        const sponsor = await db.findClientById(client.referredBy);
+        if (inSalon(sponsor, params.salonId)) data.referredByName = sponsor.name || '';
+    }
     delete data.loyaltyEvents;
     json(res, 200, { success: true, data });
 });
@@ -4581,9 +4670,11 @@ route('POST', '/api/salon/:slug/book', async (req, res, params) => {
         return json(res, 409, { success: false, error: 'Ce créneau n\'est plus disponible. Veuillez choisir un autre horaire.' });
     }
 
+    const sponsor = await sponsorForNewClient(salon, body.referralCode, { phone: body.clientPhone, email: body.clientEmail });
     const client = await db.findOrCreateClient(salon._id, {
         name: body.clientName, email: body.clientEmail, phone: body.clientPhone,
     });
+    await linkReferral(client, sponsor);
 
     const booking = await db.createBooking({
         salon: salon._id, client: client._id,
@@ -4691,9 +4782,11 @@ route('POST', '/api/salon/:slug/payment/checkout', async (req, res, params) => {
     const platformFeeCents = Math.round(service.price * 100 * 2.5 / 100);
 
     // Crée le booking en statut pending_payment
+    const sponsor = await sponsorForNewClient(salon, body.referralCode, { phone: body.clientPhone, email: body.clientEmail });
     const client = await db.findOrCreateClient(salon._id, {
         name: body.clientName, email: body.clientEmail, phone: body.clientPhone, price: 0
     });
+    await linkReferral(client, sponsor);
     const booking = await db.createBooking({
         salon: salon._id, client: client._id,
         clientName: body.clientName, clientEmail: body.clientEmail, clientPhone: body.clientPhone,
@@ -5505,7 +5598,7 @@ async function start() {
 
 // Export for testing
 if (process.env.NODE_ENV === 'test') {
-    module.exports = { server, db, createToken, verifyToken, _test: { publicReviewName, loyaltyCard, loyaltySettingsOf, loyaltySig, applePassAuth, walletRefresh, revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots, cleanOpenDates, lastBookableDate } };
+    module.exports = { server, db, createToken, verifyToken, _test: { publicReviewName, loyaltyCard, loyaltySettingsOf, loyaltySig, referralCode, syncReferral, applePassAuth, walletRefresh, revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots, cleanOpenDates, lastBookableDate } };
 } else {
     start();
 }

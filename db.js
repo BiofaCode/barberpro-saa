@@ -350,6 +350,22 @@ const db = {
         );
         return r.modifiedCount === 1;
     },
+    // Parrainage : un seul tampon par ami, même si deux appels arrivent en même temps.
+    // La version avance aussi : une récompense offerte au même moment est refusée, pas perdue.
+    async addReferralStamp(sponsorId, event) {
+        const r = await getDB().collection('clients').updateOne(
+            { _id: sponsorId, loyaltyEvents: { $not: { $elemMatch: { type: 'referral', friendId: event.friendId } } } },
+            { $push: { loyaltyEvents: event }, $inc: { loyaltyVersion: 1 } },
+        );
+        return r.modifiedCount === 1;
+    },
+    async removeReferralStamp(sponsorId, friendId) {
+        const r = await getDB().collection('clients').updateOne(
+            { _id: sponsorId, loyaltyEvents: { $elemMatch: { type: 'referral', friendId } } },
+            { $pull: { loyaltyEvents: { type: 'referral', friendId } }, $inc: { loyaltyVersion: 1 } },
+        );
+        return r.modifiedCount === 1;
+    },
     // ---- Apple Wallet : appareils inscrits pour recevoir les mises à jour d'une carte ----
     async upsertWalletRegistration({ deviceLibraryId, passTypeId, serial, pushToken }) {
         const _id = `${deviceLibraryId}:${passTypeId}:${serial}`;
