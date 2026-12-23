@@ -1789,6 +1789,7 @@ function clientInSegment(c, seg) {
 function loyaltyBadge(c) {
     const l = c.loyalty;
     if (!l) return '';
+    if (l.mode === 'points') return `<span class="badge ${l.rewardsAvailable > 0 ? 'badge-confirmed' : ''}" title="Carte de fidélité">🎟️ ${Number(l.points) || 0} points</span>`;
     if (l.rewardsAvailable > 0) return '<span class="badge badge-confirmed" title="Carte pleine">🎁 Récompense à offrir</span>';
     return `<span class="badge" style="background:var(--bg-surface);color:var(--text-muted)" title="Carte de fidélité">🎟️ ${l.stamps}/${l.stampsRequired}</span>`;
 }
@@ -1800,13 +1801,16 @@ function loyaltyBoxHtml(clientId, l) {
     const t = l.theme || {};
     const bg = _loyaltyHex(t.bg, '#2448e0'), fg = _loyaltyHex(t.fg, '#ffffff');
     const stamp = _loyaltyHex(t.stamp, '#ffffff'), stampIcon = _loyaltyHex(t.stampIcon, '#2448e0');
+    const points = l.mode === 'points'; // tampons remplacés par le solde, ajout dans l'app fidélité
     let dots = '';
-    for (let i = 0; i < l.stampsRequired; i++) {
+    for (let i = 0; i < l.stampsRequired && !points; i++) {
         const on = i < l.stamps, last = i === l.stampsRequired - 1;
         dots += `<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;margin:2px;font-size:13px;vertical-align:middle;box-sizing:border-box;${on ? `background:${stamp};color:${stampIcon}` : `border:2px solid ${last ? stamp : `${fg}59`}`}">${last ? '🎁' : (on ? (LOYALTY_ICONS[t.icon] || '✓') : '')}</span>`;
     }
     const full = l.rewardsAvailable > 0;
-    const msg = full
+    const msg = points
+        ? [full ? `À offrir : <strong>${esc(l.reward)}</strong>` : '', l.next ? `Encore ${Number(l.next.missing)} points avant : <strong>${esc(l.next.name)}</strong>` : ''].filter(Boolean).join('<br>')
+        : full
         ? `<strong>Carte pleine : ${esc(l.reward)}</strong>`
         : `Encore ${l.remaining} visite${l.remaining > 1 ? 's' : ''} avant : <strong>${esc(l.reward)}</strong>`;
     const c = _currentLoyaltyClient && _currentLoyaltyClient._id === clientId ? _currentLoyaltyClient : {};
@@ -1816,12 +1820,13 @@ function loyaltyBoxHtml(clientId, l) {
         <div style="background:var(--bg-surface);border-radius:12px;padding:12px;margin-bottom:14px">
             <div style="background:${bg};color:${fg};border-radius:12px;padding:14px">
                 <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-size:.85rem">
-                    <span>Carte de fidélité</span><strong style="font-size:1.1rem">${l.stamps}/${l.stampsRequired}</strong>
+                    <span>Carte de fidélité</span><strong style="font-size:1.1rem">${points ? `${Number(l.points) || 0} points` : `${l.stamps}/${l.stampsRequired}`}</strong>
                 </div>
                 <div style="line-height:0">${dots}</div>
                 <div style="font-size:.85rem;margin-top:10px">${msg}</div>
             </div>
-            <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+            ${points ? '<div style="font-size:.85rem;color:var(--text-muted);margin-top:10px">Les points s\'ajoutent dans l\'app fidélité, en scannant la carte.</div>' : ''}
+            <div style="display:${points ? 'none' : 'flex'};gap:6px;margin-top:10px;flex-wrap:wrap">
                 ${full ? `<button class="btn btn-primary btn-sm" onclick="redeemLoyalty('${id}')">✅ Récompense offerte</button>` : ''}
                 <button class="btn ${isLoyaltyOnly() && !full ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="adjustLoyalty('${id}', 1)">+1 tampon</button>
                 <button class="btn btn-ghost btn-sm" onclick="adjustLoyalty('${id}', -1)">−1 tampon</button>
@@ -1932,11 +1937,12 @@ async function showLoyaltySettings() {
             <input type="checkbox" id="loyEnabled" ${s.enabled ? 'checked' : ''} ${s.allowed === false ? 'disabled' : ''}> Activer la carte de fidélité
         </label>
         ${s.allowed === false ? '<p style="font-size:.85rem;line-height:1.5;margin-bottom:14px">La carte de fidélité est incluse dans les plans Pro et Premium. <a href="/#pricing" target="_blank" rel="noopener">Voir les plans</a></p>' : ''}
-        <div class="form-group">
+        ${s.mode === 'points' ? '<p style="font-size:.85rem;line-height:1.5;margin-bottom:14px"><strong>Vous utilisez le système de points.</strong> Les points et les récompenses se règlent dans l\'app fidélité.</p>' : ''}
+        <div class="form-group" ${s.mode === 'points' ? 'hidden' : ''}>
             <label class="form-label">Nombre de visites pour la récompense</label>
             <input type="number" class="form-input" id="loyStamps" min="2" max="50" value="${Number(s.stampsRequired) || 10}">
         </div>
-        <div class="form-group">
+        <div class="form-group" ${s.mode === 'points' ? 'hidden' : ''}>
             <label class="form-label">Récompense</label>
             <input type="text" class="form-input form-input-full" id="loyReward" maxlength="120" placeholder="Ex. 10e coupe offerte" value="${esc(s.reward || '')}">
         </div>
@@ -1948,7 +1954,7 @@ async function showLoyaltySettings() {
             <label class="form-label" for="loyStyle">Couleur de la carte</label>
             <select class="form-input" id="loyStyle">
                 <option value="site" ${s.cardStyle !== 'color' ? 'selected' : ''}>Fond de votre site, tampons dans votre couleur</option>
-                <option value="color" ${s.cardStyle === 'color' ? 'selected' : ''}>Fond dans votre couleur principale</option>
+                <option value="color" ${s.cardStyle === 'color' ? 'selected' : ''}>${s.cardColor ? 'Fond dans la couleur choisie dans l\'app' : 'Fond dans votre couleur principale'}</option>
             </select>
             <div style="font-size:.75rem;color:var(--text-muted);margin-top:6px">Le logo et les couleurs viennent de votre page « Mon Salon ».</div>
         </div>`;

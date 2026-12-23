@@ -14,6 +14,7 @@ jest.mock('../db', () => ({
     createClient: jest.fn(),
     findOrCreateClient: jest.fn(),
     findBookings: jest.fn().mockResolvedValue([]),
+    addClientLoyaltyEvent: jest.fn().mockResolvedValue(true),
     findBlocks: jest.fn().mockResolvedValue([]),
     findSalons: jest.fn().mockResolvedValue([]),
     findOwners: jest.fn().mockResolvedValue([]),
@@ -161,5 +162,187 @@ describe('changement de formule par l\'administrateur', () => {
         expect((await setPlan('fidelite')).status).toBe(200);
         expect(db.updateSalon.mock.calls[1][1].loyalty).toBeUndefined();
         expect((await setPlan('gratuit')).status).toBe(400);
+    });
+});
+
+describe('app fidélité : scan au comptoir', () => {
+    const scan = (body = {}, id = 'c1', auth = owner) => request(server).post(`/api/pro/salon/s1/clients/${id}/loyalty/scan`).set('Authorization', auth).send(body);
+    const stamp = (stamps, minutesAgo, type = 'adjust') => ({ type, stamps, at: new Date(Date.now() - minutesAgo * 60000).toISOString() });
+    const client = (events = []) => db.findClientById.mockResolvedValue({ _id: 'c1', salon: 's1', name: 'Léa Morel', loyaltyEvents: events, loyaltyVersion: events.length });
+    beforeEach(() => { use(salon('fidelite', ON)); db.addClientLoyaltyEvent.mockResolvedValue(true); });
+
+    test('un scan ajoute un tampon', async () => {
+        client([stamp(7, 60 * 24)]);
+        const r = await scan();
+        expect(r.body.data).toMatchObject({ result: 'stamped', client: { id: 'c1', name: 'Léa Morel' }, card: { stamps: 8, remaining: 2 } });
+        expect(db.addClientLoyaltyEvent).toHaveBeenCalledWith('c1', expect.objectContaining({ type: 'adjust', stamps: 1, by: 'owner' }), 1);
+    });
+
+    test('double scan : rien n\'est ajouté sans confirmation', async () => {
+        client([stamp(1, 3)]);
+        expect((await scan()).body.data).toMatchObject({ result: 'recent', minutesAgo: 3, card: { stamps: 1 } });
+        expect(db.addClientLoyaltyEvent).not.toHaveBeenCalled();
+        expect((await scan({ force: true })).body.data).toMatchObject({ result: 'stamped', card: { stamps: 2 } });
+    });
+
+    test('tampon annulé ou ancien : le scan suivant compte', async () => {
+        client([stamp(1, 2), stamp(-1, 1)]);
+        expect((await scan()).body.data.result).toBe('stamped');
+        client([stamp(1, 11)]);
+        expect((await scan()).body.data.result).toBe('stamped');
+    });
+
+    test('carte pleine : récompense à offrir d\'abord', async () => {
+        client([stamp(10, 60)]);
+        expect((await scan()).body.data).toMatchObject({ result: 'full', card: { rewardsAvailable: 1 } });
+        expect(db.addClientLoyaltyEvent).not.toHaveBeenCalled();
+    });
+
+    test('client d\'un autre commerce, autre compte ou scan simultané : refusés', async () => {
+        db.findClientById.mockResolvedValue({ _id: 'c1', salon: 'autre' });
+        expect((await scan()).status).toBe(404);
+        client();
+        const other = `Bearer ${createToken({ ownerId: 'o2', salonId: 's2', role: 'owner' })}`;
+        expect((await scan({}, 'c1', other)).status).toBe(403);
+        db.addClientLoyaltyEvent.mockResolvedValue(false);
+        expect((await scan()).status).toBe(409);
+    });
+});
+
+describe('couleur propre à la carte', () => {
+    const branding = { primaryColor: '#4f46e5', backgroundColor: '#ffffff' };
+    test('choisie dans l\'app, puis retour aux couleurs du site', async () => {
+        use(salon('fidelite', ON, { branding }));
+        const r = await putSettings({ cardColor: '#1F7A5A' });
+        expect(r.body.data).toMatchObject({ cardColor: '#1f7a5a', cardStyle: 'color', theme: { bg: '#1f7a5a', fg: '#ffffff', icon: 'check' }, salon: { name: 'Mon Salon' } });
+        use(salon('fidelite', { ...ON, cardColor: '#1f7a5a', cardStyle: 'color' }, { branding }));
+        // Le portail renvoie toujours cardStyle : la couleur choisie ne doit pas se perdre.
+        expect((await putSettings({ cardStyle: 'color' })).body.data.cardColor).toBe('#1f7a5a');
+        expect((await putSettings({ cardStyle: 'site' })).body.data).toMatchObject({ cardColor: '', theme: { style: 'site', bg: '#ffffff' } });
+    });
+
+    test('couleur invalide refusée', async () => {
+        use(salon('fidelite', ON));
+        expect((await putSettings({ cardColor: 'rouge' })).status).toBe(400);
+    });
+});
+
+describe('système de points', () => {
+    const POINTS = { ...ON, mode: 'points', pointsPerChf: 2, rewards: [{ id: 'menu', name: 'Menu offert', points: 200 }, { id: 'boisson', name: 'Boisson offerte', points: 50 }] };
+    const post = (action, body) => request(server).post(`/api/pro/salon/s1/clients/c1/loyalty/${action}`).set('Authorization', owner).send(body);
+    const client = (events = []) => db.findClientById.mockResolvedValue({ _id: 'c1', salon: 's1', name: 'Léa Morel', loyaltyEvents: events, loyaltyVersion: events.length });
+    const earned = (points, amount, minutesAgo) => ({ type: 'points', points, amount, at: new Date(Date.now() - minutesAgo * 60000).toISOString() });
+    beforeEach(() => { use(salon('fidelite', POINTS)); db.addClientLoyaltyEvent.mockResolvedValue(true); });
+
+    test('réglages : récompenses triées, erreurs refusées, au moins une récompense', async () => {
+        use(salon('fidelite', ON));
+        expect((await putSettings({ mode: 'points' })).status).toBe(400);
+        const r = await putSettings({ mode: 'points', pointsPerChf: 1, rewards: [{ name: 'Menu', points: 200 }, { name: ' Boisson ', points: 50 }] });
+        expect(r.body.data).toMatchObject({ mode: 'points', pointsPerChf: 1, rewards: [{ name: 'Boisson', points: 50 }, { name: 'Menu', points: 200 }] });
+        for (const bad of [{ pointsPerChf: 0 }, { mode: 'x' }, { rewards: [{ name: '', points: 5 }] }, { rewards: [{ name: 'A', points: 1.5 }] }, { rewards: 'x' }]) {
+            expect((await putSettings(bad)).status).toBe(400);
+        }
+    });
+
+    test('pas encore avec l\'agenda, mais un commerce qui passe à Pro garde ses points et son QR code', async () => {
+        use(salon('pro', ON));
+        expect((await putSettings({ mode: 'points', rewards: POINTS.rewards })).status).toBe(400);
+        use(salon('pro', POINTS));
+        client([earned(60, 30, 60)]);
+        const r = await request(server).get(`/api/loyalty/c1/${loyaltySig('c1')}`);
+        expect(r.body.data).toMatchObject({ scan: true, card: { mode: 'points', points: 60 } });
+    });
+
+    test('scan : la carte est lue, puis le montant donne les points', async () => {
+        client([earned(20, 10, 60)]);
+        expect((await post('scan', {})).body.data).toMatchObject({ result: 'amount', card: { points: 20, next: { name: 'Boisson offerte', missing: 30 }, rewardsAvailable: 0 } });
+        expect(db.addClientLoyaltyEvent).not.toHaveBeenCalled();
+        const r = await post('scan', { amount: 18.5 });
+        expect(r.body.data).toMatchObject({ result: 'earned', points: 37, card: { points: 57, reward: 'Boisson offerte', rewardsAvailable: 1, next: { name: 'Menu offert', missing: 143 } } });
+        expect(db.addClientLoyaltyEvent).toHaveBeenCalledWith('c1', expect.objectContaining({ type: 'points', points: 37, amount: 18.5 }), 1);
+    });
+
+    test('montants invalides refusés, centimes comptés juste', async () => {
+        client();
+        for (const amount of [0, -5, '12', null, 10001, 0.2]) expect((await post('scan', { amount })).status).toBe(400);
+        use(salon('fidelite', { ...POINTS, pointsPerChf: 100 }));
+        expect((await post('scan', { amount: 0.29 })).body.data.points).toBe(29);
+    });
+
+    test('même montant deux fois de suite : confirmation demandée', async () => {
+        client([earned(20, 10, 2)]);
+        expect((await post('scan', { amount: 10 })).body.data).toMatchObject({ result: 'recent', points: 20, card: { points: 20 } });
+        expect((await post('scan', { amount: 12 })).body.data.result).toBe('earned');
+        expect((await post('scan', { amount: 10, force: true })).body.data.result).toBe('earned');
+    });
+
+    test('récompense au choix, annulation, jamais sous zéro', async () => {
+        client([earned(60, 30, 60)]);
+        expect((await post('redeem', {})).status).toBe(400);
+        expect((await post('redeem', { rewardId: 'menu' })).status).toBe(409);
+        expect((await post('redeem', { rewardId: 'boisson' })).body.data).toMatchObject({ points: 10, rewardsRedeemed: 1 });
+        expect((await post('adjust', { points: -60 })).body.data.points).toBe(0);
+        expect((await post('adjust', { points: -61 })).status).toBe(400);
+        expect((await post('adjust', { delta: 1 })).status).toBe(400);
+    });
+
+    test('tampons et points comptés à part', async () => {
+        client([{ type: 'adjust', stamps: 4, at: '2026-01-01' }, earned(60, 30, 60)]);
+        expect((await post('scan', {})).body.data.card.points).toBe(60);
+        use(salon('fidelite', { ...POINTS, mode: 'stamps' }));
+        expect((await post('scan', { force: true })).body.data).toMatchObject({ result: 'stamped', card: { stamps: 5 } });
+    });
+
+    test('Wallet, e-mail et page d\'inscription parlent de points', async () => {
+        const { passJson, statusText } = require('../lib/wallet/apple');
+        const { loyaltyObject } = require('../lib/wallet/google');
+        const { pointsCard } = require('../lib/loyalty-points');
+        const { stampStripPng } = require('../lib/wallet/image');
+        const { cardTheme } = require('../lib/wallet/theme');
+        const s = salon('fidelite', POINTS);
+        const card = pointsCard({ loyaltyEvents: [{ type: 'points', points: 60 }] }, _test.loyaltySettingsOf(s));
+        expect(statusText(card)).toBe('À vous offrir : Boisson offerte. Encore 140 points avant : Menu offert');
+        const pass = passJson({ cfg: {}, salon: s, card, serial: 'c1', scanUrl: 'https://x/pro?carte=c1' });
+        expect(pass.storeCard.headerFields[0]).toMatchObject({ label: 'POINTS', value: '60' });
+        expect(JSON.stringify(pass)).not.toMatch(/tampon|undefined/i);
+        expect(loyaltyObject({ issuerId: 'i' }, { salon: s, client: { _id: 'c1' }, card, scanUrl: 'x' }).loyaltyPoints).toEqual({ label: 'Points', balance: { int: 60 } });
+        expect((await stampStripPng({ progress: card.progress, stamps: 3, stampsRequired: 10, theme: cardTheme(s) })).length).toBeGreaterThan(100);
+        expect((await request(server).get('/api/salon/mon-salon/loyalty')).body.data.points).toMatchObject({ earn: '1 CHF dépensé = 2 points' });
+    });
+});
+
+describe('app fidélité : historique, chiffres du mois et affiche', () => {
+    const now = new Date().toISOString(), old = '2020-01-05T10:00:00.000Z';
+    const get = path => request(server).get(`/api/pro/salon/s1/${path}`).set('Authorization', owner);
+
+    test('derniers mouvements, du plus récent au plus ancien', async () => {
+        use(salon('fidelite', ON));
+        db.findClientById.mockResolvedValue({ _id: 'c1', salon: 's1', loyaltyEvents: [
+            { type: 'adjust', stamps: 1, at: old, byId: 'o1' }, { type: 'redeem', stamps: 10, at: old },
+            { type: 'points', points: 18, amount: 18.5, at: now }, { type: 'spend', points: 50, reward: 'Boisson', at: now },
+        ] });
+        const res = await get('clients/c1/loyalty/history');
+        expect(res.body.data).toEqual({ booking: false, events: [
+            { at: now, kind: 'reward', name: 'Boisson', points: 50 }, { at: now, kind: 'points', value: 18, amount: 18.5 },
+            { at: old, kind: 'reward', name: '' }, { at: old, kind: 'stamps', value: 1 },
+        ] });
+        db.findClientById.mockResolvedValue({ _id: 'c1', salon: 'autre' });
+        expect((await get('clients/c1/loyalty/history')).status).toBe(404);
+    });
+
+    test('chiffres du mois : un ajout annulé ne compte pas', async () => {
+        db.findClients.mockResolvedValueOnce([
+            { createdAt: now, loyaltyEvents: [{ type: 'adjust', stamps: 1, at: now }, { type: 'adjust', stamps: 1, at: now }, { type: 'adjust', stamps: -1, at: now }] },
+            { createdAt: old, loyaltyEvents: [{ type: 'points', points: 9, at: now }, { type: 'spend', points: 50, at: now }, { type: 'points', points: 9, at: old }] },
+            { createdAt: old },
+        ]);
+        expect((await get('loyalty/month')).body.data).toEqual({ visits: 2, rewards: 1, newClients: 1 });
+        expect((await request(server).get('/api/pro/salon/s2/loyalty/month').set('Authorization', owner)).status).toBe(403);
+    });
+
+    test('affiche à imprimer', async () => {
+        const res = await request(server).get('/carte/mon-salon/affiche');
+        expect(res.status).toBe(200);
+        expect(res.text).toContain('Imprimer');
     });
 });

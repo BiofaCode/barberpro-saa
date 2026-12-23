@@ -20,6 +20,16 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
   existe déjà, le lien n'est jamais affiché : il part à l'adresse enregistrée.
 - Tampon : le QR code de la carte du client ouvre sa fiche dans le portail (`/pro?carte=<id>`), puis « +1 tampon ».
 
+### App fidélité à part (23 décembre 2026, branche `claude/project-thread-chnw2j`)
+
+- Dossier `fidelite_app/` (Flutter), marque Fidelmo (UE et France non vérifiées), rose et noir, logo provisoire, voir son `README.md`. Même serveur et mêmes comptes que Kreno.
+- `salon.loyalty.mode` : `stamps` (tampons, comme avant) ou `points` (`pointsPerChf`, `rewards`), voir `lib/loyalty-points.js`.
+  Les points ne sont pas encore proposés aux salons avec réservation.
+- Scan : `POST …/clients/:id/loyalty/scan`. Deuxième scan dans les 10 min = confirmation demandée.
+- `salon.loyalty.cardColor` : couleur propre à la carte, réglée dans l'app.
+- Historique d'une carte et chiffres du mois : `lib/loyalty-activity.js`. Affiche A4 du comptoir : `/carte/<slug>/affiche`.
+- Le portail affiche les points mais ne les ajoute pas : c'est dans l'app.
+
 ### Fait le 22 décembre 2026 (branche `claude/project-thread-q0eugs`) — carte de fidélité : design + envoi
 
 - Look tiré du salon (`lib/wallet/theme.js`) : même thème pour Wallet, page client, portail et app. Fond du site
