@@ -764,7 +764,7 @@ async function daySlots(salon, { date, duration, employeeId = null, staff = null
 
     const sameStaff = other => !employeeId || !other || String(other) === String(employeeId);
     const [bookings, blocks] = await Promise.all([
-        db.findBookings({ salon: salon._id, date, status: { $in: ['confirmed', 'pending'] } }),
+        db.findBookings({ salon: salon._id, date, status: { $in: BUSY_STATUSES } }),
         db.findBlocks({ salonId: salon._id, date }),
     ]);
     const busy = [
@@ -788,13 +788,29 @@ async function daySlots(salon, { date, duration, employeeId = null, staff = null
     return { closed: false, slots, others: all.filter(t => !slots.includes(t)) };
 }
 
+// Statuses that occupy their time slot. « En cours » counts: the chair is taken.
+const BUSY_STATUSES = ['confirmed', 'pending', 'in_progress'];
+
+// "Is this slot free?" and the write that follows must not interleave with another
+// booking of the same salon: without this, requests arriving together all see the
+// slot free and all get it. In memory: enough while the site runs on one instance.
+const salonLocks = new Map();
+function withSalonLock(salonId, fn) {
+    const key = String(salonId);
+    const run = (salonLocks.get(key) || Promise.resolve()).then(fn);
+    const tail = run.catch(() => {});
+    salonLocks.set(key, tail);
+    tail.then(() => { if (salonLocks.get(key) === tail) salonLocks.delete(key); });
+    return run;
+}
+
 async function hasConflict(salonId, employeeId, date, time, duration, excludeId = null) {
     if (!date || !time) return false;
-    const existing = await db.findBookings({ salon: salonId, date, status: { $in: ['confirmed', 'pending'] } });
+    const existing = await db.findBookings({ salon: salonId, date, status: { $in: BUSY_STATUSES } });
     const start = timeToMinutes(time);
     const end = start + (duration || 30);
     for (const b of existing) {
-        if (excludeId && b._id === excludeId) continue;
+        if (excludeId && String(b._id) === String(excludeId)) continue;
         // Skip if both have different specific employees assigned
         if (employeeId && b.employeeId && String(employeeId) !== String(b.employeeId)) continue;
         const bStart = timeToMinutes(b.time);
@@ -2321,16 +2337,14 @@ route('PUT', '/api/pro/salon/:salonId/bookings/:bookingId', async (req, res, par
     const isReschedule = (body.date && body.date !== existing.date) ||
                          (body.time && body.time !== existing.time);
     const willBeActive = !['cancelled', 'no_show'].includes(updates.status || existing.status);
+    const newDate = body.date || existing.date;
+    const newTime = body.time || existing.time;
+    // Restored (e.g. cancelled → confirmed): someone may have taken the slot since.
+    // Past days are only corrections, there is no slot left to protect.
+    const isRestored = updates.status && BUSY_STATUSES.includes(updates.status) &&
+                       !BUSY_STATUSES.includes(existing.status) && newDate >= localDateStr();
+    const needsFreeSlot = (isReschedule && willBeActive) || isRestored;
     if (isReschedule && willBeActive) {
-        const newDate = body.date || existing.date;
-        const newTime = body.time || existing.time;
-        const conflict = await hasConflict(
-            params.salonId, existing.employeeId, newDate, newTime,
-            existing.duration || 30, params.bookingId,
-        );
-        if (conflict) {
-            return json(res, 409, { success: false, error: 'Ce créneau est déjà occupé.' });
-        }
         // Moved after its reminder went out → remind again for the new slot.
         // Imported bookings keep their flag (the old system sends their reminders).
         if (existing.reminderSent && existing.source !== 'import') updates.reminderSent = false;
@@ -2339,7 +2353,16 @@ route('PUT', '/api/pro/salon/:salonId/bookings/:bookingId', async (req, res, par
     // Qui a annulé : seules les annulations du client comptent pour « client à risque ».
     if (updates.status === 'cancelled' && existing.status !== 'cancelled') updates.cancelledBy = 'salon';
 
-    const booking = await db.updateBooking(params.bookingId, updates);
+    const booking = await withSalonLock(params.salonId, async () => {
+        if (needsFreeSlot && await hasConflict(
+            params.salonId, existing.employeeId, newDate, newTime,
+            existing.duration || 30, params.bookingId,
+        )) return 'conflict';
+        return db.updateBooking(params.bookingId, updates);
+    });
+    if (booking === 'conflict') {
+        return json(res, 409, { success: false, error: 'Ce créneau est déjà occupé.' });
+    }
     if (!booking) return json(res, 404, { success: false });
     json(res, 200, { success: true, data: booking });
     // La carte de fidélité dans le Wallet suit le statut (visite faite, absent, annulé)
@@ -2377,10 +2400,6 @@ route('POST', '/api/pro/salon/:salonId/bookings', async (req, res, params) => {
         return json(res, 403, { success: false, error: 'Les rendez-vous ne sont pas inclus dans le pack Fidélité. Passez au pack Starter ou Pro.' });
     }
 
-    const client = await db.findOrCreateClient(params.salonId, {
-        name: body.clientName, email: body.clientEmail || '', phone: body.clientPhone || '',
-    });
-
     // Determine employee defaults if not provided in the payload and an employee creates it
     let employeeId = body.employeeId || null;
     let employeeName = body.employeeName || null;
@@ -2390,25 +2409,28 @@ route('POST', '/api/pro/salon/:salonId/bookings', async (req, res, params) => {
         if (emp) employeeName = emp.name;
     }
 
-    if (body.date && body.time && await hasConflict(params.salonId, employeeId, body.date, body.time, body.duration || 30)) {
-        return json(res, 409, { success: false, error: 'Ce créneau est déjà occupé.' });
-    }
-
-    const booking = await db.createBooking({
-        salon: params.salonId, client: client._id,
-        clientName: body.clientName, clientEmail: body.clientEmail || '', clientPhone: body.clientPhone || '',
-        serviceName: body.serviceName || '', serviceIcon: body.serviceIcon || '✂️',
-        price: body.price || 0, duration: body.duration || 30,
-        date: body.date, time: body.time, notes: body.notes || '',
-        employeeId, employeeName,
-        status: 'confirmed', source: body.source || 'manual',
-        cancelToken: crypto.randomBytes(16).toString('hex'),
+    const booking = await withSalonLock(params.salonId, async () => {
+        if (body.date && body.time && await hasConflict(params.salonId, employeeId, body.date, body.time, body.duration || 30)) return null;
+        const client = await db.findOrCreateClient(params.salonId, {
+            name: body.clientName, email: body.clientEmail || '', phone: body.clientPhone || '',
+        });
+        return db.createBooking({
+            salon: params.salonId, client: client._id,
+            clientName: body.clientName, clientEmail: body.clientEmail || '', clientPhone: body.clientPhone || '',
+            serviceName: body.serviceName || '', serviceIcon: body.serviceIcon || '✂️',
+            price: body.price || 0, duration: body.duration || 30,
+            date: body.date, time: body.time, notes: body.notes || '',
+            employeeId, employeeName,
+            status: 'confirmed', source: body.source || 'manual',
+            cancelToken: crypto.randomBytes(16).toString('hex'),
+        });
     });
+    if (!booking) return json(res, 409, { success: false, error: 'Ce créneau est déjà occupé.' });
 
     console.log(`  📅 RDV manuel: ${body.clientName} - ${body.serviceName} @ ${body.date} ${body.time}`);
     json(res, 201, { success: true, data: booking });
     // Visite saisie après coup (date passée) : elle compte tout de suite sur la carte Wallet.
-    if (body.date < localDateStr()) walletRefresh(client._id);
+    if (body.date < localDateStr()) walletRefresh(booking.client);
 
     // Non-blocking: email + SMS
     const salon = await db.findSalonById(params.salonId);
@@ -4492,7 +4514,7 @@ route('GET', '/api/salon/:slug/available-slots', async (req, res, params) => {
     // Same filter as hasConflict (what the server will accept when booking):
     // no staff chosen → every booking counts; else that person's + unassigned ones.
     const sameStaff = other => !employeeId || !other || String(other) === employeeId;
-    const bookings = await db.findBookings({ salon: salon._id, date, status: { $in: ['confirmed', 'pending'] } });
+    const bookings = await db.findBookings({ salon: salon._id, date, status: { $in: BUSY_STATUSES } });
     const taken = bookings
         .filter(b => sameStaff(b.employeeId))
         .map(b => ({ start: b.time, duration: b.duration || 30 }));
@@ -4577,24 +4599,42 @@ route('POST', '/api/salon/:slug/book', async (req, res, params) => {
 
     // Conflict check with the server-side duration: a client-supplied short
     // duration would otherwise let a long service overlap the next booking.
-    if (await hasConflict(salon._id, body.employeeId || null, body.date, body.time, duration)) {
+    const requestId = str(body.requestId, 64);
+    let alreadySaved = null;
+    const booking = await withSalonLock(salon._id, async () => {
+        if (await hasConflict(salon._id, body.employeeId || null, body.date, body.time, duration)) {
+            // The page retries when the answer got lost (network cut): if this very
+            // request was saved the first time, confirm it instead of "slot taken".
+            if (requestId) {
+                [alreadySaved = null] = await db.findBookings({
+                    salon: salon._id, requestId, date: body.date, time: body.time,
+                    serviceName: body.serviceName, clientName: body.clientName,
+                    employeeId: body.employeeId || null, status: { $in: BUSY_STATUSES },
+                });
+            }
+            return null;
+        }
+
+        const client = await db.findOrCreateClient(salon._id, {
+            name: body.clientName, email: body.clientEmail, phone: body.clientPhone,
+        });
+
+        return db.createBooking({
+            salon: salon._id, client: client._id,
+            clientName: body.clientName, clientEmail: body.clientEmail, clientPhone: body.clientPhone,
+            serviceName: body.serviceName, serviceIcon,
+            price, duration,
+            date: body.date, time: body.time, notes: body.notes || '',
+            employeeId: body.employeeId || null, employeeName: body.employeeName || null,
+            status: 'confirmed', source: 'website',
+            ...(requestId ? { requestId } : {}),
+            cancelToken: crypto.randomBytes(16).toString('hex'),
+        });
+    });
+    if (alreadySaved) return json(res, 200, { success: true, data: alreadySaved });
+    if (!booking) {
         return json(res, 409, { success: false, error: 'Ce créneau n\'est plus disponible. Veuillez choisir un autre horaire.' });
     }
-
-    const client = await db.findOrCreateClient(salon._id, {
-        name: body.clientName, email: body.clientEmail, phone: body.clientPhone,
-    });
-
-    const booking = await db.createBooking({
-        salon: salon._id, client: client._id,
-        clientName: body.clientName, clientEmail: body.clientEmail, clientPhone: body.clientPhone,
-        serviceName: body.serviceName, serviceIcon,
-        price, duration,
-        date: body.date, time: body.time, notes: body.notes || '',
-        employeeId: body.employeeId || null, employeeName: body.employeeName || null,
-        status: 'confirmed', source: 'website',
-        cancelToken: crypto.randomBytes(16).toString('hex'),
-    });
 
     console.log(`  📅 Nouveau RDV: ${body.clientName} - ${body.serviceName} @ ${salon.name} (${body.date} ${body.time})`);
     json(res, 201, { success: true, data: booking });
@@ -4680,9 +4720,6 @@ route('POST', '/api/salon/:slug/payment/checkout', async (req, res, params) => {
     const duration = service.duration || 30;
     const slotError = await publicSlotError(salon, body, duration);
     if (slotError) return json(res, 400, { success: false, error: slotError });
-    if (await hasConflict(salon._id, body.employeeId || null, body.date, body.time, duration)) {
-        return json(res, 409, { success: false, error: 'Ce créneau n\'est plus disponible. Veuillez choisir un autre horaire.' });
-    }
 
     const amountCents = Math.round(service.price * 100);
     const amountCHF = service.price;
@@ -4691,21 +4728,27 @@ route('POST', '/api/salon/:slug/payment/checkout', async (req, res, params) => {
     const platformFeeCents = Math.round(service.price * 100 * 2.5 / 100);
 
     // Crée le booking en statut pending_payment
-    const client = await db.findOrCreateClient(salon._id, {
-        name: body.clientName, email: body.clientEmail, phone: body.clientPhone, price: 0
+    const booking = await withSalonLock(salon._id, async () => {
+        if (await hasConflict(salon._id, body.employeeId || null, body.date, body.time, duration)) return null;
+        const client = await db.findOrCreateClient(salon._id, {
+            name: body.clientName, email: body.clientEmail, phone: body.clientPhone, price: 0
+        });
+        return db.createBooking({
+            salon: salon._id, client: client._id,
+            clientName: body.clientName, clientEmail: body.clientEmail, clientPhone: body.clientPhone,
+            serviceName: body.serviceName, serviceIcon: body.serviceIcon || '✂️',
+            price: service.price, duration,
+            date: body.date, time: body.time, notes: body.notes || '',
+            employeeId: body.employeeId || null, employeeName: body.employeeName || null,
+            status: 'pending', source: 'website',
+            paymentStatus: 'pending_payment',
+            amountPaid: 0,
+            cancelToken: crypto.randomBytes(16).toString('hex'),
+        });
     });
-    const booking = await db.createBooking({
-        salon: salon._id, client: client._id,
-        clientName: body.clientName, clientEmail: body.clientEmail, clientPhone: body.clientPhone,
-        serviceName: body.serviceName, serviceIcon: body.serviceIcon || '✂️',
-        price: service.price, duration,
-        date: body.date, time: body.time, notes: body.notes || '',
-        employeeId: body.employeeId || null, employeeName: body.employeeName || null,
-        status: 'pending', source: 'website',
-        paymentStatus: 'pending_payment',
-        amountPaid: 0,
-        cancelToken: crypto.randomBytes(16).toString('hex'),
-    });
+    if (!booking) {
+        return json(res, 409, { success: false, error: 'Ce créneau n\'est plus disponible. Veuillez choisir un autre horaire.' });
+    }
 
     const baseUrl = SITE_URL;
     const label = service.name;

@@ -58,8 +58,15 @@ class _BookingDetailSheetState extends State<BookingDetailSheet> {
     HapticFeedback.mediumImpact();
     setState(() => _saving = true);
     final statusStr = widget.booking.copyWith(status: newStatus).statusString;
-    await ApiService.updateBookingStatus(widget.booking.id, statusStr);
-    if (mounted) setState(() { _currentStatus = newStatus; _saving = false; });
+    final ok = await ApiService.updateBookingStatus(widget.booking.id, statusStr);
+    if (!mounted) return;
+    setState(() { if (ok) _currentStatus = newStatus; _saving = false; });
+    if (!ok) {
+      // Refused by the server (e.g. the slot was taken since) or no network.
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Statut non modifié : créneau déjà pris ou pas de réseau.'), backgroundColor: AppTheme.error),
+      );
+    }
   }
 
   Future<void> _reschedule() async {
