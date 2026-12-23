@@ -14,9 +14,32 @@ if (KRENO_EMBED) document.documentElement.classList.add(KRENO_EMBED_MY_BOOKINGS 
 function notifyParent(msg) {
   try { window.parent.postMessage(Object.assign({ source: 'kreno' }, msg), '*'); } catch (e) { /* ignore */ }
 }
+
+// Parrainage : lien d'invitation d'un client (?parrain=…), gardé pendant la visite du site.
+// Le serveur vérifie le code ; faux ou périmé, la réservation se fait normalement.
+let REFERRAL_CODE = '';
+function initReferral() {
+  const key = `kreno_parrain_${window.SALON_SLUG || ''}`;
+  REFERRAL_CODE = new URLSearchParams(window.location.search).get('parrain') || '';
+  try {
+    if (REFERRAL_CODE) sessionStorage.setItem(key, REFERRAL_CODE);
+    else REFERRAL_CODE = sessionStorage.getItem(key) || '';
+  } catch (e) { /* stockage bloqué : le code de l'adresse suffit */ }
+  if (!REFERRAL_CODE || !window.SALON_SLUG) return;
+  fetch(`/api/salon/${window.SALON_SLUG}/referral/${encodeURIComponent(REFERRAL_CODE)}`)
+    .then(r => r.json())
+    .then(d => {
+      const row = document.getElementById('bmConfReferralRow');
+      if (!d.success || !d.data.firstName || !row) return;
+      document.getElementById('bmConfReferral').textContent = d.data.firstName;
+      row.style.display = '';
+    })
+    .catch(() => {});
+}
 const salonDataReady = new Promise(resolve => { _salonDataResolve = resolve; });
 
 document.addEventListener('DOMContentLoaded', async () => {
+  initReferral();
   if (window.SALON_SLUG) {
     try {
       const res = await fetch(`/api/salon/${window.SALON_SLUG}`);
@@ -988,6 +1011,7 @@ async function submitBooking() {
     clientEmail: document.getElementById('bmEmail').value,
     clientPhone: document.getElementById('bmPhone').value,
     notes: document.getElementById('bmNotes').value || '',
+    referralCode: REFERRAL_CODE || undefined,
   };
 
   const paymentMode = bmState.service?.paymentMode || 'none';
