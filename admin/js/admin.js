@@ -196,8 +196,7 @@ async function loadDashboard() {
     const s = statsRes.data;
     // Compute MRR from salon plans
     const salons = salonsRes.success ? salonsRes.data : [];
-    const planPrices = { fidelite: 20, starter: 39, pro: 49, premium: 89 };
-    const mrr = salons.reduce((sum, salon) => sum + (planPrices[salon.subscription?.plan || 'pro'] || 49), 0);
+    const mrr = salons.reduce((sum, salon) => sum + salonPrice(salon), 0);
     const planCounts = salons.reduce((acc, salon) => {
       const p = salon.subscription?.plan || 'pro';
       acc[p] = (acc[p] || 0) + 1;
@@ -260,7 +259,8 @@ async function loadDashboard() {
 }
 
 // ============ SALONS (tes clients) ============
-const PLAN_PRICES = { fidelite: 20, starter: 39, pro: 49, premium: 89 };
+// Prix payé par le salon, calculé par le serveur (les anciens abonnés gardent leur tarif).
+const salonPrice = salon => Number(salon.subscription?.price) || 0;
 const PLAN_LABELS = { fidelite: '🎁 Fidélité', starter: '🥉 Starter', pro: '🥈 Pro', premium: '🥇 Premium' };
 
 let _activePlanFilter = '';
@@ -309,7 +309,7 @@ function renderSalonCards(salons) {
   }
   container.innerHTML = salons.map(s => {
     const plan = s.subscription?.plan || 'pro';
-    const mrr = PLAN_PRICES[plan] || 49;
+    const mrr = salonPrice(s);
     const createdDate = s.createdAt ? new Date(s.createdAt).toLocaleDateString('fr-CH', { day:'2-digit', month:'short', year:'2-digit' }) : '—';
     return `
         <div class="salon-card">
@@ -435,9 +435,9 @@ function openCreateSalonModal() {
         <div class="form-group">
             <label class="form-label">Plan</label>
             <select class="form-input form-input-full" id="mPlan">
-                <option value="fidelite">Fidélité seule (20 CHF/mois)</option>
+                <option value="fidelite">Fidélité seule (29 CHF/mois)</option>
                 <option value="starter">Starter (39 CHF/mois)</option>
-                <option value="pro" selected>Pro (49 CHF/mois)</option>
+                <option value="pro" selected>Pro (59 CHF/mois)</option>
                 <option value="premium">Premium (89 CHF/mois)</option>
             </select>
         </div>
@@ -654,8 +654,7 @@ async function loadRevenuePage() {
   const res = await api('/api/admin/salons');
   if (!res.success) { el.innerHTML = '<div class="empty-state">Erreur de chargement</div>'; return; }
   const salons = res.data;
-  const prices = { fidelite: 20, starter: 39, pro: 49, premium: 89 };
-  const mrr = salons.reduce((s, x) => s + (prices[x.subscription?.plan || 'pro'] || 49), 0);
+  const mrr = salons.reduce((s, x) => s + salonPrice(x), 0);
   const arr = mrr * 12;
   const counts = salons.reduce((a, x) => { const p = x.subscription?.plan || 'pro'; a[p] = (a[p] || 0) + 1; return a; }, {});
 
@@ -697,7 +696,7 @@ async function loadRevenuePage() {
                   <div style="font-size:.75rem;font-family:monospace;color:var(--text-muted)">/s/${s.slug}</div>
                 </td>
                 <td><span class="badge badge-${s.subscription?.plan === 'premium' ? 'active' : s.subscription?.plan === 'pro' ? 'pending' : 'cancelled'}">${s.subscription?.plan || 'pro'}</span></td>
-                <td style="font-weight:700;color:var(--primary)">${(prices[s.subscription?.plan || 'pro'] || 49).toFixed(2)}</td>
+                <td style="font-weight:700;color:var(--primary)">${salonPrice(s).toFixed(2)}</td>
                 <td>${s.stats?.bookings || 0}</td>
                 <td>${s.stats?.clients || 0}</td>
                 <td>

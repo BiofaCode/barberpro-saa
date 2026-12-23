@@ -1,5 +1,5 @@
 /**
- * Formule « Fidélité » (20 CHF, sans réservation) et carte réservée à Pro / Premium.
+ * Formule « Fidélité » (sans réservation) et carte réservée à Pro / Premium.
  * Un salon Starter qui utilisait déjà la carte la garde.
  */
 jest.mock('../db', () => ({
@@ -28,7 +28,7 @@ const request = require('supertest');
 const db = require('../db');
 const email = require('../email');
 const { server, createToken, _test } = require('../server');
-const { mayUseLoyalty, hasBooking, planOf } = require('../lib/plans');
+const { PLAN_CHF, monthlyPrice, mayUseLoyalty, hasBooking, planOf } = require('../lib/plans');
 const { loyaltySig } = _test;
 
 afterAll(() => server.close());
@@ -66,6 +66,25 @@ describe('qui a droit à quoi', () => {
         expect(saved).toMatchObject({ enabled: false, kept: true });
         use(salon('starter', saved));
         expect((await putSettings({ enabled: true })).status).toBe(200);
+    });
+});
+
+describe('prix', () => {
+    test('tarif actuel pour les nouveaux, ancien prix pour les abonnés d\'avant', () => {
+        expect(PLAN_CHF).toEqual({ fidelite: 29, starter: 39, pro: 59, premium: 89 });
+        expect(['fidelite', 'starter', 'pro', 'premium'].map(p => monthlyPrice(salon(p)))).toEqual([20, 39, 49, 89]);
+        expect(monthlyPrice({ subscription: { plan: 'pro', price: 59 } })).toBe(59);
+        expect(monthlyPrice({ subscription: { plan: 'pro', price: 40 } })).toBe(40);
+    });
+
+    test('changer de formule prend le tarif actuel, garder la même ne change rien', async () => {
+        const change = async (s, plan) => {
+            use(s);
+            const r = await request(server).put('/api/admin/salons/s1/plan').set('Authorization', admin).send({ plan });
+            return r.body.data.price;
+        };
+        expect(await change(salon('fidelite', ON), 'pro')).toBe(59);
+        expect(await change(salon('pro', null, { subscription: { plan: 'pro', price: 49 } }), 'pro')).toBe(49);
     });
 });
 

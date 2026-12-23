@@ -23,7 +23,7 @@ const appleWallet = require('./lib/wallet/apple');
 const googleWallet = require('./lib/wallet/google');
 const { stampStripPng, iconPng, trimLogo } = require('./lib/wallet/image');
 const qrcode = require('qrcode-generator');
-const { PLANS: PLAN_PRICES, PLAN_CHF, planOf, hasBooking, mayUseLoyalty } = require('./lib/plans');
+const { PLANS: PLAN_PRICES, PLAN_CHF, monthlyPrice, planOf, hasBooking, mayUseLoyalty } = require('./lib/plans');
 const { cardTheme, CARD_STYLES } = require('./lib/wallet/theme');
 const { salonSeoHead } = require('./lib/salon-seo');
 const siteThemes = require('./lib/site-themes');
@@ -1030,8 +1030,7 @@ route('GET', '/api/admin/stats', async (req, res) => {
     const totalBookings = await db.countAllBookings();
     const totalClients = await db.countAllClients();
     const salons = await db.findSalons();
-    // Pricing: Flat 49.90 CHF per salon
-    const revenueEstimate = salons.reduce((sum, s) => sum + (s.subscription?.price || 49.90), 0);
+    const revenueEstimate = salons.reduce((sum, s) => sum + monthlyPrice(s), 0);
     json(res, 200, { success: true, data: { totalSalons, totalOwners, totalEmployees, totalBookings, totalClients, revenueEstimate: revenueEstimate.toFixed(2) } });
 });
 
@@ -1045,6 +1044,7 @@ route('GET', '/api/admin/salons', async (req, res) => {
         const clientCount = await db.countClients({ salon: salon._id });
         result.push({
             ...salon,
+            subscription: { ...(salon.subscription || {}), price: monthlyPrice(salon) },
             owner: owner ? db.ownerToJSON(owner) : null,
             stats: { employees: empCount, bookings: bookCount, clients: clientCount }
         });
@@ -1098,7 +1098,7 @@ route('POST', '/api/admin/salons', async (req, res) => {
         subscription: {
             plan: body.subscription?.plan || 'pro',
             status: 'active',
-            price: (PLAN_PRICES[body.subscription?.plan || 'pro']?.amount || 4900) / 100,
+            price: PLAN_CHF[body.subscription?.plan || 'pro'] || PLAN_CHF.pro,
         },
         ...(body.subscription?.plan === 'fidelite' ? { loyalty: LOYALTY_START } : {}),
         smsReminders: { enabled: false, status: 'En développement' },
@@ -1227,6 +1227,8 @@ route('PUT', '/api/admin/salons/:id/plan', async (req, res, params) => {
 
     const oldPlan = salon.subscription?.plan || 'starter';
     const subscription = { ...(salon.subscription || {}), plan: body.plan };
+    // Nouvelle formule = tarif actuel ; même formule = le salon garde son prix.
+    if (body.plan !== planOf(salon)) subscription.price = PLAN_CHF[body.plan];
     // Retour à une formule sans fidélité : la carte s'arrête (les tampons restent enregistrés).
     const losesLoyalty = PLAN_PRICES[planOf(salon)].loyalty && !PLAN_PRICES[body.plan].loyalty && salon.loyalty?.enabled;
     await db.updateSalon(params.id, { subscription, ...(losesLoyalty ? { loyalty: { ...salon.loyalty, enabled: false, kept: false } } : {}) });
@@ -1254,7 +1256,7 @@ route('GET', '/api/admin/salons/export-csv', async (req, res) => {
     for (const s of salons) {
         const plan = s.subscription?.plan || 'starter';
         const status = s.subscription?.status || 'unknown';
-        const mrr = (status === 'active' || status === 'trial') ? (PLAN_CHF[plan] || 0) : 0;
+        const mrr = (status === 'active' || status === 'trial') ? monthlyPrice(s) : 0;
         const ownerEmail = s.owner?.email || '';
         const created = s.createdAt ? new Date(s.createdAt).toLocaleDateString('fr-FR') : '';
         rows.push([
@@ -3688,7 +3690,7 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
                 vendredi: { open: '09:00', close: '19:00' },
                 samedi: { open: '09:00', close: '18:00' },
             },
-            subscription: { plan: plan || 'pro', status: 'pending_payment' },
+            subscription: { plan: plan || 'pro', status: 'pending_payment', price: PLAN_CHF[plan || 'pro'] },
             ...(plan === 'fidelite' ? { loyalty: LOYALTY_START } : {}),
             smsReminders: { enabled: false, status: 'En développement' },
             rating: 0,

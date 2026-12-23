@@ -7,7 +7,7 @@ import 'home_screen.dart';
 import 'login_screen.dart';
 
 /// Prix catalogue (CHF/mois), comme `PLAN_PRICES` côté serveur.
-const _planPrices = {'fidelite': 20.0, 'starter': 39.0, 'pro': 49.0, 'premium': 89.0};
+const _planPrices = {'fidelite': 29.0, 'starter': 39.0, 'pro': 59.0, 'premium': 89.0};
 const _planLabels = {'fidelite': 'Fidélité', 'starter': 'Starter', 'pro': 'Pro', 'premium': 'Premium'};
 
 String _plan(Map<String, dynamic> s) => (s['subscription']?['plan'] ?? 'pro').toString();
@@ -17,7 +17,7 @@ String _plan(Map<String, dynamic> s) => (s['subscription']?['plan'] ?? 'pro').to
 double _price(Map<String, dynamic> s) {
   final p = s['subscription']?['price'];
   if (p is num) return p.toDouble();
-  return _planPrices[_plan(s)] ?? 49;
+  return _planPrices[_plan(s)] ?? 59;
 }
 
 /// Un salon compte dans le revenu s'il est actif et n'est pas une démo.
