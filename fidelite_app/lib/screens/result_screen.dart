@@ -57,6 +57,7 @@ class _ResultScreenState extends State<ResultScreen> {
 
   String get _title => switch (_step) {
         _Step.stamped => _card.isFull ? 'Carte pleine !' : 'Tampon ajouté',
+        _Step.recent when widget.result.fromBooking => 'Le rendez-vous d\'aujourd\'hui compte déjà',
         _Step.recent => widget.result.minutesAgo < 1 ? 'Tampon déjà ajouté à l\'instant' : 'Tampon déjà ajouté il y a ${widget.result.minutesAgo} min',
         _Step.full => 'Carte pleine !',
         _Step.redeemed => 'Récompense offerte',
@@ -103,7 +104,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 canRedeem ? OutlinedButton(onPressed: tap(_done), style: OutlinedButton.styleFrom(backgroundColor: Brand.surface), child: Text(widget.doneLabel)) : FilledButton(onPressed: tap(_done), child: Text(widget.doneLabel)),
                 switch (_step) {
                   _Step.stamped => TextButton(onPressed: tap(_undo), child: const Text('Annuler ce tampon')),
-                  _Step.recent => TextButton(onPressed: tap(_force), child: const Text('Ajouter un autre tampon')),
+                  _Step.recent => TextButton(onPressed: tap(_force), child: Text(widget.result.fromBooking ? 'Ajouter quand même un tampon' : 'Ajouter un autre tampon')),
                   _Step.full => TextButton(onPressed: tap(_force), child: const Text('Plus tard, ajouter un tampon')),
                   _ => const SizedBox(height: 48),
                 },

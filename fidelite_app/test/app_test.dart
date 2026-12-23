@@ -90,6 +90,30 @@ void main() {
     expect(server.calls.last, 'POST scan {"force":true}');
   });
 
+  testWidgets('rendez-vous du jour : il compte déjà, on peut ajouter quand même', (t) async {
+    const booked = {'minutesAgo': 0, 'reason': 'booking'};
+    server.answers.addAll([scan('recent', stampCard(8), booked), scan('stamped', stampCard(9))]);
+    await showScanner(t, code);
+    expect(find.text('Le rendez-vous d\'aujourd\'hui compte déjà'), findsOneWidget);
+    await t.tap(find.text('Ajouter quand même un tampon'));
+    await t.pumpAndSettle();
+    expect(find.text('9 tampons sur 10'), findsOneWidget);
+    await t.tap(find.text('Client suivant'));
+    await t.pumpAndSettle();
+
+    server.answers.addAll([scan('amount', pointCard(40)), scan('recent', pointCard(40), {...booked, 'points': 8}), scan('earned', pointCard(48), {'points': 8})]);
+    await showScanner(t, code);
+    await t.tap(find.text('8'));
+    await t.pump();
+    await t.tap(find.text('Ajouter 8 points'));
+    await t.pumpAndSettle();
+    expect(find.text('Le rendez-vous d\'aujourd\'hui compte déjà.'), findsOneWidget);
+    await t.tap(find.text('Ajouter quand même ces points'));
+    await t.pumpAndSettle();
+    expect(find.text('8 points ajoutés'), findsOneWidget);
+    expect(server.calls.last, 'POST scan {"force":true,"amount":8.0}');
+  });
+
   testWidgets('carte pleine : offrir la récompense', (t) async {
     server.answers.addAll([scan('full', stampCard(10)), stampCard(0)]);
     await showScanner(t, code);

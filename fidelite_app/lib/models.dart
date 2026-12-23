@@ -113,7 +113,7 @@ class CardLook {
 enum ScanKind { stamped, recent, full, amount, earned }
 
 class ScanResult {
-  const ScanResult({required this.kind, required this.clientId, required this.clientName, required this.card, this.minutesAgo = 0, this.points = 0});
+  const ScanResult({required this.kind, required this.clientId, required this.clientName, required this.card, this.minutesAgo = 0, this.points = 0, this.fromBooking = false});
 
   factory ScanResult.fromJson(Map<String, dynamic> j) => ScanResult(
         kind: switch (j['result']) { 'recent' => ScanKind.recent, 'full' => ScanKind.full, 'amount' => ScanKind.amount, 'earned' => ScanKind.earned, _ => ScanKind.stamped },
@@ -122,12 +122,16 @@ class ScanResult {
         card: LoyaltyCard.fromJson(Map<String, dynamic>.from(j['card'] as Map)),
         minutesAgo: (j['minutesAgo'] as num?)?.toInt() ?? 0,
         points: (j['points'] as num?)?.toInt() ?? 0,
+        fromBooking: j['reason'] == 'booking',
       );
 
   final ScanKind kind;
   final String clientId, clientName;
   final LoyaltyCard card;
   final int minutesAgo, points;
+
+  /// recent : c'est le rendez-vous du jour qui compte déjà, pas un double scan.
+  final bool fromBooking;
 }
 
 class Client {
