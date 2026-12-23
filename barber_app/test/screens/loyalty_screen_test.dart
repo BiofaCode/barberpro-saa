@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:kreno_app/screens/clients_screen.dart';
+import 'package:kreno_app/screens/clients_tab.dart';
 import 'package:kreno_app/screens/loyalty_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kreno_app/widgets/loyalty_settings_sheet.dart';
 
 Map<String, dynamic> _stamps(String name, int n) => {
@@ -19,8 +21,8 @@ const _pointsCard = {
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  Future<void> show(WidgetTester tester, Widget child) async {
-    tester.view.physicalSize = const Size(960, 2000); // 320 de large : le plus petit iPhone
+  Future<void> show(WidgetTester tester, Widget child, {double width = 320}) async {
+    tester.view.physicalSize = Size(width * 3, 2000); // 320 : le plus petit iPhone
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: child)));
@@ -39,6 +41,18 @@ void main() {
     expect(g.soon.map((c) => c['name']), ['C', 'A']);
     expect(loyaltyMissing(_stamps('C', 9)['loyalty']), 'Encore 1 visite avant : Coupe offerte');
     expect(loyaltyMissing(_pointsCard), 'Encore 43 points avant : Coupe offerte');
+  });
+
+  testWidgets('Clients / Fidélité : le choix est en haut de la page Clients', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await show(tester, const ClientsTab(), width: 500); // la police de test est deux fois plus large
+    expect(find.text('0 clients'), findsOneWidget);
+    await tester.tap(find.text('Fidélité').first);
+    await tester.pumpAndSettle();
+    expect(find.text('0 clients'), findsNothing);
+    tester.state<ClientsTabState>(find.byType(ClientsTab)).showClients();
+    await tester.pumpAndSettle();
+    expect(find.text('0 clients'), findsOneWidget);
   });
 
   testWidgets('réglages : passer aux points montre ses champs et prévient', (tester) async {

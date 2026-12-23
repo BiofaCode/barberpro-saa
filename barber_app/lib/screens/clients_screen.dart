@@ -11,10 +11,10 @@ class ClientsScreen extends StatefulWidget {
   const ClientsScreen({super.key});
 
   @override
-  State<ClientsScreen> createState() => _ClientsScreenState();
+  State<ClientsScreen> createState() => ClientsScreenState();
 }
 
-class _ClientsScreenState extends State<ClientsScreen> {
+class ClientsScreenState extends State<ClientsScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   List<Map<String, dynamic>> _clients = [];
@@ -55,6 +55,8 @@ class _ClientsScreenState extends State<ClientsScreen> {
     super.initState();
     _loadClients();
   }
+
+  Future<void> reload() => _loadClients();
 
   Future<void> _loadClients() async {
     setState(() {

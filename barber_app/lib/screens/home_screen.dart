@@ -9,8 +9,7 @@ import '../services/free_slots.dart';
 import 'admin_salons_screen.dart';
 import 'dashboard_screen.dart';
 import 'appointments_screen.dart';
-import 'clients_screen.dart';
-import 'loyalty_screen.dart';
+import 'clients_tab.dart';
 import 'settings_screen.dart';
 import 'employees_screen.dart';
 import 'services_screen.dart';
@@ -31,14 +30,13 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final _dashboardKey = GlobalKey<DashboardScreenState>();
   final _appointmentsKey = GlobalKey<AppointmentsScreenState>();
-  final _loyaltyKey = GlobalKey<LoyaltyScreenState>();
+  final _clientsKey = GlobalKey<ClientsTabState>();
 
   late final List<Widget> _screens = [
     DashboardScreen(key: _dashboardKey),
     AppointmentsScreen(key: _appointmentsKey),
-    const ClientsScreen(),
+    ClientsTab(key: _clientsKey),
     const SettingsScreen(),
-    LoyaltyScreen(key: _loyaltyKey),
   ];
 
   void openDrawer() => _scaffoldKey.currentState?.openDrawer();
@@ -123,8 +121,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 _NewButton(onTap: _onNewTap),
               ],
               _NavItem(icon: Icons.people_rounded, label: 'Clients', index: 2, current: _currentIndex, onTap: _onTap),
-              if (salonHasLoyalty(ApiService.currentSalon))
-                _NavItem(icon: Icons.card_giftcard_rounded, label: 'Fidélité', index: 4, current: _currentIndex, onTap: _onTap),
               _NavItem(icon: Icons.storefront_rounded, label: 'Salon', index: 3, current: _currentIndex, onTap: _onTap),
             ],
           ),
@@ -137,10 +133,11 @@ class _HomeScreenState extends State<HomeScreen> {
   void _onTap(int index) {
     // Tapping "RDV" again while already on it jumps back to today.
     if (index == 1 && _currentIndex == 1) _appointmentsKey.currentState?.goToToday();
+    // Pareil pour « Clients » : retour à la liste depuis Fidélité.
+    if (index == 2 && _currentIndex == 2) _clientsKey.currentState?.showClients();
     setState(() => _currentIndex = index);
     if (index == 0) _dashboardKey.currentState?.reload();
     if (index == 1) _appointmentsKey.currentState?.reload();
-    if (index == 4) _loyaltyKey.currentState?.reload();
   }
 
   Future<void> _onNewTap() async {

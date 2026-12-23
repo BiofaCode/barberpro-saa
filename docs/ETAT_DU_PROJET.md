@@ -37,7 +37,7 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
   que les visites à partir de ce jour (un historique importé ne donne pas de tampons en double). L'abonnement Stripe
   n'est pas changé par cette route.
 - `findOrCreateClient` reconnaît un numéro écrit autrement (079… / +41 79…), sinon le client perdrait sa carte.
-- App Kreno : onglet « Fidélité » (`loyalty_screen.dart`), réglages communs avec la page Salon
+- App Kreno : choix « Clients / Fidélité » en haut de l'onglet Clients (`clients_tab.dart`, `loyalty_screen.dart`) pour garder « Nouveau » au centre, réglages communs avec la page Salon
   (`loyalty_settings_sheet.dart`). Caché en Starter si la carte n'est pas utilisée. Portail : mêmes réglages.
 
 ### Fait le 22 décembre 2026 (branche `claude/project-thread-q0eugs`) — carte de fidélité : design + envoi
