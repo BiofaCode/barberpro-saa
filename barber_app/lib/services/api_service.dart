@@ -248,6 +248,7 @@ class ApiService {
       final d = Map<String, dynamic>.from(data['data']);
       _token = d['token'];
       _currentUser = Map<String, dynamic>.from(d['user']);
+      loyaltySettings.value = null;
       _currentSalon = d['salon'] != null ? Map<String, dynamic>.from(d['salon']) : null;
       _salonId = _currentUser?['salonId']?.toString();
       _currentUser?['salonId'] = _salonId;
@@ -269,6 +270,7 @@ class ApiService {
     _salonId = null;
     _currentUser = null;
     _currentSalon = null;
+    loyaltySettings.value = null;
     AppTheme.primaryNotifier.value = AppTheme.defaultPrimary;
     final prefs = await SharedPreferences.getInstance();
     for (final k in ['token', 'currentUser', 'currentSalon']) {
@@ -289,6 +291,7 @@ class ApiService {
     _salonId = null;
     _currentUser = null;
     _currentSalon = null;
+    loyaltySettings.value = null;
     AppTheme.primaryNotifier.value = AppTheme.defaultPrimary;
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
@@ -604,15 +607,19 @@ class ApiService {
   }
 
   // ---- Carte de fidélité ----
-  /// action = 'redeem' (récompense offerte) ou 'adjust' (delta = +1 / -1).
-  /// Renvoie la carte à jour, ou le message d'erreur du serveur.
-  static Future<(Map<String, dynamic>?, String?)> loyaltyAction(String clientId, String action, {int? delta}) async {
+  /// Derniers réglages lus ou enregistrés, partagés par l'onglet Fidélité et la page Salon.
+  static final ValueNotifier<Map<String, dynamic>?> loyaltySettings = ValueNotifier(null);
+
+  /// action = 'redeem' (récompense offerte ; points : rewardId), 'adjust' (delta = +1 / -1 tampon,
+  /// ou points = n) ou 'scan' (points : amount = montant payé, force = même si déjà compté).
+  /// Renvoie la carte à jour ('scan' : { result, card, … }), ou le message d'erreur du serveur.
+  static Future<(Map<String, dynamic>?, String?)> loyaltyAction(String clientId, String action, [Map<String, dynamic> body = const {}]) async {
     if (_salonId == null) return (null, 'Non connecté');
     try {
       final res = await _post(
         Uri.parse('$_url/api/pro/salon/$_salonId/clients/$clientId/loyalty/$action'),
         headers: _authHeaders,
-        body: jsonEncode(delta == null ? {} : {'delta': delta}),
+        body: jsonEncode(body),
       );
       final data = jsonDecode(res.body);
       if (data['success'] == true) return (Map<String, dynamic>.from(data['data']), null);
@@ -647,7 +654,7 @@ class ApiService {
     try {
       final res = await _get(Uri.parse('$_url/api/pro/salon/$_salonId/loyalty-settings'), headers: _authHeaders);
       final data = jsonDecode(res.body);
-      if (data['success'] == true) return Map<String, dynamic>.from(data['data']);
+      if (data['success'] == true) return loyaltySettings.value = Map<String, dynamic>.from(data['data']);
     } catch (e) {
       debugPrint('API Error (getLoyaltySettings): $e');
     }
@@ -665,8 +672,7 @@ class ApiService {
         body: jsonEncode(body),
       );
       final data = jsonDecode(res.body);
-      if (data['success'] == true) return (Map<String, dynamic>.from(data['data']), null);
-      if (res.statusCode == 403) return (null, 'Réservé au propriétaire du salon');
+      if (data['success'] == true) return (loyaltySettings.value = Map<String, dynamic>.from(data['data']), null);
       return (null, (data['error'] as String?) ?? 'Erreur');
     } catch (e) {
       debugPrint('API Error (updateLoyaltySettings): $e');

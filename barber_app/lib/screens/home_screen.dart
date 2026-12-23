@@ -9,7 +9,7 @@ import '../services/free_slots.dart';
 import 'admin_salons_screen.dart';
 import 'dashboard_screen.dart';
 import 'appointments_screen.dart';
-import 'clients_screen.dart';
+import 'clients_tab.dart';
 import 'settings_screen.dart';
 import 'employees_screen.dart';
 import 'services_screen.dart';
@@ -30,11 +30,12 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final _dashboardKey = GlobalKey<DashboardScreenState>();
   final _appointmentsKey = GlobalKey<AppointmentsScreenState>();
+  final _clientsKey = GlobalKey<ClientsTabState>();
 
   late final List<Widget> _screens = [
     DashboardScreen(key: _dashboardKey),
     AppointmentsScreen(key: _appointmentsKey),
-    const ClientsScreen(),
+    ClientsTab(key: _clientsKey),
     const SettingsScreen(),
   ];
 
@@ -132,6 +133,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void _onTap(int index) {
     // Tapping "RDV" again while already on it jumps back to today.
     if (index == 1 && _currentIndex == 1) _appointmentsKey.currentState?.goToToday();
+    // Pareil pour « Clients » : retour à la liste depuis Fidélité.
+    if (index == 2 && _currentIndex == 2) _clientsKey.currentState?.showClients();
     setState(() => _currentIndex = index);
     if (index == 0) _dashboardKey.currentState?.reload();
     if (index == 1) _appointmentsKey.currentState?.reload();

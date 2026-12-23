@@ -769,7 +769,7 @@ async function sendLoyaltyCardEmail(client, salon, loyalty) {
   <div style="max-width:560px;margin:32px auto;background:#fff;border-radius:16px;overflow:hidden">
     <div style="padding:32px 28px">
       <h1 style="margin:0 0 12px;font-size:20px;color:#18181b">Bonjour${firstName ? ` ${escEmail(firstName)}` : ''},</h1>
-      <p style="margin:0;font-size:15px;line-height:1.6;color:#52525b">Voici votre carte de fidélité <strong>${escEmail(salonName)}</strong>. Un tampon s'ajoute après chaque visite.</p>
+      <p style="margin:0;font-size:15px;line-height:1.6;color:#52525b">Voici votre carte de fidélité <strong>${escEmail(salonName)}</strong>. ${loyalty.mode === 'points' ? 'Vous gagnez des points à chaque visite.' : 'Un tampon s\'ajoute après chaque visite.'}</p>
       ${buildLoyaltyBlock(loyalty, primaryColor)}
     </div>
   </div>
