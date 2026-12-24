@@ -3115,7 +3115,10 @@ route('POST', '/api/pro/salon/:salonId/clients/:clientId/loyalty/send', async (r
 route('GET', '/api/pro/salon/:salonId/clients/:clientId/loyalty/history', async (req, res, params) => {
     const ctx = await loyaltyClientContext(req, params);
     if (ctx.error) return json(res, ctx.error[0], { success: false, error: ctx.error[1] });
-    json(res, 200, { success: true, data: { events: cardHistory(ctx.client), booking: hasBooking(ctx.salon) } });
+    const filter = { salon: params.salonId };
+    const team = (await Promise.all([db.findOwners(filter), db.findEmployees(filter)])).flat();
+    const staff = Object.fromEntries(team.map(m => [String(m._id), m.name || '']));
+    json(res, 200, { success: true, data: { events: cardHistory(ctx.client, staff), booking: hasBooking(ctx.salon) } });
 });
 
 route('GET', '/api/pro/salon/:salonId/loyalty/month', async (req, res, params) => {

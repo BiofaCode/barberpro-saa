@@ -105,6 +105,19 @@ class Api {
 
   Future<MonthSummary> month() async => MonthSummary.fromJson(_data(await _send('GET', '$_shop/loyalty/month')));
 
+  Future<List<Member>> team() async {
+    final j = await _send('GET', '$_shop/employees');
+    return [for (final m in j['data'] as List) Member.fromJson(Map<String, dynamic>.from(m as Map))];
+  }
+
+  Future<void> addEmployee({required String name, required String email, required String password}) =>
+      _send('POST', '$_shop/employees', body: {'role': 'employee', 'name': name, 'email': email, 'password': password});
+
+  Future<void> removeEmployee(String id) => _send('DELETE', '$_shop/employees/${Uri.encodeComponent(id)}?role=employee');
+
+  Future<void> resetEmployeePassword(String id, String password) =>
+      _send('PUT', '$_shop/employees/${Uri.encodeComponent(id)}/password?role=employee', body: {'password': password});
+
   String get privacyUrl => '$baseUrl/privacy';
 
   Future<CardSettings> settings() async => CardSettings.fromJson(_data(await _send('GET', '$_shop/loyalty-settings')));

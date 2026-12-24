@@ -10,6 +10,7 @@ import '../widgets/stamps.dart';
 import 'demo_screen.dart';
 import 'join_screen.dart';
 import 'reward_sheet.dart';
+import 'team_screen.dart';
 
 /// Réglages de la carte. Chaque changement est enregistré tout de suite.
 class CardScreen extends StatefulWidget {
@@ -169,6 +170,8 @@ class _CardScreenState extends State<CardScreen> {
             if (s.usesPoints && s.welcome) _row('Points de bienvenue', pts(s.welcomePoints), _editWelcome),
           ],
           _row('Logo', s.logo.isEmpty ? 'Ajouter' : 'Changer', _editLogo),
+          if (widget.api.canEdit)
+            _row('Équipe', 'Vos employés', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TeamScreen(api: widget.api)))),
           const SizedBox(height: 18),
           const Text('Couleur', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
