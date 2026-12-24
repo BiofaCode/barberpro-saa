@@ -99,4 +99,11 @@ for (const tab of document.querySelectorAll('.views button')) {
     info.textContent = '';
   });
 }
+// Page d'un métier : l'essai s'ouvre sur son exemple.
+if (maker.dataset.trade) {
+  const el = maker.elements;
+  el.trade.value = maker.dataset.trade;
+  el.color.value = maker.dataset.color;
+  [el.shop.value, el.mode.value, el.reward.value] = EXAMPLES[maker.dataset.trade];
+}
 draw();

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{NAME}}, la carte de fidélité dans le téléphone</title>
-  <meta name="description" content="La carte de fidélité dans le téléphone de vos clients, avec des tampons ou des points. Pour restaurants, barbiers, salons et instituts. 29 CHF par mois.">
-  <link rel="canonical" href="{{SITE}}/">
+  <title>{{NAME}}, {{TITLE}}</title>
+  <meta name="description" content="{{DESCRIPTION}}">
+  <link rel="canonical" href="{{SITE}}/{{PAGE}}">
   <!--ROBOTS-->
   <meta name="theme-color" content="#FFE4EE">
   <link rel="icon" href="{{BASE}}/icon.png" type="image/png">
@@ -28,14 +28,13 @@
 <main>
   <div class="wrap hero">
     <div>
-      <h1>La fidélité, en un scan.</h1>
-      <p class="lead">Posez l'affiche au comptoir. Vos clients la scannent et gardent leur carte dans leur téléphone, avec des tampons ou des points.</p>
+      <h1>{{HEADLINE}}</h1>
+      <p class="lead">{{LEAD}}</p>
       <div class="cta"><a class="btn" href="#essayer">Dessiner ma carte</a> <a href="#tarif">29 CHF par mois</a></div>
     </div>
     <div class="stage" aria-hidden="true">
       <div class="desk"></div>
-      <div class="poster"><b>Kebab du Lac</b><p>Votre carte de fidélité sur votre téléphone</p><img src="{{BASE}}/qr.svg" alt=""><small>200 points<strong>Un menu offert</strong></small></div>
-      <div class="hand"><div class="card dark"><b>Kebab du Lac</b><div class="pts">140 <small>points</small></div><div class="bar" style="--p:70%"></div><div class="foot"><span>À 200 points<strong>Un menu offert</strong></span></div><img class="code" src="{{BASE}}/qr.svg" alt=""></div></div>
+      <!--STAGE-->
     </div>
   </div>
 
@@ -43,7 +42,7 @@
     <div class="wrap maker">
       <div>
         <h2>Dessinez votre carte.</h2>
-        <form id="maker">
+        <form id="maker" data-trade="{{TRADE}}" data-color="{{CARD}}">
           <label>Nom du commerce <input name="shop" maxlength="24" value="Barbier Nord" autocomplete="off"></label>
           <fieldset><legend>Votre activité</legend>
             <label><input type="radio" name="trade" value="scissors" checked><span>Barbier, salon</span></label>
@@ -144,6 +143,7 @@
 <footer>
   <div class="wrap">
     <span>{{NAME}}, un service d'{{COMPANY}}</span>
+    <nav aria-label="Par métier"><a href="{{LINK}}/restaurant">Restaurants et kebabs</a><a href="{{LINK}}/barbier">Barbiers et salons</a><a href="{{LINK}}/institut">Instituts</a></nav>
     <nav aria-label="Informations"><a href="{{LINK}}/conditions">Conditions</a><a href="{{LINK}}/confidentialite">Confidentialité</a><a href="{{LINK}}/mentions-legales">Mentions légales</a><a href="mailto:{{EMAIL}}">Contact</a></nav>
   </div>
 </footer>

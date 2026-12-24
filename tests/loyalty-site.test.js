@@ -132,6 +132,20 @@ test('sur le domaine de la marque, l’accueil est son site ; ailleurs, celui de
     expect((await request(server).get('/').set('Host', 'kreno.ch')).text).not.toContain('La fidélité, en un scan.');
 });
 
+test('pages par métier : leur titre et leur exemple, cachées tant que le site est fermé', async () => {
+    expect((await request(server).get(`${BASE}/institut`)).text).toContain('arrive bientôt');
+    const draft = (await request(server).get(`${BASE}/apercu/institut`)).text;
+    expect(draft).toContain('La fidélité pour votre institut.');
+    expect(draft).toContain('noindex');
+    open();
+    for (const [page, shop] of [['restaurant', 'Kebab du Lac'], ['barbier', 'Barbier Nord'], ['institut', 'Institut Rosa']]) {
+        const { text } = await request(server).get(`/${page}`).set('Host', HOSTS[0]);
+        expect(text).toContain(`<link rel="canonical" href="${SITE}/${page}">`);
+        expect(text).toContain(`<b>${shop}</b>`);
+        expect(text).not.toMatch(/\{\{|noindex|<!--(STAGE|SIGNUP)/);
+    }
+});
+
 test('après le paiement, chaque marque envoie son e-mail de bienvenue', async () => {
     open();
     const pay = metadata => request(server).post('/api/stripe/webhook').set('stripe-signature', 'x')
