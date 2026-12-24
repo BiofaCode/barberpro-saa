@@ -28,7 +28,7 @@ const loyaltyBrand = require('./lib/loyalty-brand');
 const { cardTheme, normHex, CARD_STYLES } = require('./lib/wallet/theme');
 const loyaltyPoints = require('./lib/loyalty-points');
 const { intlPhone } = require('./lib/phone');
-const { cardHistory, monthSummary } = require('./lib/loyalty-activity');
+const { cardHistory, monthSummary, lastVisitAt } = require('./lib/loyalty-activity');
 const { salonSeoHead } = require('./lib/salon-seo');
 const siteThemes = require('./lib/site-themes');
 const emailSettingsLib = require('./lib/email-settings');
@@ -2632,7 +2632,7 @@ function groupBookingsByClient(bookings) {
 // Un tampon = une visite faite (pas annulée, pas « Absent »), depuis startDate.
 // Système de points : une visite faite donne le prix du RDV × points par franc (voir lib/loyalty-points.js).
 // cardColor : fond choisi pour la carte (app fidélité) ; vide = couleurs du site du salon.
-const LOYALTY_DEFAULTS = { enabled: false, stampsRequired: 10, reward: '', countPastVisits: true, startDate: null, cardStyle: 'site', cardColor: '', mode: 'stamps', pointsPerChf: 1, rewards: [], pointsRates: [] };
+const LOYALTY_DEFAULTS = { enabled: false, stampsRequired: 10, reward: '', countPastVisits: true, startDate: null, cardStyle: 'site', cardColor: '', mode: 'stamps', pointsPerChf: 1, rewards: [], pointsRates: [], welcome: false, welcomePoints: 10 };
 // Formule « Fidélité » : la carte marche dès l'inscription, le salon change la récompense quand il veut.
 // setup : l'app Fidelmo propose le démarrage guidé, jusqu'au premier enregistrement des réglages
 // (loyaltySettingsOf ne reprend pas ce champ, donc tout PUT le retire).
@@ -2670,6 +2670,9 @@ function loyaltySettingsOf(salon) {
         pointsPerChf: loyaltyPoints.pointsPerChfOf(l.pointsPerChf) || LOYALTY_DEFAULTS.pointsPerChf,
         rewards: loyaltyPoints.cleanRewards(l.rewards) || [],
         pointsRates: loyaltyPoints.cleanRates(l.pointsRates),
+        // Cadeau à l'inscription : un tampon, ou welcomePoints points.
+        welcome: l.welcome === true,
+        welcomePoints: loyaltyPoints.intIn(l.welcomePoints, 1, 1000) || LOYALTY_DEFAULTS.welcomePoints,
         startDate: typeof l.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.startDate) ? l.startDate : null,
     };
 }
@@ -2878,6 +2881,12 @@ route('PUT', '/api/pro/salon/:salonId/loyalty-settings', async (req, res, params
         if (c) next.cardStyle = 'color';
     }
     if (typeof body.countPastVisits === 'boolean') next.countPastVisits = body.countPastVisits;
+    if (typeof body.welcome === 'boolean') next.welcome = body.welcome;
+    if (body.welcomePoints !== undefined) {
+        const n = loyaltyPoints.intIn(body.welcomePoints, 1, 1000);
+        if (!n) return json(res, 400, { success: false, error: 'Le cadeau de bienvenue doit être entre 1 et 1000 points.' });
+        next.welcomePoints = n;
+    }
     if (body.mode !== undefined) {
         if (!loyaltyPoints.MODES.includes(body.mode)) return json(res, 400, { success: false, error: 'Système de fidélité invalide.' });
         next.mode = body.mode;
@@ -3017,7 +3026,7 @@ route('POST', '/api/pro/salon/:salonId/clients/:clientId/loyalty/scan', async (r
 
     if (force !== true) {
         if (bookedToday) return reply('recent', ctx.card, { minutesAgo: 0, reason: 'booking' });
-        if (last && last.type === 'adjust' && last.stamps > 0 && age < SCAN_REPEAT_MS) {
+        if (last && last.type === 'adjust' && last.by !== 'welcome' && last.stamps > 0 && age < SCAN_REPEAT_MS) {
             return reply('recent', ctx.card, { minutesAgo: Math.max(0, Math.floor(age / 60000)) });
         }
         if (ctx.card.rewardsAvailable > 0) return reply('full', ctx.card);
@@ -3031,6 +3040,18 @@ route('POST', '/api/pro/salon/:salonId/clients/:clientId/loyalty/scan', async (r
     reply('stamped', loyaltyCard(bookings, client, ctx.settings));
 });
 
+// ---- Accord du client pour recevoir les offres ----
+// client.offers = { ok, at } : coché à l'inscription ou sur sa carte, jamais par le commerce, qui peut
+// seulement le retirer (client qui le demande de vive voix).
+const OFFERS_STOP = 'Pour ne plus recevoir ces messages, décochez la case en bas de votre carte.';
+
+route('POST', '/api/pro/salon/:salonId/clients/:clientId/loyalty/stop-offers', async (req, res, params) => {
+    const ctx = await loyaltyClientContext(req, params);
+    if (ctx.error) return json(res, ctx.error[0], { success: false, error: ctx.error[1] });
+    await db.updateClient(params.clientId, { offers: { ok: false, at: new Date().toISOString() } });
+    json(res, 200, { success: true, data: { ok: false } });
+});
+
 // ---- Envoyer sa carte au client ----
 // WhatsApp : lien wa.me avec le message déjà écrit, envoyé depuis le WhatsApp du salon
 // (un envoi 100 % automatique demanderait l'API WhatsApp Business, payante).
@@ -3039,25 +3060,32 @@ function loyaltyShareText(salon, client) {
     return `Bonjour${firstName ? ` ${firstName}` : ''} ! Voici votre carte de fidélité ${salon.name || ''} 🎁\nOuvrez le lien et ajoutez-la à votre téléphone : ${loyaltyUrl(client._id)}`;
 }
 // Chiffres au format international sans « + » (0… = numéro suisse), ou null.
-function loyaltyWhatsappUrl(salon, client) {
+function loyaltyWhatsappUrl(client, text) {
     const n = intlPhone(client.phone);
     if (!n) return null;
-    return `https://wa.me/${n}?text=${encodeURIComponent(loyaltyShareText(salon, client))}`;
+    return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
 }
 
 route('POST', '/api/pro/salon/:salonId/clients/:clientId/loyalty/send', async (req, res, params) => {
     const ctx = await loyaltyClientContext(req, params);
     if (ctx.error) return json(res, ctx.error[0], { success: false, error: ctx.error[1] });
-    const { channel } = await parseBody(req);
+    const body = await parseBody(req), { channel } = body;
     const { salon, client } = ctx;
+    // text : message du commerce (« vous nous manquez »), seulement si le client a coché la case.
+    const message = str(body.text, 500).trim();
+    if (body.text !== undefined) {
+        if (!message) return json(res, 400, { success: false, error: 'Écrivez un message.' });
+        if (channel === 'sms') return json(res, 400, { success: false, error: 'Moyen d\'envoi invalide.' });
+        if (client.offers?.ok !== true) return json(res, 403, { success: false, error: 'Ce client n\'a pas accepté de recevoir vos offres.' });
+    }
     const done = async data => {
         const sentAt = new Date().toISOString();
-        await db.updateClient(params.clientId, { loyaltySentAt: sentAt });
+        await db.updateClient(params.clientId, { [message ? 'loyaltyNudgedAt' : 'loyaltySentAt']: sentAt });
         json(res, 200, { success: true, data: { ...data, sentAt } });
     };
 
     if (channel === 'whatsapp') {
-        const url = loyaltyWhatsappUrl(salon, client);
+        const url = loyaltyWhatsappUrl(client, message ? `${message}\n\nVotre carte : ${loyaltyUrl(client._id)}\n${OFFERS_STOP}` : loyaltyShareText(salon, client));
         if (!url) return json(res, 400, { success: false, error: 'Ce client n\'a pas de numéro de téléphone valable.' });
         return done({ url });
     }
@@ -3069,7 +3097,7 @@ route('POST', '/api/pro/salon/:salonId/clients/:clientId/loyalty/send', async (r
     }
 
     if (channel === 'email') {
-        const r = await sendLoyaltyCardEmail(client, salon, { ...ctx.card, url: loyaltyUrl(client._id), wallet: walletLinks(client._id) });
+        const r = await sendLoyaltyCardEmail(client, salon, { ...ctx.card, url: loyaltyUrl(client._id), wallet: walletLinks(client._id) }, ...(message ? [{ text: message, stop: OFFERS_STOP }] : []));
         if (!r || r.error) return json(res, 502, { success: false, error: 'L\'e-mail n\'a pas pu être envoyé.' });
         return done({});
     }
@@ -3107,7 +3135,7 @@ route('GET', '/api/salon/:slug/loyalty', async (req, res, params) => {
     const salon = await joinableSalon(params.slug);
     if (!salon) return json(res, 404, { success: false, error: 'Carte introuvable' });
     const s = loyaltySettingsOf(salon);
-    json(res, 200, { success: true, data: { salon: { name: salon.name || '', logo: salon.logo || '' }, theme: cardTheme(salon), stampsRequired: s.stampsRequired, reward: s.reward, ...(s.mode === 'points' ? { points: { earn: loyaltyPoints.earnText(s.pointsPerChf), rewards: s.rewards } } : {}) } });
+    json(res, 200, { success: true, data: { salon: { name: salon.name || '', logo: salon.logo || '' }, theme: cardTheme(salon), stampsRequired: s.stampsRequired, reward: s.reward, welcome: s.welcome ? (s.mode === 'points' ? `${loyaltyPoints.pts(s.welcomePoints)} offerts à l'inscription` : 'Premier tampon offert à l\'inscription') : '', ...(s.mode === 'points' ? { points: { earn: loyaltyPoints.earnText(s.pointsPerChf), rewards: s.rewards } } : {}) } });
 });
 
 route('GET', '/api/salon/:slug/loyalty/qr.svg', async (req, res, params) => {
@@ -3141,10 +3169,16 @@ route('POST', '/api/salon/:slug/loyalty/join', async (req, res, params) => {
         }
         return json(res, 200, { success: true, data: { existing: true, emailed: canMail } });
     }
-    const client = await db.createClient(salon._id, { name, email, phone });
+    const settings = loyaltySettingsOf(salon), at = new Date().toISOString();
+    const gift = settings.mode === 'points' ? { type: 'points', points: settings.welcomePoints } : { type: 'adjust', stamps: 1 };
+    const client = await db.createClient(salon._id, {
+        name, email, phone,
+        ...(body.offers === true ? { offers: { ok: true, at } } : {}),
+        ...(settings.welcome ? { loyaltyEvents: [{ ...gift, at, by: 'welcome' }] } : {}),
+    });
     json(res, 201, { success: true, data: { url: loyaltyUrl(client._id) } });
     if (email) {
-        const card = loyaltyCard([], client, loyaltySettingsOf(salon));
+        const card = loyaltyCard([], client, settings);
         sendLoyaltyCardEmail(client, salon, { ...card, url: loyaltyUrl(client._id), wallet: walletLinks(client._id) }).catch(() => {});
     }
 });
@@ -3171,9 +3205,21 @@ route('GET', '/api/loyalty/:clientId/:sig', async (req, res, params) => {
             theme: cardTheme(salon), booking: hasBooking(salon), scan: cardIsScanned(salon),
             firstName: String(client.name || '').trim().split(/\s+/)[0] || '',
             card,
+            offers: client.offers?.ok === true,
             wallet: walletLinks(client._id),
         },
     });
+});
+
+// Le client accepte ou refuse les offres du commerce depuis sa carte.
+route('POST', '/api/loyalty/:clientId/:sig/offers', async (req, res, params) => {
+    if (!safeEqual(params.sig, loyaltySig(params.clientId))) return json(res, 404, { success: false, error: 'Carte introuvable' });
+    if (rateLimit(params.clientId, 'loyalty-offers', 30, 60 * 60 * 1000)) return json(res, 429, { success: false, error: 'Trop d\'essais, réessayez dans une heure.' });
+    const { ok } = await parseBody(req);
+    if (typeof ok !== 'boolean') return json(res, 400, { success: false, error: 'Choix invalide.' });
+    if (!(await db.findClientById(params.clientId))) return json(res, 404, { success: false, error: 'Carte introuvable' });
+    await db.updateClient(params.clientId, { offers: { ok, at: new Date().toISOString() } });
+    json(res, 200, { success: true, data: { ok } });
 });
 
 // ---- Carte de fidélité dans Apple Wallet / Google Wallet ----
@@ -3423,7 +3469,7 @@ route('GET', '/api/pro/salon/:salonId/clients', async (req, res, params) => {
     const data = clients.map(c => {
         const cb = byClient.get(String(c._id));
         const row = { ...c, insights: clientInsights(cb, today) };
-        if (loyalty.enabled) row.loyalty = { ...loyaltyCard(cb, c, loyalty, today), url: loyaltyUrl(c._id), theme, sentAt: c.loyaltySentAt || null };
+        if (loyalty.enabled) row.loyalty = { ...loyaltyCard(cb, c, loyalty, today), url: loyaltyUrl(c._id), theme, sentAt: c.loyaltySentAt || null, lastVisit: lastVisitAt(c, row.insights.lastVisit), nudgedAt: c.loyaltyNudgedAt || null };
         delete row.loyaltyEvents;
         return row;
     });

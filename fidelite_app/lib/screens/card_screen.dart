@@ -92,6 +92,17 @@ class _CardScreenState extends State<CardScreen> {
     if (v != null) _save({'pointsPerChf': int.parse(v)});
   }
 
+  Future<void> _editWelcome() async {
+    final v = await _ask(
+        title: 'Points de bienvenue',
+        hint: '10',
+        help: 'Entre 1 et 1000, offerts à l\'inscription.',
+        initial: '${s.welcomePoints}',
+        number: true,
+        check: (t) => (int.tryParse(t) ?? 0) < 1 || int.parse(t) > 1000 ? 'Entre 1 et 1000.' : null);
+    if (v != null) _save({'welcomePoints': int.parse(v)});
+  }
+
   Future<void> _editPoint(Reward? old, {bool enable = false}) async {
     final edit = await showSheet<RewardEdit>(context, RewardSheet(reward: old, perChf: s.pointsPerChf, canDelete: s.rewards.length > 1));
     if (edit == null) return;
@@ -153,6 +164,10 @@ class _CardScreenState extends State<CardScreen> {
             _row('Récompense', s.reward.isEmpty ? 'À choisir' : s.reward, _editReward),
             _row('Tampons', '${s.required}', _editStamps),
           ],
+          if (s.comeback) ...[
+            _welcome(),
+            if (s.usesPoints && s.welcome) _row('Points de bienvenue', pts(s.welcomePoints), _editWelcome),
+          ],
           _row('Logo', s.logo.isEmpty ? 'Ajouter' : 'Changer', _editLogo),
           const SizedBox(height: 18),
           const Text('Couleur', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
@@ -191,6 +206,19 @@ class _CardScreenState extends State<CardScreen> {
     final on = s.usesPoints == points;
     return ChoiceTile(icon: icon, title: title, text: text, selected: on, onTap: _canEdit && !on ? () => _changeMode(points) : null);
   }
+
+  Widget _welcome() => DecoratedBox(
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Brand.line))),
+        child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: s.welcome,
+          onChanged: _canEdit ? (v) => _save({'welcome': v}) : null,
+          activeThumbColor: Colors.white,
+          activeTrackColor: Brand.ink,
+          title: const Text('Cadeau de bienvenue', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          subtitle: Text(s.usesPoints ? '${pts(s.welcomePoints)} offerts à l\'inscription.' : 'Le premier tampon est offert à l\'inscription.', style: const TextStyle(fontSize: 15, color: Brand.muted)),
+        ),
+      );
 
   Widget _row(String label, String value, VoidCallback onTap) => SettingRow(label, value, onTap: _canEdit ? onTap : null, arrow: widget.api.canEdit);
 }

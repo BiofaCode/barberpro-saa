@@ -805,7 +805,8 @@ async function sendEmail({ to, subject, html }) {
 }
 
 // La carte de fidélité envoyée depuis la fiche client.
-async function sendLoyaltyCardEmail(client, salon, loyalty) {
+// note : { text, stop } remplace la présentation de la carte par un message du commerce.
+async function sendLoyaltyCardEmail(client, salon, loyalty, note) {
   const primaryColor = salon.branding?.primaryColor || '#6366F1';
   const salonName = String(salon.name || 'Kreno').replace(/[\r\n]/g, ' ');
   const firstName = String(client.name || '').trim().split(/\s+/)[0];
@@ -814,9 +815,10 @@ async function sendLoyaltyCardEmail(client, salon, loyalty) {
 <body style="margin:0;padding:0;background:#f4f4f5;font-family:'Segoe UI',Roboto,Arial,sans-serif;">
   <div style="max-width:560px;margin:32px auto;background:#fff;border-radius:16px;overflow:hidden">
     <div style="padding:32px 28px">
-      <h1 style="margin:0 0 12px;font-size:20px;color:#18181b">Bonjour${firstName ? ` ${escEmail(firstName)}` : ''},</h1>
-      <p style="margin:0;font-size:15px;line-height:1.6;color:#52525b">Voici votre carte de fidélité <strong>${escEmail(salonName)}</strong>. ${loyalty.mode === 'points' ? 'Vous gagnez des points à chaque visite.' : 'Un tampon s\'ajoute après chaque visite.'}</p>
+      ${note ? `<p style="margin:0;font-size:16px;line-height:1.6;color:#18181b;white-space:pre-line">${escEmail(note.text)}</p>` : `<h1 style="margin:0 0 12px;font-size:20px;color:#18181b">Bonjour${firstName ? ` ${escEmail(firstName)}` : ''},</h1>
+      <p style="margin:0;font-size:15px;line-height:1.6;color:#52525b">Voici votre carte de fidélité <strong>${escEmail(salonName)}</strong>. ${loyalty.mode === 'points' ? 'Vous gagnez des points à chaque visite.' : 'Un tampon s\'ajoute après chaque visite.'}</p>`}
       ${buildLoyaltyBlock(loyalty, primaryColor)}
+      ${note ? `<p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#71717a">Vous avez accepté de recevoir les offres de ${escEmail(salonName)}. ${escEmail(note.stop)}</p>` : ''}
     </div>
   </div>
 </body></html>`;
@@ -824,7 +826,7 @@ async function sendLoyaltyCardEmail(client, salon, loyalty) {
     const { data, error } = (await resend.emails.send({
       ...senderFields(salon, process.env.RESEND_FROM_EMAIL || `${salonName.replace(/[<>"]/g, '')} <noreply@kreno.ch>`),
       to: [client.email],
-      subject: `🎁 Votre carte de fidélité ${salonName}`,
+      subject: note ? `Un message de ${salonName}` : `🎁 Votre carte de fidélité ${salonName}`,
       html,
     })) || {};
     if (error) { console.error('Loyalty card email error:', error.message); return { error: error.message }; }

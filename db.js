@@ -336,8 +336,8 @@ const db = {
         return await col.findOne({ _id: client._id });
     },
     // Client ajouté sans rendez-vous (inscription à la carte de fidélité).
-    async createClient(salonId, { name, email, phone }) {
-        const client = { _id: genId(), salon: salonId, name, email: email || '', phone: phone || '', totalBookings: 0, totalSpent: 0, source: 'loyalty', createdAt: new Date().toISOString() };
+    async createClient(salonId, { name, email, phone, ...loyalty }) { // loyalty : { offers, loyaltyEvents }
+        const client = { _id: genId(), salon: salonId, name, email: email || '', phone: phone || '', totalBookings: 0, totalSpent: 0, source: 'loyalty', createdAt: new Date().toISOString(), ...loyalty };
         await getDB().collection('clients').insertOne(client);
         return client;
     },
