@@ -3,6 +3,8 @@ const maker = document.getElementById('maker');
 const card = document.getElementById('preview');
 const poster = document.getElementById('poster');
 const info = document.getElementById('scan-info');
+// Carte gardée : signup.js l'envoie avec l'inscription.
+let keptCard = null;
 const NEED = { stamps: 10, points: 200 };
 const START = { stamps: 6, points: 140 };
 const EXAMPLES = {
@@ -41,6 +43,22 @@ function draw() {
   card.querySelector('.bar').style.setProperty('--p', `${Math.min(100, n / NEED.points * 100)}%`);
 }
 
+const SECTORS = { scissors: 'coiffure', utensils: 'kebab', 'flower-2': 'beaute', coffee: 'restaurant' };
+function keep() {
+  const { shop, trade, mode, reward, color } = Object.fromEntries(new FormData(maker));
+  keptCard = { mode, reward, color };
+  const kept = document.getElementById('kept'); // absent tant que l'inscription est fermée
+  if (!kept) return;
+  const el = document.getElementById('signup').elements;
+  // Un nom d'exemple n'est pas celui du commerce.
+  if (!Object.values(EXAMPLES).some(x => x[0] === shop)) el.salonName.value = shop;
+  el.sector.value = SECTORS[trade];
+  kept.style.setProperty('--c', color);
+  kept.textContent = `Votre carte est gardée : ${reward || 'votre récompense'}, ${mode === 'stamps' ? `après ${NEED.stamps} passages` : `à ${NEED.points} points`}.`;
+  kept.hidden = false;
+}
+document.getElementById('keep').addEventListener('click', keep);
+
 maker.addEventListener('submit', e => e.preventDefault());
 maker.addEventListener('input', e => {
   const el = maker.elements;
@@ -54,6 +72,7 @@ maker.addEventListener('input', e => {
   }
   info.textContent = '';
   draw();
+  if (keptCard) keep();
 });
 document.getElementById('scan').addEventListener('click', () => {
   const { mode } = Object.fromEntries(new FormData(maker));

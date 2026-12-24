@@ -9,7 +9,7 @@ form?.addEventListener('submit', async e => {
     const r = await fetch('/api/stripe/register-and-checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), plan: 'fidelite', brand: 'loyalty' }),
+      body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), plan: 'fidelite', brand: 'loyalty', card: keptCard }),
     });
     const d = await r.json();
     if (d.success && d.data.url) return location.assign(d.data.url);
