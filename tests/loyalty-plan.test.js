@@ -20,6 +20,11 @@ jest.mock('../db', () => ({
     findSalons: jest.fn().mockResolvedValue([]),
     findOwners: jest.fn().mockResolvedValue([]),
     findEmployees: jest.fn().mockResolvedValue([]),
+    countEmployees: jest.fn().mockResolvedValue(0),
+    createEmployee: jest.fn(async d => ({ _id: 'e9', ...d })),
+    employeeToJSON: jest.fn(e => e),
+    findOwnerByEmail: jest.fn().mockResolvedValue(null),
+    findEmployeeByEmail: jest.fn().mockResolvedValue(null),
     countClients: jest.fn().mockResolvedValue(0),
     countBookings: jest.fn().mockResolvedValue(0),
 }));
@@ -69,6 +74,17 @@ describe('qui a droit à quoi', () => {
         expect(saved).toMatchObject({ enabled: false, kept: true });
         use(salon('starter', saved));
         expect((await putSettings({ enabled: true })).status).toBe(200);
+    });
+
+    test('employés : illimités avec Fidélité, 1 avec Starter, 5 avec Pro', async () => {
+        const add = async (plan, already) => {
+            use(salon(plan));
+            db.countEmployees.mockResolvedValueOnce(already);
+            return (await request(server).post('/api/pro/salon/s1/employees').set('Authorization', owner).send({ name: 'Julie', role: 'employee' })).status;
+        };
+        expect(await add('fidelite', 30)).toBe(201);
+        expect([await add('starter', 0), await add('starter', 1)]).toEqual([201, 403]);
+        expect([await add('pro', 4), await add('pro', 5)]).toEqual([201, 403]);
     });
 
     test('commerce neuf : démarrage guidé jusqu\'au premier enregistrement', async () => {

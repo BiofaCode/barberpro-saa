@@ -2231,7 +2231,7 @@ async function loadEmployees() {
 
         // Limits count employees only: the owner is bookable on top (same rule as the server).
         let limit = 999;
-        if (plan === 'starter' || plan === 'fidelite') limit = 1;
+        if (plan === 'starter') limit = 1;
         if (plan === 'pro') limit = 5;
         const employeeCount = emps.filter(e => e.role !== 'owner').length;
 
