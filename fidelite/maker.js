@@ -1,7 +1,10 @@
 // Carte d'essai de la page d'accueil : rien n'est enregistré.
 const maker = document.getElementById('maker');
 const card = document.getElementById('preview');
+const poster = document.getElementById('poster');
 const info = document.getElementById('scan-info');
+// Carte gardée : signup.js l'envoie avec l'inscription.
+let keptCard = null;
 const NEED = { stamps: 10, points: 200 };
 const START = { stamps: 6, points: 140 };
 const EXAMPLES = {
@@ -27,6 +30,10 @@ function draw() {
   card.querySelector('b').textContent = shop || 'Votre commerce';
   card.querySelector('strong').textContent = reward || 'Votre récompense';
   card.querySelector('em').textContent = mode === 'stamps' ? `${n} sur ${NEED.stamps}` : `À ${NEED.points} points`;
+  poster.style.cssText = `--c:${color};--t:${ink}`;
+  poster.querySelector('b').textContent = shop || 'Votre commerce';
+  poster.querySelector('strong').textContent = reward || 'Votre récompense';
+  poster.querySelector('span').textContent = mode === 'stamps' ? `Après ${NEED.stamps} passages` : `1 CHF = 1 point. À ${NEED.points} points`;
   const stamps = card.querySelector('.stamps');
   stamps.hidden = mode !== 'stamps';
   card.querySelector('.score').hidden = mode !== 'points';
@@ -35,6 +42,22 @@ function draw() {
   card.querySelector('.pts').firstChild.textContent = `${n} `;
   card.querySelector('.bar').style.setProperty('--p', `${Math.min(100, n / NEED.points * 100)}%`);
 }
+
+const SECTORS = { scissors: 'coiffure', utensils: 'kebab', 'flower-2': 'beaute', coffee: 'restaurant' };
+function keep() {
+  const { shop, trade, mode, reward, color } = Object.fromEntries(new FormData(maker));
+  keptCard = { mode, reward, color };
+  const kept = document.getElementById('kept'); // absent tant que l'inscription est fermée
+  if (!kept) return;
+  const el = document.getElementById('signup').elements;
+  // Un nom d'exemple n'est pas celui du commerce.
+  if (!Object.values(EXAMPLES).some(x => x[0] === shop)) el.salonName.value = shop;
+  el.sector.value = SECTORS[trade];
+  kept.style.setProperty('--c', color);
+  kept.textContent = `Votre carte est gardée : ${reward || 'votre récompense'}, ${mode === 'stamps' ? `après ${NEED.stamps} passages` : `à ${NEED.points} points`}.`;
+  kept.hidden = false;
+}
+document.getElementById('keep').addEventListener('click', keep);
 
 maker.addEventListener('submit', e => e.preventDefault());
 maker.addEventListener('input', e => {
@@ -49,6 +72,7 @@ maker.addEventListener('input', e => {
   }
   info.textContent = '';
   draw();
+  if (keptCard) keep();
 });
 document.getElementById('scan').addEventListener('click', () => {
   const { mode } = Object.fromEntries(new FormData(maker));
@@ -65,4 +89,21 @@ document.getElementById('scan').addEventListener('click', () => {
   if (count[mode] >= NEED[mode]) info.textContent = "Carte pleine, la récompense est gagnée.";
   draw();
 });
+for (const tab of document.querySelectorAll('.views button')) {
+  tab.addEventListener('click', () => {
+    for (const t of document.querySelectorAll('.views button')) {
+      t.setAttribute('aria-pressed', t === tab);
+      document.getElementById(t.dataset.view).hidden = t !== tab;
+    }
+    document.getElementById('scan').hidden = tab.dataset.view !== 'preview';
+    info.textContent = '';
+  });
+}
+// Page d'un métier : l'essai s'ouvre sur son exemple.
+if (maker.dataset.trade) {
+  const el = maker.elements;
+  el.trade.value = maker.dataset.trade;
+  el.color.value = maker.dataset.color;
+  [el.shop.value, el.mode.value, el.reward.value] = EXAMPLES[maker.dataset.trade];
+}
 draw();
