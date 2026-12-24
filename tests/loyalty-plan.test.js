@@ -442,6 +442,7 @@ describe('app fidélité : historique, chiffres du mois et affiche', () => {
             { type: 'adjust', stamps: 1, at: old, byId: 'o1' }, { type: 'redeem', stamps: 10, at: old },
             { type: 'points', points: 18, amount: 18.5, at: now }, { type: 'spend', points: 50, reward: 'Boisson', at: now },
         ] });
+        db.findOwners.mockResolvedValueOnce([{ _id: 'o1', name: 'Mario' }]);
         const res = await get('clients/c1/loyalty/history');
         expect(res.body.data).toEqual({ booking: false, events: [
             { at: now, kind: 'reward', name: 'Boisson', points: 50 }, { at: now, kind: 'points', value: 18, amount: 18.5 },
@@ -504,6 +505,18 @@ describe('faire revenir', () => {
         expect((await request(server).post(stop)).status).toBeGreaterThanOrEqual(401);
         await request(server).post(stop).set('Authorization', owner).send({ ok: true });
         expect(db.updateClient).toHaveBeenLastCalledWith('c1', { offers: { ok: false, at: expect.any(String) } });
+    });
+
+    test('historique : qui a scanné, dès qu\'il y a une équipe', () => {
+        const { cardHistory } = require('../lib/loyalty-activity');
+        const client = { loyaltyEvents: [
+            { type: 'adjust', stamps: 1, at: at(3), by: 'welcome' },
+            { type: 'adjust', stamps: 1, at: at(2), by: 'employee', byId: 'parti' },
+            { type: 'adjust', stamps: 1, at: at(1), by: 'employee', byId: 'e1' },
+        ] };
+        expect(cardHistory(client, { o1: 'Mario', e1: 'Julie' }).map(e => e.who)).toEqual(['Julie', 'Ancien membre', undefined]);
+        const alone = { loyaltyEvents: [{ type: 'adjust', stamps: 1, at: at(1), by: 'owner', byId: 'o1' }] };
+        expect(cardHistory(alone, { o1: 'Mario' })[0].who).toBeUndefined();
     });
 
     test('dernier passage, cadeau de bienvenue à part', async () => {

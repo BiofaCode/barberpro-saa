@@ -9,6 +9,7 @@ import 'package:fidelite_app/screens/clients_screen.dart';
 import 'package:fidelite_app/screens/demo_screen.dart';
 import 'package:fidelite_app/screens/home_screen.dart';
 import 'package:fidelite_app/screens/scan_screen.dart';
+import 'package:fidelite_app/screens/team_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -48,7 +49,13 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  Future<void> showScanner(WidgetTester t, String code) async {
+  Future<void> wait(WidgetTester t, int seconds) async {
+    for (var i = 0; i < seconds * 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> showScanner(WidgetTester t, String code, {bool autoReturn = false}) async {
     t.view.physicalSize = const Size(1170, 2532);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
@@ -59,12 +66,13 @@ void main() {
           api: server.api,
           settings: CardSettings.fromJson({'enabled': true, 'salon': {'name': 'Café du Port'}}),
           onSearch: () {},
+          autoReturn: autoReturn,
           camera: (onCode) => Center(child: FilledButton(onPressed: () => onCode(code), child: const Text('viser'))),
         ),
       ),
     ));
     await t.tap(find.text('viser'));
-    await t.pumpAndSettle();
+    autoReturn ? await wait(t, 1) : await t.pumpAndSettle();
   }
 
   const code = 'https://kreno.ch/pro?carte=c1';
@@ -79,7 +87,7 @@ void main() {
     expect(find.text('Tampon annulé'), findsOneWidget);
     await t.tap(find.text('Client suivant'));
     await t.pumpAndSettle();
-    expect(find.text('Placez la carte du client dans le cadre.'), findsOneWidget);
+    expect(find.text('Prêt pour le client suivant.'), findsOneWidget);
     expect(server.calls, ['POST scan {"force":false}', 'POST adjust {"delta":-1}']);
   });
 
@@ -103,6 +111,7 @@ void main() {
     expect(find.text('9 tampons sur 10'), findsOneWidget);
     await t.tap(find.text('Client suivant'));
     await t.pumpAndSettle();
+    await wait(t, 2); // la carte n'est plus devant la caméra
 
     server.answers.addAll([scan('amount', pointCard(40)), scan('recent', pointCard(40), {...booked, 'points': 8}), scan('earned', pointCard(48), {'points': 8})]);
     await showScanner(t, code);
@@ -350,5 +359,61 @@ void main() {
     await t.pumpAndSettle();
     expect(server.calls, contains('POST send {"channel":"email","text":"Bonjour Léa ! Il vous manque 2 tampons chez Café du Port pour votre récompense : Un café offert. À bientôt ?"}'));
     expect(find.text('Clients'), findsOneWidget);
+  });
+
+  testWidgets('retour automatique au scanner, arrêté dès qu\'on touche l\'écran', (t) async {
+    server.answers.addAll([scan('stamped', stampCard(3)), scan('stamped', stampCard(4)), scan('stamped', stampCard(10))]);
+    await showScanner(t, code, autoReturn: true);
+    expect(find.textContaining('Retour au scanner'), findsOneWidget);
+    await wait(t, 4);
+    expect(find.text('Scanner un client'), findsOneWidget);
+    // La même carte encore devant la caméra n'est pas renvoyée.
+    await t.tap(find.text('viser'));
+    await wait(t, 1);
+    expect(server.calls, hasLength(1));
+    await wait(t, 2);
+
+    await t.tap(find.text('viser'));
+    await wait(t, 1);
+    await t.tap(find.text('Léa Morel'));
+    await wait(t, 6);
+    expect(find.text('Tampon ajouté'), findsOneWidget);
+    expect(find.textContaining('Retour au scanner'), findsNothing);
+    await t.tap(find.text('Client suivant'));
+    await wait(t, 3);
+
+    // Récompense à offrir : l'écran reste.
+    await t.tap(find.text('viser'));
+    await wait(t, 6);
+    expect(find.text('Offrir : Un café offert'), findsOneWidget);
+  });
+
+  testWidgets('équipe : inviter un employé, accès affichés une fois, puis le retirer', (t) async {
+    phone(t);
+    const mario = {'_id': 'o1', 'name': 'Mario', 'role': 'owner'}, julie = {'_id': 'e1', 'name': 'Julie', 'email': 'julie@example.com', 'role': 'employee'};
+    server.answers.addAll([[mario], julie, [mario, julie], {}, [mario]]);
+    await t.pumpWidget(MaterialApp(theme: Brand.theme(), home: TeamScreen(api: server.api)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Inviter un employé'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'Julie');
+    await t.tap(find.text('Créer son accès'));
+    await t.pump();
+    expect(find.textContaining('adresse e-mail valable'), findsOneWidget);
+    await t.enterText(find.byType(TextField).last, 'julie@example.com');
+    await t.tap(find.text('Créer son accès'));
+    await t.pumpAndSettle();
+    final sent = RegExp(r'"password":"(\w{10})"').firstMatch(server.calls[1])![1]!;
+    expect(find.textContaining('Mot de passe : $sent'), findsOneWidget);
+    await t.tap(find.text('Terminé'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Julie'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Retirer de l\'équipe'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Retirer'));
+    await t.pumpAndSettle();
+    expect(server.calls[3], 'DELETE e1');
+    expect(find.text('Julie'), findsNothing);
   });
 }

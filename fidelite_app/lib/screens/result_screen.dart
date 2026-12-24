@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../api.dart';
 import '../brand.dart';
 import '../models.dart';
+import '../widgets/auto_return.dart';
 import '../widgets/common.dart' as ui;
 import '../widgets/stamps.dart';
 
@@ -11,10 +12,11 @@ enum _Step { stamped, recent, full, redeemed, undone }
 
 /// Ce qui s'est passé pour la carte scannée, et ce qu'on peut encore faire.
 class ResultScreen extends StatefulWidget {
-  const ResultScreen({super.key, required this.api, required this.result, this.doneLabel = 'Client suivant'});
+  const ResultScreen({super.key, required this.api, required this.result, this.doneLabel = 'Client suivant', this.autoReturn = false});
   final Api api;
   final ScanResult result;
   final String doneLabel;
+  final bool autoReturn;
 
   @override
   State<ResultScreen> createState() => _ResultScreenState();
@@ -95,6 +97,7 @@ class _ResultScreenState extends State<ResultScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
               child: Column(spacing: 8, children: [
+                if (widget.autoReturn && _step == _Step.stamped && !_card.isFull) const AutoReturn(),
                 if (canRedeem)
                   FilledButton(
                     onPressed: tap(_redeem),

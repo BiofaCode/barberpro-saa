@@ -4,21 +4,23 @@ import 'package:flutter/services.dart';
 import '../api.dart';
 import '../brand.dart';
 import '../models.dart';
+import '../widgets/auto_return.dart';
 import '../widgets/common.dart' as ui;
 import '../widgets/stamps.dart';
 import 'result_screen.dart';
 
 /// L'écran qui suit un scan, selon le système choisi par le commerce.
-Widget resultFor(Api api, ScanResult r, {String doneLabel = 'Client suivant'}) => r.card.usesPoints
-    ? PointsScreen(api: api, result: r, doneLabel: doneLabel)
-    : ResultScreen(api: api, result: r, doneLabel: doneLabel);
+Widget resultFor(Api api, ScanResult r, {String doneLabel = 'Client suivant', bool autoReturn = false}) => r.card.usesPoints
+    ? PointsScreen(api: api, result: r, doneLabel: doneLabel, autoReturn: autoReturn)
+    : ResultScreen(api: api, result: r, doneLabel: doneLabel, autoReturn: autoReturn);
 
 /// Système de points : saisir le montant payé, ou échanger des points contre une récompense.
 class PointsScreen extends StatefulWidget {
-  const PointsScreen({super.key, required this.api, required this.result, this.doneLabel = 'Client suivant'});
+  const PointsScreen({super.key, required this.api, required this.result, this.doneLabel = 'Client suivant', this.autoReturn = false});
   final Api api;
   final ScanResult result;
   final String doneLabel;
+  final bool autoReturn;
 
   @override
   State<PointsScreen> createState() => _PointsScreenState();
@@ -165,6 +167,7 @@ class _PointsScreenState extends State<PointsScreen> {
                       child: Semantics(liveRegion: true, child: Text(_error!, style: const TextStyle(fontSize: 15, height: 1.4, color: Brand.error)))),
                 if (_done != null) ...[
                   _band(_done!),
+                  if (widget.autoReturn && _undoable > 0 && available.isEmpty) const AutoReturn(),
                   FilledButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: Text(widget.doneLabel)),
                   if (_undoable > 0) TextButton(onPressed: _busy ? null : _undo, child: const Text('Annuler ces points')),
                 ] else if (_repeat != null) ...[

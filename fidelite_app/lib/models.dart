@@ -210,7 +210,7 @@ class Client {
 
 /// Un mouvement de la carte : tampons ou points (en plus ou en moins), ou récompense offerte.
 class CardEvent {
-  const CardEvent({required this.at, required this.kind, this.value = 0, this.amount, this.name = '', this.gift = false});
+  const CardEvent({required this.at, required this.kind, this.value = 0, this.amount, this.name = '', this.gift = false, this.who = ''});
   factory CardEvent.fromJson(Map<String, dynamic> j) => CardEvent(
         at: DateTime.tryParse('${j['at']}')?.toLocal(),
         kind: '${j['kind']}',
@@ -218,12 +218,16 @@ class CardEvent {
         amount: (j['amount'] as num?)?.toDouble(),
         name: '${j['name'] ?? ''}',
         gift: j['gift'] == true,
+        who: '${j['who'] ?? ''}',
       );
 
   /// Cadeau de bienvenue.
   final bool gift;
   final DateTime? at;
   final String kind, name;
+
+  /// Qui l'a fait, quand le commerce a une équipe.
+  final String who;
   final int value;
   final double? amount;
 
@@ -243,6 +247,15 @@ class CardEvent {
     final hour = '${two(d.hour)}:${two(d.minute)}';
     return switch (daysBetween(d, now)) { 0 => 'Aujourd\'hui, $hour', 1 => 'Hier, $hour', _ => '${two(d.day)}.${two(d.month)}.${d.year}' };
   }
+}
+
+class Member {
+  const Member({required this.id, required this.name, required this.email, required this.owner});
+  factory Member.fromJson(Map<String, dynamic> j) =>
+      Member(id: '${j['_id'] ?? ''}', name: '${j['name'] ?? ''}', email: '${j['email'] ?? ''}', owner: j['role'] == 'owner');
+
+  final String id, name, email;
+  final bool owner;
 }
 
 class History {

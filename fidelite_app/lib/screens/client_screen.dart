@@ -105,7 +105,12 @@ class _ClientScreenState extends State<ClientScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 9),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Text(e.label, style: TextStyle(fontSize: 16, height: 1.3, fontWeight: e.kind == 'reward' ? FontWeight.w700 : FontWeight.w400))),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(e.label, style: TextStyle(fontSize: 16, height: 1.3, fontWeight: e.kind == 'reward' ? FontWeight.w700 : FontWeight.w400)),
+                if (e.who.isNotEmpty) Text(e.who, style: const TextStyle(fontSize: 15, height: 1.4, color: Brand.muted)),
+              ]),
+            ),
             const SizedBox(width: 16),
             Text(e.day(now), style: const TextStyle(fontSize: 15, height: 1.4, color: Brand.muted)),
           ]),
