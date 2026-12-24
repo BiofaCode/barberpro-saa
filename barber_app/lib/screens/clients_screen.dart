@@ -393,11 +393,7 @@ class ClientsScreenState extends State<ClientsScreen> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [AppTheme.primary, AppTheme.primaryDark],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: AppTheme.primary,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Center(
@@ -685,7 +681,7 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
                 Container(
                   width: 52, height: 52,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [AppTheme.primary, AppTheme.primaryDark]),
+                    color: AppTheme.primary,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Center(

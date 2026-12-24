@@ -1179,23 +1179,8 @@ class _SubmitButton extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         height: 52,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: loading
-                ? [AppTheme.primary.withAlpha(120), AppTheme.primary.withAlpha(100)]
-                : [AppTheme.primary, AppTheme.primaryDark],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          color: loading ? AppTheme.primary.withAlpha(120) : AppTheme.primary,
           borderRadius: BorderRadius.circular(14),
-          boxShadow: loading
-              ? []
-              : [
-                  BoxShadow(
-                    color: AppTheme.primary.withAlpha(80),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
         ),
         child: Center(
           child: loading
@@ -1308,19 +1293,8 @@ class _NewButton extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppTheme.primary, AppTheme.primary.withAlpha(200)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  color: AppTheme.primary,
                   borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.primary.withAlpha(80),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
                 child: const Icon(Icons.add_rounded, size: 26, color: Colors.white),
               ),
