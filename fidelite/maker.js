@@ -1,6 +1,7 @@
 // Carte d'essai de la page d'accueil : rien n'est enregistré.
 const maker = document.getElementById('maker');
 const card = document.getElementById('preview');
+const poster = document.getElementById('poster');
 const info = document.getElementById('scan-info');
 const NEED = { stamps: 10, points: 200 };
 const START = { stamps: 6, points: 140 };
@@ -27,6 +28,10 @@ function draw() {
   card.querySelector('b').textContent = shop || 'Votre commerce';
   card.querySelector('strong').textContent = reward || 'Votre récompense';
   card.querySelector('em').textContent = mode === 'stamps' ? `${n} sur ${NEED.stamps}` : `À ${NEED.points} points`;
+  poster.style.cssText = `--c:${color};--t:${ink}`;
+  poster.querySelector('b').textContent = shop || 'Votre commerce';
+  poster.querySelector('strong').textContent = reward || 'Votre récompense';
+  poster.querySelector('span').textContent = mode === 'stamps' ? `Après ${NEED.stamps} passages` : `1 CHF = 1 point. À ${NEED.points} points`;
   const stamps = card.querySelector('.stamps');
   stamps.hidden = mode !== 'stamps';
   card.querySelector('.score').hidden = mode !== 'points';
@@ -65,4 +70,14 @@ document.getElementById('scan').addEventListener('click', () => {
   if (count[mode] >= NEED[mode]) info.textContent = "Carte pleine, la récompense est gagnée.";
   draw();
 });
+for (const tab of document.querySelectorAll('.views button')) {
+  tab.addEventListener('click', () => {
+    for (const t of document.querySelectorAll('.views button')) {
+      t.setAttribute('aria-pressed', t === tab);
+      document.getElementById(t.dataset.view).hidden = t !== tab;
+    }
+    document.getElementById('scan').hidden = tab.dataset.view !== 'preview';
+    info.textContent = '';
+  });
+}
 draw();
