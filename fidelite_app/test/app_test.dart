@@ -322,4 +322,33 @@ void main() {
     expect(find.text('8/10'), findsOneWidget);
     expect(server.calls, isEmpty);
   });
+
+  testWidgets('clients absents : message seulement à ceux qui l\'acceptent', (t) async {
+    phone(t);
+    String ago(int days) => DateTime.now().subtract(Duration(days: days)).toUtc().toIso8601String();
+    Map<String, dynamic> client(String id, String name, int days, {bool offers = true, Map<String, dynamic> more = const {}}) =>
+        {'_id': id, 'name': name, 'phone': '079', 'email': 'a@example.com', 'offers': {'ok': offers}, 'loyalty': {...stampCard(8), 'lastVisit': ago(days)}, ...more};
+    final list = [
+      client('c1', 'Léa Morel', 34),
+      client('c2', 'Tim Weber', 40, offers: false),
+      client('c3', 'Sofia Rossi', 5),
+      client('c4', 'Karim Benali', 50, more: {'insights': {'nextBooking': '2099-01-01'}}),
+    ];
+    server.answers.addAll([list, {'visits': 1, 'rewards': 0, 'newClients': 0}, {'sentAt': 'x'}, list, {'visits': 1, 'rewards': 0, 'newClients': 0}]);
+    final settings = CardSettings.fromJson({'enabled': true, 'welcome': false, 'salon': {'name': 'Café du Port'}});
+    await t.pumpWidget(MaterialApp(theme: Brand.theme(), home: Scaffold(body: ClientsScreen(api: server.api, settings: settings))));
+    await t.pumpAndSettle();
+    await t.tap(find.text('À faire revenir 2'));
+    await t.pumpAndSettle();
+    expect(find.text('Sofia Rossi'), findsNothing);
+    expect(find.text('Karim Benali'), findsNothing);
+    expect(find.textContaining('n\'a pas accepté'), findsOneWidget);
+    await t.tap(find.text('Léa Morel'));
+    await t.pumpAndSettle();
+    expect(find.text('Dernier passage il y a 34 jours'), findsOneWidget);
+    await t.tap(find.text('Envoyer par e-mail'));
+    await t.pumpAndSettle();
+    expect(server.calls, contains('POST send {"channel":"email","text":"Bonjour Léa ! Il vous manque 2 tampons chez Café du Port pour votre récompense : Un café offert. À bientôt ?"}'));
+    expect(find.text('Clients'), findsOneWidget);
+  });
 }

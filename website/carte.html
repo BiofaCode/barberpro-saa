@@ -33,6 +33,9 @@
     button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
     .note { font-size: 14px; line-height: 1.5; color: #57575f; }
     .note a { color: inherit; }
+    .check { display: flex; align-items: center; gap: 12px; font-weight: 400; line-height: 1.4; cursor: pointer; min-height: 44px; }
+    .check input { width: 24px; height: 24px; min-height: 0; flex: none; accent-color: #18181b; }
+    .gift { margin-top: 14px; font-size: 16px; font-weight: 600; }
     .msg { padding: 14px 16px; border-radius: 14px; font-size: 15px; line-height: 1.45; background: #fdecec; color: #7f1d1d; }
     .msg.ok { margin-top: 20px; background: #e7f6ec; color: #14532d; }
     .msg:empty { display: none; }
@@ -57,22 +60,23 @@
       '<div class="card"><div id="brand">' + (/^(https:\/\/|\/uploads\/)/.test(s.logo) ? '<img class="logo" src="' + esc(s.logo) + '" alt="' + esc(s.name) + '">' : name) + '</div>' +
         (d.points
           ? '<div class="foot">' + esc(d.points.earn) + d.points.rewards.slice(0, 4).map(function (r) { return '<strong>' + esc(r.name) + ' · ' + (r.points | 0) + ' points</strong>'; }).join('') + '</div>'
-          : '<div class="foot">Après ' + d.stampsRequired + ' visites :<strong>' + esc(d.reward) + '</strong></div>') + '</div>' +
+          : '<div class="foot">Après ' + d.stampsRequired + ' visites :<strong>' + esc(d.reward) + '</strong></div>') + (d.welcome ? '<p class="gift">' + esc(d.welcome) + '</p>' : '') + '</div>' +
       '<form id="f" novalidate>' +
         '<h1 class="hello" style="margin:0">Créez votre carte de fidélité</h1>' +
         '<label>Prénom et nom<input name="name" autocomplete="name" maxlength="80"></label>' +
         '<label>Téléphone<input name="phone" type="tel" autocomplete="tel" maxlength="30"></label>' +
         '<label><span>E-mail <small>(facultatif, pour recevoir votre carte)</small></span><input name="email" type="email" autocomplete="email" maxlength="120"></label>' +
+        '<label class="check"><input type="checkbox" name="offers">' + esc(s.name) + ' peut m\'envoyer ses offres (facultatif)</label>' +
         '<div class="msg" id="err" role="alert"></div>' +
         '<button>Créer ma carte</button>' +
-        '<p class="note">Vos coordonnées servent seulement à gérer votre carte. <a href="/privacy">Confidentialité</a></p>' +
+        '<p class="note">Vos coordonnées servent à gérer votre carte, et à recevoir les offres seulement si vous cochez la case. <a href="/privacy">Confidentialité</a></p>' +
       '</form>';
     var img = app.querySelector('.logo');
     if (img) img.onerror = function () { document.getElementById('brand').innerHTML = name; };
     var f = document.getElementById('f'), err = document.getElementById('err'), btn = f.querySelector('button');
     f.onsubmit = function (e) {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
-      fetch(base + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.elements.name.value, phone: f.elements.phone.value, email: f.elements.email.value }) })
+      fetch(base + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.elements.name.value, phone: f.elements.phone.value, email: f.elements.email.value, offers: f.elements.offers.checked }) })
         .then(function (r) { return r.json(); })
         .then(function (r) {
           btn.disabled = false;

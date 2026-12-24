@@ -88,10 +88,13 @@ class Api {
   Future<LoyaltyCard> redeem(String clientId, {String? rewardId}) async =>
       LoyaltyCard.fromJson(_data(await _send('POST', '${_client(clientId)}/redeem', body: {'rewardId': ?rewardId})));
 
-  /// Lien WhatsApp avec le message déjà écrit.
-  Future<String> whatsappLink(String clientId) async => '${_data(await _send('POST', '${_client(clientId)}/send', body: {'channel': 'whatsapp'}))['url']}';
+  /// Lien WhatsApp avec le message déjà écrit : la carte, ou [text] pour un client qui accepte les offres.
+  Future<String> whatsappLink(String clientId, {String? text}) async =>
+      '${_data(await _send('POST', '${_client(clientId)}/send', body: {'channel': 'whatsapp', 'text': ?text}))['url']}';
 
-  Future<void> emailCard(String clientId) => _send('POST', '${_client(clientId)}/send', body: {'channel': 'email'});
+  Future<void> emailCard(String clientId, {String? text}) => _send('POST', '${_client(clientId)}/send', body: {'channel': 'email', 'text': ?text});
+
+  Future<void> stopOffers(String clientId) => _send('POST', '${_client(clientId)}/stop-offers', body: {});
 
   Future<List<Client>> clients() async {
     final j = await _send('GET', '$_shop/clients');

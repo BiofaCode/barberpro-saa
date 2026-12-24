@@ -42,6 +42,9 @@
     .wallet { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
     .wallet a { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 12px; border-radius: 14px; background: #000; color: #fff; text-decoration: none; font-weight: 600; }
     .wallet svg { width: 22px; height: 22px; }
+    .offers { display: flex; align-items: center; gap: 12px; min-height: 48px; margin-top: 18px; font-size: 15px; line-height: 1.4; cursor: pointer; }
+    .offers input { width: 24px; height: 24px; flex: none; accent-color: #18181b; }
+    #offers-msg { margin-top: 2px; }
     .book { display: flex; align-items: center; justify-content: center; min-height: 50px; margin-top: 10px; padding: 12px; border-radius: 14px; border: 1.5px solid #18181b; color: #18181b; text-decoration: none; font-weight: 600; }
     a:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
     .note { margin-top: 16px; font-size: 14px; line-height: 1.5; color: #57575f; }
@@ -109,7 +112,18 @@
         (d.scan ? '<div class="scan"><img src="/api/loyalty/' + encodeURIComponent(p.c) + '/' + encodeURIComponent(p.s) + '/qr.svg" alt="QR code de votre carte">Montrez ce code au comptoir à chaque visite pour recevoir ' + (pts ? 'vos points' : 'votre tampon') + '.</div>' : '') +
         walletButtons(d.wallet) +
         (s.slug && d.booking !== false ? '<a class="book" href="/s/' + encodeURIComponent(s.slug) + '">Prendre rendez-vous</a>' : '') +
-        (d.scan ? '' : '<p class="note">' + (pts ? 'Vos points s\'ajoutent tout seuls' : 'Un tampon s\'ajoute tout seul') + ' après chaque visite.</p>');
+        (d.scan ? '' : '<p class="note">' + (pts ? 'Vos points s\'ajoutent tout seuls' : 'Un tampon s\'ajoute tout seul') + ' après chaque visite.</p>') +
+        '<label class="offers"><input type="checkbox"' + (d.offers ? ' checked' : '') + '><span>' + esc(s.name) + ' peut m\'envoyer ses offres</span></label><p class="note" id="offers-msg" role="status"></p>';
+      var box = app.querySelector('.offers input'), said = document.getElementById('offers-msg');
+      box.onchange = function () {
+        var ok = box.checked;
+        box.disabled = true;
+        fetch('/api/loyalty/' + encodeURIComponent(p.c) + '/' + encodeURIComponent(p.s) + '/offers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: ok }) })
+          .then(function (r) { return r.json(); })
+          .then(function (r) { if (!r.success) throw 0; said.textContent = ok ? 'C\'est noté, vous recevrez les offres.' : 'C\'est noté, vous ne recevrez plus d\'offres.'; })
+          .catch(function () { box.checked = !ok; said.textContent = 'Votre choix n\'a pas pu être enregistré, réessayez.'; })
+          .then(function () { box.disabled = false; });
+      };
       // Logo illisible : on affiche le nom du salon.
       var img = app.querySelector('.logo');
       if (img) img.onerror = function () { document.getElementById('brand').innerHTML = name; };

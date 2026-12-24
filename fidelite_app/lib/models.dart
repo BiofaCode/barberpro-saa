@@ -22,6 +22,11 @@ bool isJoinCode(String raw) {
   return parts.length == 2 && parts[0] == 'carte';
 }
 
+/// Jours du calendrier entre deux dates, sans se tromper au changement d'heure.
+int daysBetween(DateTime from, DateTime to) => DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
+String agoText(DateTime at, DateTime now) => switch (daysBetween(at, now)) { <= 0 => 'aujourd\'hui', 1 => 'hier', final n => 'il y a $n jours' };
+
 String pts(int n) => '$n ${n > 1 ? 'points' : 'point'}';
 
 /// Récompense du système de points.
@@ -143,7 +148,7 @@ class ScanResult {
 }
 
 class Client {
-  const Client({required this.id, required this.name, required this.phone, required this.email, required this.card});
+  const Client({required this.id, required this.name, required this.phone, required this.email, required this.card, this.offers = false, this.lastVisit, this.nudgedAt, this.expected = false});
 
   factory Client.fromJson(Map<String, dynamic> j) => Client(
         id: '${j['_id'] ?? ''}',
@@ -151,10 +156,37 @@ class Client {
         phone: '${j['phone'] ?? ''}',
         email: '${j['email'] ?? ''}',
         card: LoyaltyCard.fromJson(Map<String, dynamic>.from(j['loyalty'] as Map? ?? const {})),
+        offers: j['offers']?['ok'] == true,
+        lastVisit: DateTime.tryParse('${j['loyalty']?['lastVisit']}')?.toLocal(),
+        nudgedAt: DateTime.tryParse('${j['loyalty']?['nudgedAt']}')?.toLocal(),
+        expected: j['insights']?['nextBooking'] != null,
       );
 
   final String id, name, phone, email;
   final LoyaltyCard card;
+
+  /// offers : le client accepte de recevoir les offres. expected : il a déjà un rendez-vous.
+  final bool offers, expected;
+  final DateTime? lastVisit, nudgedAt;
+
+  String get firstName => name.trim().split(RegExp(r'\s+')).first;
+
+  bool isAway(int days, DateTime now) => !expected && lastVisit != null && daysBetween(lastVisit!, now) > days;
+
+  /// Message proposé pour le faire revenir. Le serveur ajoute le lien de la carte.
+  String comeback(String shop) {
+    final next = card.next;
+    final missing = card.required - card.stamps;
+    final String news;
+    if (card.isFull) {
+      news = 'Votre récompense vous attend chez $shop : ${card.usesPoints ? card.available.last.name : card.reward}.';
+    } else if (card.usesPoints) {
+      news = next == null ? 'Vos points vous attendent chez $shop.' : 'Il vous manque ${pts(next.points - card.balance)} chez $shop pour votre récompense : ${next.name}.';
+    } else {
+      news = '${missing == 1 ? 'Il ne vous manque qu\'un tampon' : 'Il vous manque $missing tampons'} chez $shop pour votre récompense : ${card.reward}.';
+    }
+    return 'Bonjour $firstName ! $news À bientôt ?';
+  }
 
   bool matches(String query) {
     final q = _fold(query);
@@ -178,15 +210,18 @@ class Client {
 
 /// Un mouvement de la carte : tampons ou points (en plus ou en moins), ou récompense offerte.
 class CardEvent {
-  const CardEvent({required this.at, required this.kind, this.value = 0, this.amount, this.name = ''});
+  const CardEvent({required this.at, required this.kind, this.value = 0, this.amount, this.name = '', this.gift = false});
   factory CardEvent.fromJson(Map<String, dynamic> j) => CardEvent(
         at: DateTime.tryParse('${j['at']}')?.toLocal(),
         kind: '${j['kind']}',
         value: (j['value'] as num?)?.toInt() ?? 0,
         amount: (j['amount'] as num?)?.toDouble(),
         name: '${j['name'] ?? ''}',
+        gift: j['gift'] == true,
       );
 
+  /// Cadeau de bienvenue.
+  final bool gift;
   final DateTime? at;
   final String kind, name;
   final int value;
@@ -196,6 +231,7 @@ class CardEvent {
     if (kind == 'reward') return name.isEmpty ? 'Récompense offerte' : 'Offert : $name';
     final n = value.abs();
     final unit = kind == 'points' ? pts(n) : '$n ${n > 1 ? 'tampons' : 'tampon'}';
+    if (gift) return '+ $unit de bienvenue';
     final paid = amount == null ? '' : ' pour ${amount!.toStringAsFixed(2).replaceAll('.', ',')} CHF';
     return value < 0 ? '$unit ${n > 1 ? 'retirés' : 'retiré'}' : '+ $unit$paid';
   }
@@ -205,8 +241,7 @@ class CardEvent {
     if (d == null) return '';
     String two(int n) => '$n'.padLeft(2, '0');
     final hour = '${two(d.hour)}:${two(d.minute)}';
-    final ago = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
-    return switch (ago) { 0 => 'Aujourd\'hui, $hour', 1 => 'Hier, $hour', _ => '${two(d.day)}.${two(d.month)}.${d.year}' };
+    return switch (daysBetween(d, now)) { 0 => 'Aujourd\'hui, $hour', 1 => 'Hier, $hour', _ => '${two(d.day)}.${two(d.month)}.${d.year}' };
   }
 }
 
@@ -242,6 +277,9 @@ class CardSettings {
     this.usesPoints = false,
     this.pointsAllowed = false,
     this.setup = false,
+    this.comeback = false,
+    this.welcome = false,
+    this.welcomePoints = 10,
     this.pointsPerChf = 1,
     this.rewards = const [],
   });
@@ -258,6 +296,9 @@ class CardSettings {
         usesPoints: j['mode'] == 'points',
         pointsAllowed: j['pointsAllowed'] == true,
         setup: j['setup'] == true,
+        comeback: j.containsKey('welcome'),
+        welcome: j['welcome'] == true,
+        welcomePoints: (j['welcomePoints'] as num?)?.toInt() ?? 10,
         pointsPerChf: (j['pointsPerChf'] as num?)?.toInt() ?? 1,
         rewards: _rewards(j['rewards']),
         look: CardLook.fromJson(j['theme'] == null ? null : Map<String, dynamic>.from(j['theme'] as Map)),
@@ -266,7 +307,10 @@ class CardSettings {
   /// booking : le commerce a aussi l'agenda Kreno, qui ajoute déjà les tampons des rendez-vous.
   /// setup : commerce neuf, le démarrage guidé n'est pas encore fait.
   final bool enabled, allowed, booking, usesPoints, pointsAllowed, setup;
-  final int required, pointsPerChf;
+
+  /// comeback : le serveur connaît le cadeau de bienvenue et les messages aux absents.
+  final bool comeback, welcome;
+  final int required, pointsPerChf, welcomePoints;
   final List<Reward> rewards;
   final String reward, shopName, logo;
   final String? joinUrl;

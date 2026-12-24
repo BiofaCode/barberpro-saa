@@ -12,6 +12,7 @@ jest.mock('../db', () => ({
     findClients: jest.fn().mockResolvedValue([]),
     findClientById: jest.fn(),
     createClient: jest.fn(),
+    updateClient: jest.fn().mockResolvedValue({}),
     findOrCreateClient: jest.fn(),
     findBookings: jest.fn().mockResolvedValue([]),
     addClientLoyaltyEvent: jest.fn().mockResolvedValue(true),
@@ -141,6 +142,24 @@ describe('inscription par QR code', () => {
         expect(r.status).toBe(201);
         expect(r.body.data.url).toContain(`/fidelite/c9/${loyaltySig('c9')}`);
         expect(db.createClient).toHaveBeenCalledWith('s1', { name: 'Nico Rossi', phone: '079 123 45 67', email: 'nico@example.com' });
+    });
+
+    test('cadeau de bienvenue et accord pour les offres', async () => {
+        const created = async (loyalty, body) => {
+            use(salon('fidelite', { ...ON, ...loyalty }));
+            db.createClient.mockClear();
+            db.createClient.mockResolvedValue({ _id: 'c9', salon: 's1', name: 'Nico' });
+            await join({ name: 'Nico', phone: '079 123 45 67', ...body });
+            return db.createClient.mock.calls[0][1];
+        };
+        let c = await created({ welcome: true }, { offers: true });
+        expect(c.offers.ok).toBe(true);
+        expect(c.loyaltyEvents).toEqual([expect.objectContaining({ type: 'adjust', stamps: 1, by: 'welcome' })]);
+        c = await created({ welcome: true, welcomePoints: 25, mode: 'points', rewards: [{ id: 'a', name: 'Café', points: 50 }] }, { offers: 'oui' });
+        expect(c.offers).toBeUndefined();
+        expect(c.loyaltyEvents[0]).toMatchObject({ type: 'points', points: 25 });
+        const page = await request(server).get('/api/salon/mon-salon/loyalty');
+        expect(page.body.data.welcome).toBe('25 points offerts à l\'inscription');
     });
 
     test('client déjà inscrit : lien jamais affiché, envoyé à l\'adresse enregistrée seulement', async () => {
@@ -446,5 +465,60 @@ describe('app fidélité : historique, chiffres du mois et affiche', () => {
         const res = await request(server).get('/carte/mon-salon/affiche');
         expect(res.status).toBe(200);
         expect(res.text).toContain('Imprimer');
+    });
+});
+
+describe('faire revenir', () => {
+    const at = days => new Date(Date.now() - days * 86400000).toISOString();
+    const lea = extra => ({ _id: 'c1', salon: 's1', name: 'Léa Morel', phone: '079 555 01 01', email: 'lea@example.com', ...extra });
+    const send = body => request(server).post('/api/pro/salon/s1/clients/c1/loyalty/send').set('Authorization', owner).send(body);
+
+    test('message du commerce : seulement avec l\'accord du client', async () => {
+        use(salon('fidelite', ON));
+        db.updateClient.mockClear();
+        db.findClientById.mockResolvedValue(lea());
+        expect((await send({ channel: 'whatsapp', text: 'Bonjour' })).status).toBe(403);
+        expect((await send({ channel: 'whatsapp' })).status).toBe(200); // renvoyer la carte reste possible
+        db.findClientById.mockResolvedValue(lea({ offers: { ok: true, at: at(1) } }));
+        expect((await send({ channel: 'whatsapp', text: '  ' })).status).toBe(400);
+        expect((await send({ channel: 'sms', text: 'Bonjour' })).status).toBe(400);
+        const r = await send({ channel: 'whatsapp', text: 'On vous attend !' });
+        const text = decodeURIComponent(r.body.data.url.split('text=')[1]);
+        expect(text).toMatch(/^On vous attend !\n\nVotre carte : \S+\/fidelite\/c1\/\S+\nPour ne plus recevoir/);
+        expect(db.updateClient).toHaveBeenLastCalledWith('c1', { loyaltyNudgedAt: expect.any(String) });
+        email.sendLoyaltyCardEmail.mockClear();
+        expect((await send({ channel: 'email', text: 'On vous attend !' })).status).toBe(200);
+        expect(email.sendLoyaltyCardEmail.mock.calls[0][3]).toMatchObject({ text: 'On vous attend !' });
+    });
+
+    test('le client change d\'avis sur sa carte, le commerce peut seulement arrêter', async () => {
+        use(salon('fidelite', ON));
+        db.findClientById.mockResolvedValue(lea());
+        db.updateClient.mockClear();
+        const url = `/api/loyalty/c1/${loyaltySig('c1')}/offers`;
+        expect((await request(server).post(url).send({ ok: true })).status).toBe(200);
+        expect(db.updateClient).toHaveBeenLastCalledWith('c1', { offers: { ok: true, at: expect.any(String) } });
+        expect((await request(server).post(url).send({ ok: 'x' })).status).toBe(400);
+        expect((await request(server).post(`/api/loyalty/c1/${'0'.repeat(32)}/offers`).send({ ok: true })).status).toBe(404);
+        const stop = '/api/pro/salon/s1/clients/c1/loyalty/stop-offers';
+        expect((await request(server).post(stop)).status).toBeGreaterThanOrEqual(401);
+        await request(server).post(stop).set('Authorization', owner).send({ ok: true });
+        expect(db.updateClient).toHaveBeenLastCalledWith('c1', { offers: { ok: false, at: expect.any(String) } });
+    });
+
+    test('dernier passage, cadeau de bienvenue à part', async () => {
+        const { lastVisitAt, monthSummary, cardHistory } = require('../lib/loyalty-activity');
+        const gift = { type: 'adjust', stamps: 1, at: at(1), by: 'welcome' };
+        const scan = d => ({ type: 'adjust', stamps: 1, at: at(d) });
+        expect(lastVisitAt({ loyaltyEvents: [scan(40), scan(3), { type: 'adjust', stamps: -1, at: at(2) }, gift] })).toContain(at(40).slice(0, 10));
+        expect(lastVisitAt({ loyaltyEvents: [scan(40)] }, at(10).slice(0, 10))).toBe(at(10).slice(0, 10));
+        expect(lastVisitAt({})).toBeNull();
+        expect(monthSummary([{ loyaltyEvents: [gift] }], () => true).visits).toBe(0);
+        expect(cardHistory({ loyaltyEvents: [gift] })[0]).toMatchObject({ gift: true, value: 1 });
+        // Un scan juste après l'inscription compte : le cadeau n'est pas un premier passage.
+        use(salon('fidelite', ON));
+        db.findClientById.mockResolvedValue(lea({ loyaltyEvents: [{ ...gift, at: at(0) }] }));
+        const r = await request(server).post('/api/pro/salon/s1/clients/c1/loyalty/scan').set('Authorization', owner).send({});
+        expect(r.body.data).toMatchObject({ result: 'stamped', card: { stamps: 2 } });
     });
 });
