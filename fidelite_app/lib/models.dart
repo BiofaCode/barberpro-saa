@@ -106,6 +106,14 @@ class CardLook {
     return CardLook(bg: bg, fg: fg, stamp: parseHex(j?['stamp']) ?? fg, stampIcon: parseHex(j?['stampIcon']) ?? bg);
   }
 
+  /// Carte unie dans cette couleur, avec le même choix de texte clair ou foncé que le serveur.
+  factory CardLook.of(Color bg) {
+    const dark = Color(0xFF111111);
+    final l = bg.computeLuminance();
+    final fg = 1.05 / (l + .05) >= (l + .05) / (dark.computeLuminance() + .05) ? Colors.white : dark;
+    return CardLook(bg: bg, fg: fg, stamp: fg, stampIcon: bg);
+  }
+
   final Color bg, fg, stamp, stampIcon;
 }
 
@@ -233,6 +241,7 @@ class CardSettings {
     required this.look,
     this.usesPoints = false,
     this.pointsAllowed = false,
+    this.setup = false,
     this.pointsPerChf = 1,
     this.rewards = const [],
   });
@@ -248,13 +257,15 @@ class CardSettings {
         logo: '${j['salon']?['logo'] ?? ''}',
         usesPoints: j['mode'] == 'points',
         pointsAllowed: j['pointsAllowed'] == true,
+        setup: j['setup'] == true,
         pointsPerChf: (j['pointsPerChf'] as num?)?.toInt() ?? 1,
         rewards: _rewards(j['rewards']),
         look: CardLook.fromJson(j['theme'] == null ? null : Map<String, dynamic>.from(j['theme'] as Map)),
       );
 
   /// booking : le commerce a aussi l'agenda Kreno, qui ajoute déjà les tampons des rendez-vous.
-  final bool enabled, allowed, booking, usesPoints, pointsAllowed;
+  /// setup : commerce neuf, le démarrage guidé n'est pas encore fait.
+  final bool enabled, allowed, booking, usesPoints, pointsAllowed, setup;
   final int required, pointsPerChf;
   final List<Reward> rewards;
   final String reward, shopName, logo;

@@ -6,6 +6,8 @@ import 'package:fidelite_app/main.dart';
 import 'package:fidelite_app/models.dart';
 import 'package:fidelite_app/screens/card_screen.dart';
 import 'package:fidelite_app/screens/clients_screen.dart';
+import 'package:fidelite_app/screens/demo_screen.dart';
+import 'package:fidelite_app/screens/home_screen.dart';
 import 'package:fidelite_app/screens/scan_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -214,5 +216,110 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.textContaining('propriétaire'), findsOneWidget);
+  });
+
+  void phone(WidgetTester t) {
+    t.view.physicalSize = const Size(1170, 2532);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+  }
+
+  final fresh = {'enabled': true, 'pointsAllowed': true, 'setup': true, 'stampsRequired': 10, 'reward': 'Une prestation offerte', 'salon': {'name': 'Chez Mario'}};
+
+  testWidgets('commerce neuf : démarrage guidé, un seul enregistrement, puis essai sans rien envoyer', (t) async {
+    phone(t);
+    final saved = {...fresh, 'setup': false, 'mode': 'points', 'rewards': rewards, 'joinUrl': 'https://kreno.ch/carte/mario'};
+    server.answers.addAll([fresh, saved]);
+    await t.pumpWidget(MaterialApp(theme: Brand.theme(), home: HomeScreen(api: server.api..role = 'owner')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Quel est votre commerce'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(t.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+
+    await t.tap(find.text('Barbier, coiffeur'));
+    await t.pump();
+    await t.tap(find.text('Continuer'));
+    await t.pump();
+    expect(find.text('Une coupe offerte'), findsNWidgets(2));
+    await t.tap(find.text('Retour'));
+    await t.pump();
+    await t.tap(find.text('Restaurant, kebab'));
+    await t.pump();
+    await t.tap(find.text('Continuer'));
+    await t.pump();
+    // Une récompense retirée, une autre changée.
+    await t.tap(find.text('Plat offert'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Supprimer cette récompense'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Menu offert'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, '40');
+    await t.tap(find.text('Enregistrer'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Continuer'));
+    await t.pump();
+    expect(find.text('Chez Mario'), findsOneWidget);
+    expect(server.calls, ['GET loyalty-settings']);
+    await t.tap(find.text('Terminer'));
+    await t.pumpAndSettle();
+    expect(server.calls.last,
+        'PUT loyalty-settings {"enabled":true,"mode":"points","stampsRequired":10,"reward":"Un menu offert","pointsPerChf":1,"rewards":[{"name":"Menu offert","points":40},{"name":"Boisson offerte","points":50}],"cardColor":"#D7263D"}');
+
+    await t.tap(find.text('Essayer avec une carte de test'));
+    await t.pumpAndSettle();
+    expect(find.text('40 points'), findsOneWidget);
+    await t.tap(find.text('Scanner cette carte'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('2'));
+    await t.tap(find.text('0'));
+    await t.pump();
+    await t.tap(find.text('Ajouter 20 points'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Offrir'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(TextButton, 'Offrir'));
+    await t.pumpAndSettle();
+    expect(find.text('Offert : Boisson offerte'), findsOneWidget);
+    await t.tap(find.text('Revoir la carte'));
+    await t.pumpAndSettle();
+    expect(find.text('10 points'), findsOneWidget);
+    expect(server.calls, hasLength(2));
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('Commencer à scanner'), findsOneWidget);
+  });
+
+  testWidgets('guide : jamais pour un employé, ni pour un commerce déjà réglé', (t) async {
+    phone(t);
+    for (final (role, setup) in [('employee', true), ('owner', false)]) {
+      server.answers.add({...fresh, 'setup': setup});
+      await t.pumpWidget(MaterialApp(theme: Brand.theme(), home: HomeScreen(key: UniqueKey(), api: server.api..role = role)));
+      await t.pump();
+      await t.pump();
+      expect(find.textContaining('Quel est votre commerce'), findsNothing);
+      expect(find.byType(NavigationBar), findsOneWidget);
+    }
+  });
+
+  testWidgets('carte de test à tampons : deux scans, carte pleine, récompense', (t) async {
+    phone(t);
+    await t.pumpWidget(MaterialApp(theme: Brand.theme(), home: DemoScreen(settings: CardSettings.fromJson({...fresh, 'reward': 'Un café offert'}))));
+    for (final expected in ['Tampon ajouté', 'Carte pleine !']) {
+      await t.tap(find.text('Scanner cette carte'));
+      await t.pumpAndSettle();
+      expect(find.text(expected), findsOneWidget);
+      if (expected == 'Tampon ajouté') await t.tap(find.text('Revoir la carte'));
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.text('Offrir : Un café offert'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Revoir la carte'));
+    await t.pumpAndSettle();
+    expect(find.text('0/10'), findsOneWidget);
+    await t.tap(find.text('Recommencer l\'essai'));
+    await t.pump();
+    expect(find.text('8/10'), findsOneWidget);
+    expect(server.calls, isEmpty);
   });
 }

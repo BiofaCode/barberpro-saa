@@ -19,7 +19,9 @@ class PageTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-      header: true, child: Text(text, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -.6, height: 1.15)));
+      header: true,
+      // Le point d'interrogation ne passe jamais seul à la ligne.
+      child: Text(text.replaceAll(' ?', '\u00A0?'), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -.6, height: 1.15)));
 }
 
 /// Message plein écran avec une action (erreur réseau, liste vide…).
