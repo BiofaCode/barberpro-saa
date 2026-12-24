@@ -23,6 +23,7 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
 ### App fidélité à part (23 décembre 2026, branche `claude/project-thread-chnw2j`)
 
 - Dossier `fidelite_app/` (Flutter), marque Fidelmo (UE et France non vérifiées), rose et noir, logo provisoire, voir son `README.md`. Même serveur et mêmes comptes que Kreno.
+- Démarrage guidé (24 déc. 2026) : un commerce créé en formule Fidélité a `loyalty.setup: true` ; l'app montre alors au propriétaire métier, récompenses, look, et enregistre tout en une fois. Tout enregistrement des réglages (app ou web) retire ce champ. La carte de test (`lib/demo.dart`) reste dans le téléphone, rien n'est envoyé.
 - `salon.loyalty.mode` : `stamps` (tampons, comme avant) ou `points` (`pointsPerChf`, `rewards`), voir `lib/loyalty-points.js`.
 - Scan : `POST …/clients/:id/loyalty/scan`. Deuxième scan dans les 10 min = confirmation demandée.
 - `salon.loyalty.cardColor` : couleur propre à la carte, réglée dans l'app.
