@@ -7,6 +7,7 @@ import '../widgets/common.dart' as ui;
 import 'card_screen.dart';
 import 'clients_screen.dart';
 import 'scan_screen.dart';
+import 'setup_screen.dart';
 
 /// Trois onglets. L'app s'ouvre sur le scanner.
 class HomeScreen extends StatefulWidget {
@@ -38,6 +39,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Commerce neuf : le propriétaire règle d'abord sa carte.
+  bool _guided(CardSettings s) => s.setup && s.pointsAllowed && widget.api.canEdit;
+
   Widget _body(CardSettings s) {
     if (!s.allowed) {
       return ui.Notice(
@@ -46,6 +50,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onAction: widget.api.logout,
       );
     }
+    if (_guided(s)) return SetupScreen(api: widget.api, settings: s, onDone: (v) => setState(() => _settings = v));
     // L'onglet caché n'est pas gardé : la caméra s'arrête dès qu'on quitte le scanner.
     if (_tab == 2 || !s.enabled) {
       return CardScreen(api: widget.api, settings: s, onChanged: (v) => setState(() => _settings = v));
@@ -57,7 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final s = _settings;
-    final ready = s != null && s.allowed && s.enabled;
+    final ready = s != null && s.allowed && s.enabled && !_guided(s);
     return Scaffold(
       body: s != null
           ? _body(s)

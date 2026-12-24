@@ -90,18 +90,31 @@ class PointsBar extends StatelessWidget {
 
 /// La carte telle que le client la voit.
 class CardPreview extends StatelessWidget {
-  const CardPreview({super.key, required this.settings, this.logoUrl});
+  const CardPreview({super.key, required this.settings, this.logoUrl, this.card});
   final CardSettings settings;
   final String? logoUrl;
+
+  /// Carte à montrer. Sans elle : un client à un peu plus de la moitié.
+  final LoyaltyCard? card;
+
+  LoyaltyCard get _sample => LoyaltyCard(
+        stamps: (settings.required * .6).floor(),
+        required: settings.required,
+        balance: ((settings.rewards.firstOrNull?.points ?? 100) * .6).floor(),
+        rewards: 0,
+        reward: settings.reward,
+        usesPoints: settings.usesPoints,
+        catalog: settings.rewards,
+      );
 
   @override
   Widget build(BuildContext context) {
     final look = settings.look;
-    // Exemple de client à un peu plus de la moitié.
-    final stamps = (settings.required * .6).floor();
-    final goal = settings.rewards.firstOrNull;
-    final sample = LoyaltyCard(stamps: 0, required: 10, balance: ((goal?.points ?? 100) * .6).floor(), rewards: 0, reward: '', usesPoints: true, catalog: settings.rewards);
-    final line = settings.usesPoints ? (goal == null ? '' : 'Encore ${pts(goal.points - sample.balance)} avant : ${goal.name}') : settings.reward;
+    final card = this.card ?? _sample;
+    final next = card.next;
+    final line = !card.usesPoints
+        ? (card.isFull ? 'À vous : ${card.reward}' : card.reward)
+        : next != null ? 'Encore ${pts(next.points - card.balance)} avant : ${next.name}' : (card.catalog.isEmpty ? '' : 'À vous : ${card.catalog.last.name}');
     final name = Text(settings.shopName, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: look.fg, fontSize: 21, fontWeight: FontWeight.w700));
     return Container(
       padding: const EdgeInsets.all(22),
@@ -116,12 +129,12 @@ class CardPreview extends StatelessWidget {
                     child: Image.network(logoUrl!, height: 44, fit: BoxFit.contain, semanticLabel: settings.shopName, errorBuilder: (_, _, _) => name)),
           ),
           const SizedBox(width: 12),
-          Text(settings.usesPoints ? pts(sample.balance) : '$stamps/${settings.required}', style: TextStyle(color: look.fg, fontSize: 22, fontWeight: FontWeight.w800)),
+          Text(card.usesPoints ? pts(card.balance) : '${card.stamps}/${card.required}', style: TextStyle(color: look.fg, fontSize: 22, fontWeight: FontWeight.w800)),
         ]),
         const SizedBox(height: 18),
-        settings.usesPoints
-            ? PointsBar(card: sample, color: look.stamp, track: look.fg.withValues(alpha: .2))
-            : Center(child: StampGrid(stamps: stamps, required: settings.required, color: look.stamp, onColor: look.stampIcon, empty: look.fg)),
+        card.usesPoints
+            ? PointsBar(card: card, color: look.stamp, track: look.fg.withValues(alpha: .2))
+            : Center(child: StampGrid(stamps: card.stamps, required: card.required, color: look.stamp, onColor: look.stampIcon, empty: look.fg)),
         if (line.isNotEmpty) ...[
           const SizedBox(height: 18),
           Text(line, style: TextStyle(color: look.fg, fontSize: 17, fontWeight: FontWeight.w700)),

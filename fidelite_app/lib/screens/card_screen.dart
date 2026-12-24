@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../brand.dart';
 import '../models.dart';
 import '../widgets/common.dart' as ui;
+import '../widgets/settings.dart';
 import '../widgets/stamps.dart';
+import 'demo_screen.dart';
 import 'join_screen.dart';
 import 'reward_sheet.dart';
 
@@ -92,13 +93,7 @@ class _CardScreenState extends State<CardScreen> {
   }
 
   Future<void> _editPoint(Reward? old, {bool enable = false}) async {
-    final edit = await showModalBottomSheet<RewardEdit>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Brand.surface,
-      constraints: const BoxConstraints(maxWidth: 480),
-      builder: (_) => RewardSheet(reward: old, perChf: s.pointsPerChf, canDelete: s.rewards.length > 1),
-    );
+    final edit = await showSheet<RewardEdit>(context, RewardSheet(reward: old, perChf: s.pointsPerChf, canDelete: s.rewards.length > 1));
     if (edit == null) return;
     _save({
       'rewards': [
@@ -110,40 +105,20 @@ class _CardScreenState extends State<CardScreen> {
     });
   }
 
-  Future<void> _editColor() async {
-    final v = await _ask(
-        title: 'Autre couleur', hint: '#1F7A5A', help: 'Le code couleur de votre marque.', initial: _hex(s.look.bg), check: (t) => parseHex(t) == null ? 'Exemple : #1F7A5A' : null);
-    if (v != null) _save({'cardColor': v});
-  }
-
   Future<void> _editLogo() async {
-    try {
-      final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1200, maxHeight: 1200);
-      if (file == null) return;
-      final bytes = await file.readAsBytes();
-      await _run(() async {
-        await widget.api.uploadLogo(bytes, file.name);
-        return widget.api.settings();
-      });
-    } catch (_) {
-      if (mounted) ui.showMessage(context, 'Impossible d\'ouvrir vos photos. Vérifiez l\'autorisation dans les réglages du téléphone.');
-    }
+    final file = await pickLogo(context);
+    if (file == null) return;
+    await _run(() async {
+      await widget.api.uploadLogo(await file.readAsBytes(), file.name);
+      return widget.api.settings();
+    });
   }
 
   Future<String?> _ask({required String title, required String hint, required String initial, required String? Function(String) check, String? help, bool number = false, int? max}) =>
-      showModalBottomSheet<String>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Brand.surface,
-        constraints: const BoxConstraints(maxWidth: 480),
-        builder: (_) => _AskSheet(title: title, hint: hint, help: help, initial: initial, check: check, number: number, max: max),
-      );
-
-  static String _hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+      showSheet(context, AskSheet(title: title, hint: hint, help: help, initial: initial, check: check, number: number, max: max));
 
   @override
   Widget build(BuildContext context) {
-    final current = _hex(s.look.bg);
     return SafeArea(
       child: ui.Page(
         child: ListView(padding: const EdgeInsets.fromLTRB(24, 20, 24, 24), children: [
@@ -182,27 +157,20 @@ class _CardScreenState extends State<CardScreen> {
           const SizedBox(height: 18),
           const Text('Couleur', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
-          Wrap(spacing: 10, runSpacing: 10, children: [
-            for (final hex in {...Brand.cardColors, current}) _swatch(hex, hex == current),
-            Semantics(
-              button: true,
-              label: 'Autre couleur',
-              child: InkResponse(
-                onTap: _canEdit ? _editColor : null,
-                child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Brand.line, width: 1.5)),
-                    child: const Icon(Icons.add, color: Brand.ink)),
-              ),
-            ),
-          ]),
+          ColorChoice(color: s.look.bg, onPick: _canEdit ? (hex) => _save({'cardColor': hex}) : null),
           const SizedBox(height: 28),
           if (s.enabled && s.joinUrl != null)
             OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => JoinScreen(settings: s))),
                 icon: const Icon(Icons.qr_code_2),
                 label: const Text('QR code pour vos clients')),
+          if (s.enabled) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DemoScreen(settings: s, logoUrl: s.logo.isEmpty ? null : widget.api.assetUrl(s.logo)))),
+                icon: const Icon(Icons.play_circle_outline),
+                label: const Text('Essayer avec une carte de test')),
+          ],
           if (!widget.api.canEdit)
             const Padding(
                 padding: EdgeInsets.only(top: 14),
@@ -221,111 +189,8 @@ class _CardScreenState extends State<CardScreen> {
 
   Widget _mode(bool points, IconData icon, String title, String text) {
     final on = s.usesPoints == points;
-    return Semantics(
-      button: true,
-      selected: on,
-      child: Material(
-        color: on ? Brand.pale : Brand.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: on ? Brand.ink : Brand.line, width: on ? 2.5 : 1.5)),
-        child: InkWell(
-          onTap: _canEdit && !on ? () => _changeMode(points) : null,
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(children: [
-              Icon(icon),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 2),
-                  Text(text, style: const TextStyle(fontSize: 15, height: 1.35)),
-                ]),
-              ),
-              if (on) const Icon(Icons.check_rounded),
-            ]),
-          ),
-        ),
-      ),
-    );
+    return ChoiceTile(icon: icon, title: title, text: text, selected: on, onTap: _canEdit && !on ? () => _changeMode(points) : null);
   }
 
-  Widget _row(String label, String value, VoidCallback onTap) => InkWell(
-        onTap: _canEdit ? onTap : null,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 58),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Brand.line))),
-          child: Row(children: [
-            Text(label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-            const SizedBox(width: 16),
-            Expanded(child: Text(value, textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17))),
-            if (widget.api.canEdit) const Icon(Icons.chevron_right, color: Brand.muted),
-          ]),
-        ),
-      );
-
-  Widget _swatch(String hex, bool selected) => Semantics(
-        button: true,
-        selected: selected,
-        label: 'Couleur $hex',
-        child: InkResponse(
-          onTap: _canEdit && !selected ? () => _save({'cardColor': hex}) : null,
-          child: Container(
-            width: 48,
-            height: 48,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: selected ? Brand.ink : Colors.transparent, width: 2.5)),
-            child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: parseHex(hex), border: Border.all(color: Brand.ink.withValues(alpha: .1)))),
-          ),
-        ),
-      );
-}
-
-class _AskSheet extends StatefulWidget {
-  const _AskSheet({required this.title, required this.hint, required this.initial, required this.check, this.help, this.number = false, this.max});
-  final String title, hint, initial;
-  final String? help;
-  final String? Function(String) check;
-  final bool number;
-  final int? max;
-
-  @override
-  State<_AskSheet> createState() => _AskSheetState();
-}
-
-class _AskSheetState extends State<_AskSheet> {
-  late final _text = TextEditingController(text: widget.initial);
-  String? _error;
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final v = _text.text.trim();
-    final error = widget.check(v);
-    error == null ? Navigator.of(context).pop(v) : setState(() => _error = error);
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(widget.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _text,
-            autofocus: true,
-            maxLength: widget.max,
-            keyboardType: widget.number ? TextInputType.number : TextInputType.text,
-            onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(hintText: widget.hint, helperText: widget.help, helperMaxLines: 2, errorText: _error, counterText: ''),
-          ),
-          const SizedBox(height: 18),
-          FilledButton(onPressed: _submit, child: const Text('Enregistrer')),
-        ]),
-      );
+  Widget _row(String label, String value, VoidCallback onTap) => SettingRow(label, value, onTap: _canEdit ? onTap : null, arrow: widget.api.canEdit);
 }

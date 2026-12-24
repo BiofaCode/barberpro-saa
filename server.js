@@ -2634,7 +2634,9 @@ function groupBookingsByClient(bookings) {
 // cardColor : fond choisi pour la carte (app fidélité) ; vide = couleurs du site du salon.
 const LOYALTY_DEFAULTS = { enabled: false, stampsRequired: 10, reward: '', countPastVisits: true, startDate: null, cardStyle: 'site', cardColor: '', mode: 'stamps', pointsPerChf: 1, rewards: [], pointsRates: [] };
 // Formule « Fidélité » : la carte marche dès l'inscription, le salon change la récompense quand il veut.
-const LOYALTY_START = { ...LOYALTY_DEFAULTS, enabled: true, reward: 'Une prestation offerte' };
+// setup : l'app Fidelmo propose le démarrage guidé, jusqu'au premier enregistrement des réglages
+// (loyaltySettingsOf ne reprend pas ce champ, donc tout PUT le retire).
+const LOYALTY_START = { ...LOYALTY_DEFAULTS, enabled: true, reward: 'Une prestation offerte', setup: true };
 
 function loyaltySettingsOf(salon) {
     const l = (salon && isPlainObject(salon.loyalty)) ? salon.loyalty : {};
@@ -2814,6 +2816,7 @@ const loyaltySettingsView = salon => ({
     allowed: mayUseLoyalty(salon), // false : carte réservée à Pro et Premium
     booking: hasBooking(salon),
     pointsAllowed: true, // lu par l'app fidélité
+    setup: salon.loyalty?.setup === true, // idem : commerce neuf, démarrage guidé à faire
     joinUrl: loyaltyJoinUrl(salon),
     theme: cardTheme(salon),
     salon: { name: salon.name || '', logo: salon.logo || '' },

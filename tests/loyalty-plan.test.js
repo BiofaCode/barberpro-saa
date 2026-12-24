@@ -69,6 +69,17 @@ describe('qui a droit à quoi', () => {
         use(salon('starter', saved));
         expect((await putSettings({ enabled: true })).status).toBe(200);
     });
+
+    test('commerce neuf : démarrage guidé jusqu\'au premier enregistrement', async () => {
+        const get = async () => (await request(server).get('/api/pro/salon/s1/loyalty-settings').set('Authorization', owner)).body.data.setup;
+        use(salon('fidelite', ON));
+        expect(await get()).toBe(false);
+        use(salon('fidelite', { ...ON, setup: true }));
+        expect(await get()).toBe(true);
+        const r = await putSettings({ stampsRequired: 8 });
+        expect(r.body.data.setup).toBe(false);
+        expect(db.updateSalon.mock.calls[0][1].loyalty.setup).toBeUndefined();
+    });
 });
 
 describe('prix', () => {

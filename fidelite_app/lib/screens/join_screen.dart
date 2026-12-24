@@ -7,6 +7,12 @@ import '../brand.dart';
 import '../models.dart';
 import '../widgets/common.dart' as ui;
 
+/// L'affiche du comptoir s'ouvre dans le navigateur, d'où elle s'imprime ou s'envoie.
+Future<void> openPoster(BuildContext context, CardSettings settings) async {
+  final ok = await launchUrl(Uri.parse('${settings.joinUrl!}/affiche'), mode: LaunchMode.externalApplication).catchError((_) => false);
+  if (!ok && context.mounted) ui.showMessage(context, 'Impossible d\'ouvrir l\'affiche.');
+}
+
 /// QR code du comptoir : le client le scanne et crée sa carte lui-même.
 class JoinScreen extends StatelessWidget {
   const JoinScreen({super.key, required this.settings});
@@ -38,10 +44,7 @@ class JoinScreen extends StatelessWidget {
               const Text('Avec l\'appareil photo du téléphone. Aucune app à installer.', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: Brand.muted, height: 1.4)),
               const SizedBox(height: 28),
               FilledButton(
-                onPressed: () async {
-                  final ok = await launchUrl(Uri.parse('${settings.joinUrl!}/affiche'), mode: LaunchMode.externalApplication).catchError((_) => false);
-                  if (!ok && context.mounted) ui.showMessage(context, 'Impossible d\'ouvrir l\'affiche.');
-                },
+                onPressed: () => openPoster(context, settings),
                 child: const Text('Affiche à imprimer'),
               ),
               const SizedBox(height: 10),
