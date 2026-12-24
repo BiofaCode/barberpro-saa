@@ -100,12 +100,12 @@ test('ouvert : formulaire, et paiement au nom de la marque', async () => {
 test('carte dessinée sur le site : elle suit à l’inscription, et une carte invalide ne bloque rien', () => {
     const kept = _test.loyaltyFromDraft({ mode: 'points', reward: 'Un menu offert', color: '#0F4C3A' });
     expect(kept).toMatchObject({
-        enabled: true, mode: 'points', rewards: [{ name: 'Un menu offert', points: 200 }],
+        enabled: true, setup: false, mode: 'points', rewards: [{ name: 'Un menu offert', points: 200 }],
         pointsRates: [{ perChf: 1 }], cardStyle: 'color',
     });
     expect(kept.cardColor.toLowerCase()).toBe('#0f4c3a');
     // Direct : la limite d'inscriptions par adresse ne laisse pas la place à un appel de plus.
-    expect(_test.loyaltyFromDraft({ mode: 'x', reward: { $ne: 1 }, color: 'red' })).toMatchObject({ mode: 'stamps', reward: 'Une prestation offerte', cardColor: '' });
+    expect(_test.loyaltyFromDraft({ mode: 'x', reward: { $ne: 1 }, color: 'red' })).toMatchObject({ setup: true, mode: 'stamps', reward: 'Une prestation offerte', cardColor: '' });
 });
 
 test('ouvert : une autre formule est refusée, et Kreno garde ses pages', async () => {

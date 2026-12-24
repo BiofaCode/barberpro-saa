@@ -2644,6 +2644,8 @@ const LOYALTY_DRAFT_POINTS = 200; // le nombre de points montré par l'essai du 
 function loyaltyFromDraft(draft) {
     const d = isPlainObject(draft) ? draft : {};
     const next = { ...LOYALTY_START, reward: str(d.reward, 80).trim() || LOYALTY_START.reward };
+    // Carte déjà choisie sur le site : pas de démarrage guidé, il la remplacerait.
+    if (loyaltyPoints.MODES.includes(d.mode) && str(d.reward, 80).trim()) next.setup = false;
     const color = normHex(d.color);
     if (color) Object.assign(next, { cardStyle: 'color', cardColor: color });
     if (d.mode === 'points') {
