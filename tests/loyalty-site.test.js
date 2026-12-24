@@ -30,7 +30,7 @@ jest.mock('../push', () => ({ init: jest.fn(), sendToSalon: jest.fn().mockResolv
 const request = require('supertest');
 const db = require('../db');
 const email = require('../email');
-const { server } = require('../server');
+const { server, _test } = require('../server');
 const { NAME, BASE, HOSTS, SITE, COMPANY, isLive } = require('../lib/loyalty-brand');
 
 const signup = extra => request(server).post('/api/stripe/register-and-checkout')
@@ -88,13 +88,24 @@ test('ouvert : formulaire, et paiement au nom de la marque', async () => {
     expect(page.text).toContain('id="signup"');
     expect(page.text).not.toContain('noindex');
 
-    const res = await signup();
+    const res = await signup({ card: { mode: 'points', reward: 'Un menu offert', color: '#0F4C3A' } });
     expect(res.body.data.url).toBe('https://checkout.stripe.com/x');
-    expect(db.createSalon.mock.calls[0][0]).toMatchObject({ sector: 'kebab', plan: 'fidelite', loyalty: { enabled: true } });
+    expect(db.createSalon.mock.calls[0][0]).toMatchObject({ sector: 'kebab', plan: 'fidelite', loyalty: { enabled: true, mode: 'points', cardStyle: 'color' } });
     const session = mockCreate.mock.calls[0][0];
     expect(session.line_items[0].price_data).toMatchObject({ unit_amount: 2900, currency: 'chf' });
     expect(JSON.stringify(session)).not.toContain('Kreno');
     expect(session.success_url).toBe(`${SITE}/merci`);
+});
+
+test('carte dessinée sur le site : elle suit à l’inscription, et une carte invalide ne bloque rien', () => {
+    const kept = _test.loyaltyFromDraft({ mode: 'points', reward: 'Un menu offert', color: '#0F4C3A' });
+    expect(kept).toMatchObject({
+        enabled: true, setup: false, mode: 'points', rewards: [{ name: 'Un menu offert', points: 200 }],
+        pointsRates: [{ perChf: 1 }], cardStyle: 'color',
+    });
+    expect(kept.cardColor.toLowerCase()).toBe('#0f4c3a');
+    // Direct : la limite d'inscriptions par adresse ne laisse pas la place à un appel de plus.
+    expect(_test.loyaltyFromDraft({ mode: 'x', reward: { $ne: 1 }, color: 'red' })).toMatchObject({ setup: true, mode: 'stamps', reward: 'Une prestation offerte', cardColor: '' });
 });
 
 test('ouvert : une autre formule est refusée, et Kreno garde ses pages', async () => {
@@ -119,6 +130,20 @@ test('sur le domaine de la marque, l’accueil est son site ; ailleurs, celui de
     open();
     for (const h of HOSTS) expect((await request(server).get('/').set('Host', h)).text).toContain('La fidélité, en un scan.');
     expect((await request(server).get('/').set('Host', 'kreno.ch')).text).not.toContain('La fidélité, en un scan.');
+});
+
+test('pages par métier : leur titre et leur exemple, cachées tant que le site est fermé', async () => {
+    expect((await request(server).get(`${BASE}/institut`)).text).toContain('arrive bientôt');
+    const draft = (await request(server).get(`${BASE}/apercu/institut`)).text;
+    expect(draft).toContain('La fidélité pour votre institut.');
+    expect(draft).toContain('noindex');
+    open();
+    for (const [page, shop] of [['restaurant', 'Kebab du Lac'], ['barbier', 'Barbier Nord'], ['institut', 'Institut Rosa']]) {
+        const { text } = await request(server).get(`/${page}`).set('Host', HOSTS[0]);
+        expect(text).toContain(`<link rel="canonical" href="${SITE}/${page}">`);
+        expect(text).toContain(`<b>${shop}</b>`);
+        expect(text).not.toMatch(/\{\{|noindex|<!--(STAGE|SIGNUP)/);
+    }
 });
 
 test('après le paiement, chaque marque envoie son e-mail de bienvenue', async () => {

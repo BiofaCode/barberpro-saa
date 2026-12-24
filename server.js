@@ -2638,6 +2638,24 @@ const LOYALTY_DEFAULTS = { enabled: false, stampsRequired: 10, reward: '', count
 // (loyaltySettingsOf ne reprend pas ce champ, donc tout PUT le retire).
 const LOYALTY_START = { ...LOYALTY_DEFAULTS, enabled: true, reward: 'Une prestation offerte', setup: true };
 
+// Carte dessinée sur le site de la marque fidélité avant l'inscription : { mode, reward, color }.
+// Tout ce qui est absent ou invalide garde le réglage de départ, l'inscription n'est jamais bloquée.
+const LOYALTY_DRAFT_POINTS = 200; // le nombre de points montré par l'essai du site (fidelite/maker.js)
+function loyaltyFromDraft(draft) {
+    const d = isPlainObject(draft) ? draft : {};
+    const next = { ...LOYALTY_START, reward: str(d.reward, 80).trim() || LOYALTY_START.reward };
+    // Carte déjà choisie sur le site : pas de démarrage guidé, il la remplacerait.
+    if (loyaltyPoints.MODES.includes(d.mode) && str(d.reward, 80).trim()) next.setup = false;
+    const color = normHex(d.color);
+    if (color) Object.assign(next, { cardStyle: 'color', cardColor: color });
+    if (d.mode === 'points') {
+        next.mode = 'points';
+        next.rewards = loyaltyPoints.cleanRewards([{ name: next.reward, points: LOYALTY_DRAFT_POINTS }]);
+        next.pointsRates = loyaltyPoints.nextRates(next, localDateStr());
+    }
+    return next;
+}
+
 function loyaltySettingsOf(salon) {
     const l = (salon && isPlainObject(salon.loyalty)) ? salon.loyalty : {};
     const n = parseInt(l.stampsRequired, 10);
@@ -3894,7 +3912,7 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
                 samedi: { open: '09:00', close: '18:00' },
             },
             subscription: { plan: plan || 'pro', status: 'pending_payment', price: PLAN_CHF[plan || 'pro'] },
-            ...(plan === 'fidelite' ? { loyalty: LOYALTY_START } : {}),
+            ...(plan === 'fidelite' ? { loyalty: loyaltyFromDraft(fromLoyaltySite ? body.card : null) } : {}),
             smsReminders: { enabled: false, status: 'En développement' },
             rating: 0,
             reviewCount: 0,
@@ -5840,7 +5858,7 @@ async function start() {
 
 // Export for testing
 if (process.env.NODE_ENV === 'test') {
-    module.exports = { server, db, createToken, verifyToken, _test: { publicReviewName, loyaltyCard, loyaltySettingsOf, loyaltySig, applePassAuth, walletRefresh, revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots, cleanOpenDates, lastBookableDate } };
+    module.exports = { server, db, createToken, verifyToken, _test: { publicReviewName, loyaltyFromDraft, loyaltyCard, loyaltySettingsOf, loyaltySig, applePassAuth, walletRefresh, revenueReport, revenueRange, clientInsights, webhookLookup, postWebhook, isPublicWebhookUrl, sendPendingReminders, sendPendingReviewRequests, autoCompletePastBookings, localDateStr, openingHoursError, mergeBreaks, daySlots, cleanOpenDates, lastBookableDate } };
 } else {
     start();
 }

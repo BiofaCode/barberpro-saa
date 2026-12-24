@@ -640,7 +640,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Container(
             width: 64, height: 64,
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [AppTheme.primary, AppTheme.primaryDark]),
+              color: AppTheme.primary,
               borderRadius: BorderRadius.circular(18),
             ),
             child: Center(

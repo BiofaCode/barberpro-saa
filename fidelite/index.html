@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{NAME}}, la carte de fidélité dans le téléphone</title>
-  <meta name="description" content="La carte de fidélité dans le téléphone de vos clients, avec des tampons ou des points. Pour restaurants, barbiers, salons et instituts. 29 CHF par mois.">
-  <link rel="canonical" href="{{SITE}}/">
+  <title>{{NAME}}, {{TITLE}}</title>
+  <meta name="description" content="{{DESCRIPTION}}">
+  <link rel="canonical" href="{{SITE}}/{{PAGE}}">
   <!--ROBOTS-->
   <meta name="theme-color" content="#FFE4EE">
   <link rel="icon" href="{{BASE}}/icon.png" type="image/png">
@@ -28,14 +28,13 @@
 <main>
   <div class="wrap hero">
     <div>
-      <h1>La fidélité, en un scan.</h1>
-      <p class="lead">La carte de fidélité dans le téléphone de vos clients. Avec des tampons ou des points, c'est vous qui choisissez.</p>
+      <h1>{{HEADLINE}}</h1>
+      <p class="lead">{{LEAD}}</p>
       <div class="cta"><a class="btn" href="#essayer">Dessiner ma carte</a> <a href="#tarif">29 CHF par mois</a></div>
     </div>
     <div class="stage" aria-hidden="true">
-      <i></i><i></i><i></i><i></i>
-      <div class="card dark"><b>Kebab du Lac</b><div class="pts">140 <small>points</small></div><div class="bar" style="--p:70%"></div><div class="foot"><span>À 200 points<strong>Un menu offert</strong></span><img src="{{BASE}}/qr.svg" alt=""></div></div>
-      <div class="card "><b>Barbier Nord</b><div class="stamps"><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span></span><span></span><span><svg aria-hidden="true"><use href="#i-gift"/></svg></span></div><div class="foot"><span>7 sur 10<strong>Une coupe offerte</strong></span><img src="{{BASE}}/qr.svg" alt=""></div></div>
+      <div class="desk"></div>
+      <!--STAGE-->
     </div>
   </div>
 
@@ -43,7 +42,7 @@
     <div class="wrap maker">
       <div>
         <h2>Dessinez votre carte.</h2>
-        <form id="maker">
+        <form id="maker" data-trade="{{TRADE}}" data-color="{{CARD}}">
           <label>Nom du commerce <input name="shop" maxlength="24" value="Barbier Nord" autocomplete="off"></label>
           <fieldset><legend>Votre activité</legend>
             <label><input type="radio" name="trade" value="scissors" checked><span>Barbier, salon</span></label>
@@ -67,14 +66,17 @@
         </form>
       </div>
       <div class="result">
+        <div class="views"><button type="button" data-view="preview" aria-pressed="true">Sa carte</button><button type="button" data-view="poster" aria-pressed="false">Votre affiche</button></div>
         <div class="card" id="preview" style="--c:#1D1420;--t:#fff;--s:#fff" aria-hidden="true">
           <b>Barbier Nord</b>
           <div class="stamps"></div>
           <div class="score" hidden><div class="pts">140 <small>points</small></div><div class="bar" style="--p:70%"></div></div>
           <div class="foot"><span><em>6 sur 10</em><strong>Une coupe offerte</strong></span><img src="{{BASE}}/qr.svg" alt=""></div>
         </div>
+        <div class="poster" id="poster" hidden aria-hidden="true"><b>Barbier Nord</b><p>Votre carte de fidélité sur votre téléphone</p><img src="{{BASE}}/qr.svg" alt=""><small><span>Après 10 passages</span><strong>Une coupe offerte</strong></small></div>
         <button class="btn" type="button" id="scan">Simuler une visite</button>
         <p class="note" id="scan-info" role="status"></p>
+        <a class="keep-card" id="keep" href="#tarif">Garder cette carte</a>
       </div>
     </div>
   </section>
@@ -89,12 +91,23 @@
           <li><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14" /><path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8" /><path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5" /><rect x="3" y="7" width="18" height="4" rx="1" /></svg><span>Carte pleine : vous le voyez tout de suite, et vous offrez la récompense.</span></li>
         </ol>
       </div>
-      <div class="phones" aria-hidden="true">
-        <div class="phone"><h3>Scanner un client</h3><div class="scan"><img src="{{BASE}}/qr.svg" alt=""></div><p>Placez la carte du client dans le cadre.</p></div>
-        <div class="phone done"><div class="plus">+1</div><h3>Léa a 8 tampons</h3><p>Encore 2 avant sa récompense</p><div class="stamps"><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span class="on"><svg aria-hidden="true"><use href="#i-scissors"/></svg></span><span></span><span><svg aria-hidden="true"><use href="#i-gift"/></svg></span></div></div>
+      <div class="phones">
+        <img src="{{BASE}}/app-scan.webp" alt="L'app Fidelmo ouverte sur le scanner" width="560" height="1212">
+        <img src="{{BASE}}/app-plus.webp" alt="Tampon ajouté : Léa Morel a 8 tampons sur 10" width="560" height="1212">
       </div>
     </div>
   </div>
+
+  <section>
+    <div class="wrap know">
+      <div class="phones one"><img src="{{BASE}}/app-clients.webp" alt="Liste des clients et chiffres du mois dans l'app" width="560" height="1212"></div>
+      <div>
+        <h2>Vous savez enfin qui revient.</h2>
+        <p>Une carte en papier se perd et ne vous apprend rien. Ici, vous voyez chaque client, ses passages et ce qu'il lui reste avant sa récompense.</p>
+        <p>Le mois en cours tient en trois chiffres : les passages, les récompenses offertes et les nouveaux clients.</p>
+      </div>
+    </div>
+  </section>
 
   <section id="tarif">
     <div class="wrap offer">
@@ -130,6 +143,7 @@
 <footer>
   <div class="wrap">
     <span>{{NAME}}, un service d'{{COMPANY}}</span>
+    <nav aria-label="Par métier"><a href="{{LINK}}/restaurant">Restaurants et kebabs</a><a href="{{LINK}}/barbier">Barbiers et salons</a><a href="{{LINK}}/institut">Instituts</a></nav>
     <nav aria-label="Informations"><a href="{{LINK}}/conditions">Conditions</a><a href="{{LINK}}/confidentialite">Confidentialité</a><a href="{{LINK}}/mentions-legales">Mentions légales</a><a href="mailto:{{EMAIL}}">Contact</a></nav>
   </div>
 </footer>
