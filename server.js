@@ -28,6 +28,7 @@ const loyaltyBrand = require('./lib/loyalty-brand');
 const { cardTheme, normHex, CARD_STYLES } = require('./lib/wallet/theme');
 const loyaltyPoints = require('./lib/loyalty-points');
 const { intlPhone } = require('./lib/phone');
+const { sameEmail } = require('./lib/email-match');
 const { cardHistory, monthSummary, lastVisitAt } = require('./lib/loyalty-activity');
 const { salonSeoHead } = require('./lib/salon-seo');
 const siteThemes = require('./lib/site-themes');
@@ -345,6 +346,8 @@ function cleanBookingText(body) {
     for (const [k, max] of Object.entries(BOOKING_TEXT_FIELDS)) {
         if (k in body) body[k] = k === 'serviceName' ? str(body[k], max) : str(body[k], max).trim();
     }
+    // « Lea@Mail.ch » et « lea@mail.ch » sont la même personne (fiche client, « Mes rendez-vous »).
+    if (body.clientEmail) body.clientEmail = body.clientEmail.toLowerCase();
     return body;
 }
 
@@ -422,6 +425,9 @@ async function cancelStalePendingPayments() {
 setInterval(cancelStalePendingPayments, 10 * 60 * 1000); // every 10 min
 setTimeout(cancelStalePendingPayments, 60000); // once at startup after 1 min
 
+// Senders answer { success: false } or { error } instead of throwing.
+const sendFailed = r => !!r && (r.success === false || !!r.error);
+
 // ---- Reminder Cron: run every hour ----
 async function sendPendingReminders() {
     // Only send reminders between 08:00 and 20:00 to avoid waking clients at night
@@ -445,18 +451,25 @@ async function sendPendingReminders() {
                 due.push({ booking: b, sameDay: true });
             }
         }
+        let failed = 0;
         for (const { booking, sameDay } of due) {
             const salon = await db.findSalonById(booking.salon);
             if (!salon) continue;
+            const attempts = [];
             // Email reminder
-            if (booking.clientEmail) sendReminderEmail(booking, salon, { sameDay });
+            if (booking.clientEmail) attempts.push(sendReminderEmail(booking, salon, { sameDay }));
             // SMS reminder (if phone + credits + toggle on)
             if (smsSettingsOf(salon).clientReminder && booking.clientPhone) {
-                sendPaidSMS(salon, () => sendSMSReminder(booking, salon, { sameDay }));
+                attempts.push(sendPaidSMS(salon, () => sendSMSReminder(booking, salon, { sameDay })));
             }
+            // Reminded as soon as one message left. Everything failed → not marked: the
+            // next hourly run tries again (until 2 h before the appointment).
+            const results = await Promise.all(attempts.map(a => Promise.resolve(a).catch(() => ({ success: false }))));
+            if (results.length > 0 && results.every(sendFailed)) { failed++; continue; }
             await db.updateBooking(booking._id, { reminderSent: true });
         }
-        if (due.length > 0) console.log(`⏰ Rappels envoyés: ${due.length} RDV (dont ${due.filter(d => d.sameDay).length} rattrapés le jour même)`);
+        if (due.length > failed) console.log(`⏰ Rappels envoyés: ${due.length - failed} RDV`);
+        if (failed > 0) console.error(`⚠️ Rappels non envoyés, nouvel essai dans une heure: ${failed} RDV`);
     } catch(e) { console.error('Reminder cron error:', e.message); }
 }
 setInterval(sendPendingReminders, 60 * 60 * 1000);
@@ -497,7 +510,7 @@ async function sendPendingReviewRequests() {
             const reviewUrl = googleUrl || (booking.cancelToken
                 ? `${baseUrl}/review/${booking._id}?t=${booking.cancelToken}`
                 : `${baseUrl}/review/${booking._id}`);
-            await sendReviewRequestEmail(booking, salon, reviewUrl, { google: !!googleUrl });
+            if (sendFailed(await sendReviewRequestEmail(booking, salon, reviewUrl, { google: !!googleUrl }))) continue;
             await db.updateBooking(booking._id, { reviewEmailSent: true });
             sent++;
         }
@@ -622,13 +635,15 @@ function smsSettingsOf(salon) {
 // Every SMS goes through here, the owner alert included: one credit is
 // reserved atomically BEFORE sending and refunded if the send fails, so an
 // SMS is never sent without a credit paid for it. Fire-and-forget.
+// Resolves to the sender's answer; never rejects (most callers don't wait for it).
 function sendPaidSMS(salon, send) {
-    (async () => {
-        if (!(await db.consumeSmsCredit(salon._id))) return;
+    return (async () => {
+        if (!(await db.consumeSmsCredit(salon._id))) return { success: false, reason: 'no_credit' };
         let r;
         try { r = await send(); } catch (e) { r = { success: false, error: e.message }; }
         if (!r || !r.success || r.test) await db.refundSmsCredit(salon._id);
-    })().catch(e => console.error('SMS error:', e.message));
+        return r;
+    })().catch(e => { console.error('SMS error:', e.message); return { success: false, error: e.message }; });
 }
 
 // ---- Opening hours (mirror of website/js/app.js isDayClosed/getOpenHours) ----
@@ -2732,7 +2747,10 @@ function sendQrSvg(res, text) {
 }
 
 // Pour l'email de confirmation : null si la carte n'est pas activée (ou en cas d'erreur).
-async function loyaltyForEmail(salon, clientId) {
+// `email` : adresse saisie en ligne par le visiteur. La fiche peut avoir été retrouvée par son
+// numéro : la carte ne part que si c'est aussi l'adresse de la fiche, sinon n'importe qui
+// recevrait la carte d'un autre en tapant son numéro.
+async function loyaltyForEmail(salon, clientId, email = null) {
     try {
         const settings = loyaltySettingsOf(salon);
         if (!settings.enabled || !clientId) return null;
@@ -2741,6 +2759,7 @@ async function loyaltyForEmail(salon, clientId) {
             db.findBookings({ salon: salon._id, client: clientId }),
         ]);
         if (!client) return null;
+        if (email !== null && String(client.email || '').trim().toLowerCase() !== email.trim().toLowerCase()) return null;
         return { ...loyaltyCard(bookings, client, settings), url: loyaltyUrl(clientId), wallet: walletLinks(clientId) };
     } catch (e) {
         console.error('  ⚠️ Carte de fidélité (email):', e.message);
@@ -4040,7 +4059,7 @@ route('POST', '/api/stripe/webhook', async (req, res) => {
                 const baseUrl2 = SITE_URL;
                 const cancelUrl2 = booking.cancelToken ? `${baseUrl2}/cancel/${booking.cancelToken}` : null;
                 const receiptUrl2 = booking.cancelToken ? `${baseUrl2}/receipt/${booking._id}?token=${booking.cancelToken}` : null;
-                loyaltyForEmail(salon2, booking.client).then(l => sendBookingConfirmation(booking, salon2, cancelUrl2, receiptUrl2, l));
+                loyaltyForEmail(salon2, booking.client, booking.clientEmail).then(l => sendBookingConfirmation(booking, salon2, cancelUrl2, receiptUrl2, l));
             }
             json(res, 200, { received: true });
             return;
@@ -4740,9 +4759,10 @@ route('GET', '/api/salon/:slug', async (req, res, params) => {
             branding: salon.branding,
             services: (salon.services || []).filter(s => s.active),
             hours: salon.hours,
-            closedDates: salon.closedDates || [],
+            // Without the reasons (« Médecin »…): private notes of the salon, never shown on the page.
+            closedDates: (salon.closedDates || []).filter(Boolean).map(({ reason, ...cd }) => cd),
             // Only upcoming openings: the page needs nothing else.
-            openDates: (salon.openDates || []).filter(od => od && od.date >= localDateStr()),
+            openDates: (salon.openDates || []).filter(od => od && od.date >= localDateStr()).map(({ reason, ...od }) => od),
             bookingSettings: bookingSettingsOf(salon),
             lastBookableDate: lastBookableDate(salon),
             testimonials: salon.testimonials || [],
@@ -4782,7 +4802,7 @@ route('GET', '/api/salon/:slug/available-slots', async (req, res, params) => {
     const blocks = await db.findBlocks({ salonId: salon._id, date });
     const blocked = blocks
         .filter(bl => sameStaff(bl.employeeId))
-        .map(bl => ({ start: bl.startTime, duration: timeToMinutes(bl.endTime) - timeToMinutes(bl.startTime), reason: bl.reason || null }));
+        .map(bl => ({ start: bl.startTime, duration: timeToMinutes(bl.endTime) - timeToMinutes(bl.startTime) })); // no reason: this answer is public
 
     // Daily break (lunch) of the chosen staff member, else of the salon.
     let staff = null;
@@ -4925,7 +4945,7 @@ route('POST', '/api/salon/:slug/book', async (req, res, params) => {
     const baseUrlBook = SITE_URL;
     const cancelUrlBook = booking.cancelToken ? `${baseUrlBook}/cancel/${booking.cancelToken}` : null;
     const receiptUrlBook = booking.cancelToken ? `${baseUrlBook}/receipt/${booking._id}?token=${booking.cancelToken}` : null;
-    if (booking.clientEmail) loyaltyForEmail(salon, booking.client).then(l => sendBookingConfirmation(booking, salon, cancelUrlBook, receiptUrlBook, l));
+    if (booking.clientEmail) loyaltyForEmail(salon, booking.client, booking.clientEmail).then(l => sendBookingConfirmation(booking, salon, cancelUrlBook, receiptUrlBook, l));
 
     // Notify assigned employee by email (non-blocking)
     if (booking.employeeId) {
@@ -5139,7 +5159,7 @@ route('POST', '/api/salon/:slug/my-bookings', async (req, res, params) => {
     // Clear OTP after successful use
     otpStore.delete(otpKey);
 
-    const bookings = await db.findBookings({ salon: salon._id, clientEmail: email });
+    const bookings = await db.findBookings({ salon: salon._id, clientEmail: sameEmail(email) });
     bookings.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
 
     // Only what the « Mes rendez-vous » list shows (no internal notes, Stripe ids…).
@@ -5182,7 +5202,7 @@ route('GET', '/api/salon/:slug/my-bookings', async (req, res, params) => {
     if (!pass || pass.salonId !== String(salon._id)) {
         return json(res, 401, { success: false, error: 'Session expirée, veuillez redemander un code.' });
     }
-    const bookings = await db.findBookings({ salon: salon._id, clientEmail: pass.email });
+    const bookings = await db.findBookings({ salon: salon._id, clientEmail: sameEmail(pass.email) });
     bookings.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
     const data = bookings.map(({ _id, status, date, time, duration, serviceName, serviceIcon, employeeName, price }) =>
         ({ _id, status, date, time, duration, serviceName, serviceIcon, employeeName, price }));
