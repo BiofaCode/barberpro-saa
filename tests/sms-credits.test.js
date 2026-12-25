@@ -34,7 +34,7 @@ function sendWebhook(event) {
     return request(server).post('/api/stripe/webhook')
         .set('stripe-signature', sig).set('Content-Type', 'application/json').send(payload);
 }
-const renewal = { type: 'invoice.payment_succeeded', data: { object: { billing_reason: 'subscription_cycle', amount_paid: 4900, customer: 'cus_1' } } };
+const renewal = { type: 'invoice.payment_succeeded', data: { object: { billing_reason: 'subscription_cycle', amount_paid: 4900, total: 4900, customer: 'cus_1' } } };
 
 beforeEach(() => jest.clearAllMocks());
 

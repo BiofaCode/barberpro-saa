@@ -16,6 +16,7 @@ jest.mock('../db', () => ({
     seedIfEmpty: jest.fn(),
     findOwnerByEmail: jest.fn().mockResolvedValue(null),
     findSalonBySlug: jest.fn().mockResolvedValue(null),
+    findSalonById: jest.fn().mockResolvedValue({ _id: 's1' }),
     findSalons: jest.fn().mockResolvedValue([]),
     createSalon: jest.fn(async s => ({ _id: 's1', ...s })),
     updateSalon: jest.fn().mockResolvedValue({}),

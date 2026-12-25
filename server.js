@@ -23,7 +23,7 @@ const appleWallet = require('./lib/wallet/apple');
 const googleWallet = require('./lib/wallet/google');
 const { stampStripPng, iconPng, trimLogo } = require('./lib/wallet/image');
 const qrcode = require('qrcode-generator');
-const { PLANS: PLAN_PRICES, PLAN_CHF, monthlyPrice, planOf, hasBooking, mayUseLoyalty } = require('./lib/plans');
+const { PLANS: PLAN_PRICES, PLAN_CHF, monthlyPrice, planOf, planForAmount, statusFromStripe, hasBooking, mayUseLoyalty } = require('./lib/plans');
 const loyaltyBrand = require('./lib/loyalty-brand');
 const { cardTheme, normHex, CARD_STYLES } = require('./lib/wallet/theme');
 const loyaltyPoints = require('./lib/loyalty-points');
@@ -1144,6 +1144,20 @@ route('POST', '/api/admin/salons', async (req, res) => {
 });
 
 route('DELETE', '/api/admin/salons/:id', async (req, res, params) => {
+    // L'abonnement d'abord : un salon effacé dont Stripe continue à débiter la carte serait introuvable ensuite.
+    const salon = await db.findSalonById(params.id);
+    const subscriptionId = salon?.subscription?.stripeSubscriptionId;
+    if (subscriptionId && salon.subscription.status !== 'cancelled') {
+        try {
+            if (!stripe) throw new Error('Stripe non configuré');
+            await stripe.subscriptions.cancel(subscriptionId);
+        } catch (err) {
+            if (err.code !== 'resource_missing') {
+                console.error('Stripe cancel error:', err.message);
+                return json(res, 502, { success: false, error: "L'abonnement Stripe n'a pas pu être arrêté, le salon n'a donc pas été supprimé. Réessayez ou arrêtez l'abonnement dans Stripe." });
+            }
+        }
+    }
     await db.deleteSalon(params.id);
     json(res, 200, { success: true, message: 'Salon supprimé' });
 });
@@ -1235,6 +1249,22 @@ route('POST', '/api/admin/salons/:id/sms-credits', async (req, res, params) => {
     json(res, 200, { success: true, data: { smsCredits } });
 });
 
+// Ce qui change sur un salon quand il passe à une autre formule.
+async function planChange(salon, plan) {
+    const subscription = { ...(salon.subscription || {}), plan };
+    // Nouvelle formule = tarif actuel ; même formule = le salon garde son prix.
+    if (plan !== planOf(salon)) subscription.price = PLAN_CHF[plan];
+    // Retour à une formule sans fidélité : la carte s'arrête (les tampons restent enregistrés).
+    const losesLoyalty = PLAN_PRICES[planOf(salon)].loyalty && !PLAN_PRICES[plan].loyalty && salon.loyalty?.enabled;
+    const getsBooking = !hasBooking(salon) && PLAN_PRICES[plan].booking;
+    let loyalty = getsBooking ? await loyaltyWithBooking(salon) : salon.loyalty;
+    if (losesLoyalty) {
+        loyalty = { ...loyalty, enabled: false, kept: false };
+        loyalty.pointsRates = loyaltyPoints.nextRates(loyaltySettingsOf({ loyalty }), localDateStr());
+    }
+    return { updates: { subscription, ...(getsBooking || losesLoyalty ? { loyalty } : {}) }, getsBooking };
+}
+
 route('PUT', '/api/admin/salons/:id/plan', async (req, res, params) => {
     const body = await parseBody(req);
     const salon = await db.findSalonById(params.id);
@@ -1245,20 +1275,12 @@ route('PUT', '/api/admin/salons/:id/plan', async (req, res, params) => {
     }
 
     const oldPlan = salon.subscription?.plan || 'starter';
-    const subscription = { ...(salon.subscription || {}), plan: body.plan };
-    // Nouvelle formule = tarif actuel ; même formule = le salon garde son prix.
-    if (body.plan !== planOf(salon)) subscription.price = PLAN_CHF[body.plan];
-    // Retour à une formule sans fidélité : la carte s'arrête (les tampons restent enregistrés).
-    const losesLoyalty = PLAN_PRICES[planOf(salon)].loyalty && !PLAN_PRICES[body.plan].loyalty && salon.loyalty?.enabled;
-    const getsBooking = !hasBooking(salon) && PLAN_PRICES[body.plan].booking;
-    let loyalty = getsBooking ? await loyaltyWithBooking(salon) : salon.loyalty;
-    if (losesLoyalty) {
-        loyalty = { ...loyalty, enabled: false, kept: false };
-        loyalty.pointsRates = loyaltyPoints.nextRates(loyaltySettingsOf({ loyalty }), localDateStr());
-    }
-    await db.updateSalon(params.id, { subscription, ...(getsBooking || losesLoyalty ? { loyalty } : {}) });
+    const { updates, getsBooking } = await planChange(salon, body.plan);
+    await db.updateSalon(params.id, updates);
     await db.addSalonLog(params.id, 'plan_change', { from: oldPlan, to: body.plan });
-    json(res, 200, { success: true, message: 'Plan mis à jour', data: subscription });
+    // Kreno ne change jamais seul le montant débité : l'admin doit le savoir.
+    const stripeUnchanged = body.plan !== planOf(salon) && !!salon.subscription?.stripeSubscriptionId;
+    json(res, 200, { success: true, message: 'Plan mis à jour', data: updates.subscription, stripeUnchanged });
     // Le QR code à scanner disparaît des cartes Wallet quand l'agenda prend le relais.
     if (getsBooking) walletRefreshSalon(params.id);
 });
@@ -3835,6 +3857,140 @@ const SECTOR_TEMPLATES = {
     },
 };
 
+// Page de paiement Stripe d'un salon inscrit mais pas encore actif.
+async function createSignupCheckout(salon, owner) {
+    const plan = planOf(salon);
+    const planInfo = PLAN_PRICES[plan];
+    const fromLoyaltySite = salon.subscription.brand === 'loyalty';
+    const refCode = salon.referral?.referredBy || '';
+    const referrer = refCode ? (await db.findSalons({ 'referral.code': refCode }))[0] : null;
+    const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        mode: 'subscription',
+        line_items: [{
+            price_data: {
+                currency: 'chf',
+                product_data: {
+                    name: planInfo.name,
+                    description: fromLoyaltySite ? `${loyaltyBrand.NAME}, carte de fidélité` : `Kreno ${planInfo.name} — ${planInfo.employees === 999 ? 'employés illimités' : `vous + ${planInfo.employees} employé${planInfo.employees > 1 ? 's' : ''}`}`
+                },
+                unit_amount: planInfo.amount,
+                recurring: { interval: 'month' }
+            },
+            quantity: 1
+        }],
+        metadata: {
+            plan,
+            salonId: salon._id,
+            salonName: salon.name,
+            ownerEmail: owner.email,
+            ownerName: owner.name || '',
+            referralCode: referrer ? refCode : '',
+            referrerSalonId: referrer ? String(referrer._id) : '',
+            ...(fromLoyaltySite ? { brand: 'loyalty' } : {}),
+        },
+        customer_email: owner.email,
+        // Parrainé : 30 jours d'essai au lieu de 14.
+        subscription_data: { trial_period_days: referrer ? 30 : 14 },
+        success_url: fromLoyaltySite ? `${loyaltyBrand.SITE}/merci` : `${SITE_URL}/saas/success.html?plan=${plan}&salon=${encodeURIComponent(salon.name)}${referrer ? '&ref=1' : ''}`,
+        cancel_url: fromLoyaltySite ? `${loyaltyBrand.SITE}/#tarif` : `${SITE_URL}/saas/index.html?checkout=cancel`
+    });
+    await db.updateSalon(salon._id, { 'subscription.checkoutSessionId': session.id });
+    return session;
+}
+
+// Reprend une inscription restée sur « paiement en attente ».
+async function resumeSignup(res, salon, owner, plan) {
+    try {
+        const previousId = salon.subscription.checkoutSessionId;
+        if (previousId) {
+            const previous = await stripe.checkout.sessions.retrieve(previousId);
+            if (previous.status === 'complete') {
+                // Déjà payé, mais la confirmation de Stripe n'est pas arrivée : on active sans repayer.
+                await activateSubscription(previous);
+                return json(res, 200, { success: true, data: { active: true, url: '/pro' } });
+            }
+            // Une seule page de paiement ouverte à la fois, sinon deux abonnements seraient possibles.
+            if (previous.status === 'open') await stripe.checkout.sessions.expire(previousId);
+        }
+        if (plan !== planOf(salon) && salon.subscription.brand !== 'loyalty') {
+            const { updates } = await planChange(salon, plan);
+            if (plan === 'fidelite' && !salon.loyalty) updates.loyalty = loyaltyFromDraft(null);
+            await db.updateSalon(salon._id, updates);
+            salon = { ...salon, ...updates };
+        }
+        const session = await createSignupCheckout(salon, owner);
+        json(res, 200, { success: true, data: { url: session.url, sessionId: session.id, salonSlug: salon.slug } });
+    } catch (err) {
+        console.error('Resume signup error:', err.message);
+        json(res, 502, { success: false, error: 'La page de paiement ne répond pas. Réessayez dans un instant.' });
+    }
+}
+
+// Depuis l'Espace Pro : terminer l'inscription (la formule peut encore changer).
+route('POST', '/api/stripe/resume-checkout', async (req, res) => {
+    const user = verifyToken(req);
+    if (!user || user.role !== 'owner' || user.impersonatedBy) return json(res, 401, { success: false, error: 'Non autorisé' });
+    if (!stripe) return json(res, 500, { success: false, error: 'Stripe non configuré' });
+    const body = await parseBody(req);
+    const [salon, owner] = await Promise.all([db.findSalonById(user.salonId), db.findOwnerById(user.ownerId)]);
+    if (!salon || !owner) return json(res, 404, { success: false, error: 'Salon introuvable' });
+    if (salon.subscription?.status !== 'pending_payment') return json(res, 409, { success: false, error: 'Votre abonnement est déjà actif. Reconnectez-vous.' });
+    const plan = body.plan || planOf(salon);
+    if (!pick(PLAN_PRICES, plan)) return json(res, 400, { success: false, error: 'Plan invalide.' });
+    return resumeSignup(res, salon, owner, plan);
+});
+
+// Paiement Stripe terminé : le salon devient actif, en essai.
+async function activateSubscription(session) {
+    const salonId = session.metadata?.salonId;
+    const salon = salonId ? await db.findSalonById(salonId) : null;
+    if (!salon) return;
+    // Stripe peut renvoyer le même événement : ne pas remettre un salon payant en essai.
+    if (salon.subscription?.stripeSubscriptionId === session.subscription) return;
+    const plan = session.metadata?.plan || 'pro';
+    const ownerEmail = session.metadata?.ownerEmail;
+    const salonName = session.metadata?.salonName;
+    const refCode = session.metadata?.referralCode || '';
+
+    // Determine trial length (30j if referred, 14j otherwise)
+    const trialDays = session.metadata?.referrerSalonId ? 30 : 14;
+    const trialEnd = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString();
+    const SMS_CREDITS_BY_PLAN = { fidelite: 0, starter: 0, pro: 200, premium: 400 };
+    const initialSms = SMS_CREDITS_BY_PLAN[plan] || 0;
+    await db.updateSalon(salonId, {
+        active: true,
+        'subscription.status': 'trial',
+        'subscription.trialEnd': trialEnd,
+        'subscription.stripeCustomerId': session.customer,
+        'subscription.stripeSubscriptionId': session.subscription,
+        ...(initialSms > 0 ? { smsCredits: initialSms } : {}),
+    });
+    console.log(`✅ Salon ${salonId} activé (plan: ${plan}, trial ${trialDays}j jusqu'au ${trialEnd}${initialSms > 0 ? `, ${initialSms} SMS crédités` : ''})`);
+    await db.addSalonLog(salonId, 'subscription_activated', { plan, trialEnd, stripeCustomerId: session.customer, referredBy: refCode || null });
+
+    // Send welcome email (non-blocking)
+    const baseUrl = SITE_URL;
+    if (ownerEmail) {
+        const ownerNameMeta = session.metadata?.ownerName || '';
+        if (session.metadata?.brand === 'loyalty') {
+            sendLoyaltyWelcomeEmail(ownerEmail, ownerNameMeta || salonName, salonName || 'votre commerce', trialDays);
+        } else {
+            sendWelcomeEmail(ownerEmail, ownerNameMeta || salonName, salonName || 'Votre salon', plan, baseUrl, trialDays);
+        }
+    }
+    // Notify admin of new paying subscription
+    if (process.env.ADMIN_EMAIL) {
+        sendAdminNewSubscriptionEmail(process.env.ADMIN_EMAIL, {
+            salonName: salonName || 'Inconnu',
+            ownerEmail: ownerEmail || 'N/A',
+            plan,
+            salonId,
+            baseUrl,
+        });
+    }
+}
+
 // Register + Checkout in one step
 route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
     const ip = getClientIP(req);
@@ -3868,6 +4024,14 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
     // Check if email already exists
     const existingOwner = await db.findOwnerByEmail(email);
     if (existingOwner) {
+        // Inscription commencée puis abandonnée sur la page de paiement : on la reprend.
+        const pending = await db.findSalonById(existingOwner.salon);
+        if (stripe && pending?.subscription?.status === 'pending_payment') {
+            if (!(await db.comparePassword(existingOwner, password))) {
+                return json(res, 400, { success: false, error: 'Une inscription est déjà commencée avec cet e-mail. Entrez le même mot de passe, ou connectez-vous sur l\'Espace Pro pour la terminer.' });
+            }
+            return resumeSignup(res, pending, existingOwner, plan || 'pro');
+        }
         return json(res, 400, { success: false, error: 'Un compte avec cet email existe déjà. Connectez-vous sur l\'Espace Pro.' });
     }
 
@@ -3881,9 +4045,6 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
         }
         // If code not found, we ignore it silently (don't block registration)
     }
-
-    // Referral bonus: filleul gets 30-day trial instead of 14
-    const trialDays = referrerSalon ? 30 : 14;
 
     // Generate unique referral code for the new salon (6 chars, uppercase alphanumeric)
     const newReferralCode = await generateUniqueReferralCode();
@@ -3918,7 +4079,7 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
             },
             referral: {
                 code: newReferralCode,
-                referredBy: refCode || '',
+                referredBy: referrerSalon ? refCode : '',
                 rewardGranted: false,
             },
             services: sectorServices,
@@ -3930,7 +4091,7 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
                 vendredi: { open: '09:00', close: '19:00' },
                 samedi: { open: '09:00', close: '18:00' },
             },
-            subscription: { plan: plan || 'pro', status: 'pending_payment', price: PLAN_CHF[plan || 'pro'] },
+            subscription: { plan: plan || 'pro', status: 'pending_payment', price: PLAN_CHF[plan || 'pro'], ...(fromLoyaltySite ? { brand: 'loyalty' } : {}) },
             ...(plan === 'fidelite' ? { loyalty: loyaltyFromDraft(fromLoyaltySite ? body.card : null) } : {}),
             smsReminders: { enabled: false, status: 'En développement' },
             rating: 0,
@@ -3950,7 +4111,7 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
 
         // Welcome email will be sent after Stripe payment confirmation (via webhook)
 
-        const refLog = referrerSalon ? ` (parrainé par ${referrerSalon.name}, +${trialDays}j essai)` : '';
+        const refLog = referrerSalon ? ` (parrainé par ${referrerSalon.name})` : '';
         console.log(`✅ Nouveau salon créé: ${salonName} (${plan}) par ${ownerName}${refLog}`);
 
         const token = createToken({ ownerId: owner._id, salonId: salon._id, role: 'owner' });
@@ -3962,38 +4123,7 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
 
         // Create Stripe Checkout Session
         if (stripe) {
-            const baseUrl = SITE_URL;
-            const session = await stripe.checkout.sessions.create({
-                payment_method_types: ['card'],
-                mode: 'subscription',
-                line_items: [{
-                    price_data: {
-                        currency: 'chf',
-                        product_data: {
-                            name: planInfo.name,
-                            description: fromLoyaltySite ? `${loyaltyBrand.NAME}, carte de fidélité` : `Kreno ${planInfo.name} — ${planInfo.employees === 999 ? 'employés illimités' : `vous + ${planInfo.employees} employé${planInfo.employees > 1 ? 's' : ''}`}`
-                        },
-                        unit_amount: planInfo.amount,
-                        recurring: { interval: 'month' }
-                    },
-                    quantity: 1
-                }],
-                metadata: {
-                    plan: plan || 'pro',
-                    salonId: salon._id,
-                    salonName,
-                    ownerEmail: email,
-                    ownerName: ownerName || '',
-                    referralCode: refCode || '',
-                    referrerSalonId: referrerSalon ? String(referrerSalon._id) : '',
-                    ...(fromLoyaltySite ? { brand: 'loyalty' } : {}),
-                },
-                customer_email: email,
-                subscription_data: { trial_period_days: trialDays },
-                success_url: fromLoyaltySite ? `${loyaltyBrand.SITE}/merci` : `${baseUrl}/saas/success.html?plan=${plan || 'pro'}&salon=${encodeURIComponent(salonName)}${refCode ? '&ref=1' : ''}`,
-                cancel_url: fromLoyaltySite ? `${loyaltyBrand.SITE}/#tarif` : `${baseUrl}/saas/index.html?checkout=cancel`
-            });
-
+            const session = await createSignupCheckout(salon, owner);
             console.log(`[API Stripe] Session créée: ${session.id}, URL: ${session.url}`);
             return json(res, 200, { success: true, data: { url: session.url, sessionId: session.id, salonSlug: slug, sessionData } });
         } else {
@@ -4006,6 +4136,52 @@ route('POST', '/api/stripe/register-and-checkout', async (req, res) => {
         json(res, 500, { success: false, error: 'Erreur lors de la création du salon.' });
     }
 });
+
+// Un mois offert au parrain, une seule fois par filleul. Sans crédit possible (parrain sans
+// abonnement Stripe, ou Stripe en panne), rien n'est noté : nouvel essai au paiement suivant.
+async function rewardReferrer(filleul) {
+    const code = filleul.referral?.referredBy;
+    if (!code || filleul.referral.rewardGranted) return;
+    const [parrain] = await db.findSalons({ 'referral.code': code });
+    const customer = parrain?.subscription?.stripeCustomerId;
+    if (!customer || parrain.subscription.status === 'cancelled') return;
+    try {
+        await stripe.customers.createBalanceTransaction(customer, {
+            amount: -Math.round(monthlyPrice(parrain) * 100), // negative = credit
+            currency: 'chf',
+            description: `Parrainage Kreno — ${filleul.name} a rejoint la plateforme`,
+        }, { idempotencyKey: `referral-${filleul._id}` });
+    } catch (err) {
+        console.error('Erreur crédit Stripe parrain:', err.message);
+        return;
+    }
+    await db.updateSalon(filleul._id, { 'referral.rewardGranted': true });
+    await db.addSalonLog(parrain._id, 'referral_reward_granted', { filleulSalonId: String(filleul._id), filleulName: filleul.name });
+    const [owner] = await db.findOwners({ salon: parrain._id });
+    if (owner?.email) sendReferralRewardEmail(owner.email, owner.name, filleul.name);
+}
+
+// Changement fait chez Stripe (fin d'essai, résiliation prévue, autre formule).
+async function syncSubscription(sub, previous = {}) {
+    const [salon] = await db.findSalons({ 'subscription.stripeSubscriptionId': sub.id });
+    if (!salon || salon.subscription.status === 'cancelled') return;
+    // Champ par champ : une facture reçue au même moment peut aussi écrire le statut.
+    const updates = {};
+    const amount = sub.items?.data?.[0]?.price?.unit_amount;
+    // Seulement si le tarif vient de changer : un prix négocié garde sa formule.
+    if (previous.items && Number.isInteger(amount) && amount !== Math.round(monthlyPrice(salon) * 100)) {
+        const plan = planForAmount(amount) || planOf(salon);
+        const { loyalty } = (await planChange(salon, plan)).updates;
+        Object.assign(updates, { 'subscription.plan': plan, 'subscription.price': amount / 100 }, loyalty && { loyalty });
+        await db.addSalonLog(salon._id, 'plan_change', { from: planOf(salon), to: plan, by: 'stripe' });
+    }
+    const status = statusFromStripe(sub.status);
+    if (status) updates['subscription.status'] = status;
+    if (sub.trial_end) updates['subscription.trialEnd'] = new Date(sub.trial_end * 1000).toISOString();
+    const end = sub.cancel_at || (sub.cancel_at_period_end && (sub.current_period_end || sub.items?.data?.[0]?.current_period_end));
+    updates['subscription.cancelAt'] = end ? new Date(end * 1000).toISOString() : null;
+    await db.updateSalon(salon._id, updates);
+}
 
 // Stripe Webhook - activate subscription after payment
 route('POST', '/api/stripe/webhook', async (req, res) => {
@@ -4080,115 +4256,35 @@ route('POST', '/api/stripe/webhook', async (req, res) => {
         }
 
         // ---- Subscription checkout ----
-        const plan = session.metadata?.plan || 'pro';
-        const ownerEmail = session.metadata?.ownerEmail;
-        const salonName = session.metadata?.salonName;
-        const refCode = session.metadata?.referralCode || '';
-        const referrerSalonId = session.metadata?.referrerSalonId || '';
-
-        if (salonId) {
-            // Determine trial length (30j if referred, 14j otherwise)
-            const trialDays = refCode ? 30 : 14;
-            const trialEnd = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString();
-            const SMS_CREDITS_BY_PLAN = { fidelite: 0, starter: 0, pro: 200, premium: 400 };
-            const initialSms = SMS_CREDITS_BY_PLAN[plan] || 0;
-            await db.updateSalon(salonId, {
-                active: true,
-                'subscription.status': 'trial',
-                'subscription.trialEnd': trialEnd,
-                'subscription.stripeCustomerId': session.customer,
-                'subscription.stripeSubscriptionId': session.subscription,
-                ...(initialSms > 0 ? { smsCredits: initialSms } : {}),
-            });
-            console.log(`✅ Salon ${salonId} activé (plan: ${plan}, trial ${trialDays}j jusqu'au ${trialEnd}${initialSms > 0 ? `, ${initialSms} SMS crédités` : ''})`);
-            await db.addSalonLog(salonId, 'subscription_activated', { plan, trialEnd, stripeCustomerId: session.customer, referredBy: refCode || null });
-
-            // Send welcome email (non-blocking)
-            const baseUrl = SITE_URL;
-            if (ownerEmail) {
-                const ownerNameMeta = session.metadata?.ownerName || '';
-                if (session.metadata?.brand === 'loyalty') {
-                    sendLoyaltyWelcomeEmail(ownerEmail, ownerNameMeta || salonName, salonName || 'votre commerce', trialDays);
-                } else {
-                    sendWelcomeEmail(ownerEmail, ownerNameMeta || salonName, salonName || 'Votre salon', plan, baseUrl, trialDays);
-                }
-            }
-            // Notify admin of new paying subscription
-            if (process.env.ADMIN_EMAIL) {
-                sendAdminNewSubscriptionEmail(process.env.ADMIN_EMAIL, {
-                    salonName: salonName || 'Inconnu',
-                    ownerEmail: ownerEmail || 'N/A',
-                    plan,
-                    salonId,
-                    baseUrl,
-                });
-            }
-        }
+        await activateSubscription(session);
     } else if (event.type === 'invoice.payment_succeeded') {
         const invoice = event.data.object;
 
+        const [salon] = await db.findSalons({ 'subscription.stripeCustomerId': invoice.customer });
+
+        // Une facture réglée, même par un crédit de parrainage : l'abonnement est en ordre.
+        if (salon && invoice.total > 0 && ['trial', 'past_due'].includes(salon.subscription?.status)) {
+            await db.updateSalon(salon._id, { 'subscription.status': 'active' });
+        }
+
         // ---- Recharge SMS mensuelle (renouvellement) ----
-        if (invoice.billing_reason === 'subscription_cycle' && invoice.amount_paid > 0) {
-            const stripeCustomerId = invoice.customer;
-            const salons = await db.findSalons({ 'subscription.stripeCustomerId': stripeCustomerId });
-            if (salons.length > 0) {
-                const salon = salons[0];
-                const plan = salon.subscription?.plan || 'pro';
-                const SMS_MONTHLY = { fidelite: 0, starter: 0, pro: 200, premium: 400 };
-                const monthlyCredits = SMS_MONTHLY[plan] || 0;
-                if (monthlyCredits > 0) {
-                    // Unused plan credits don't roll over, but purchased/offered ones do
-                    // (plan credits are considered spent first).
-                    const purchasedLeft = Math.min(salon.smsCredits || 0, salon.smsPurchased || 0);
-                    await db.updateSalon(salon._id, { smsCredits: monthlyCredits + purchasedLeft, smsPurchased: purchasedLeft });
-                    console.log(`📱 Recharge SMS mensuelle: salon ${salon._id} → ${monthlyCredits} + ${purchasedLeft} achetés (plan ${plan})`);
-                }
+        if (salon && invoice.billing_reason === 'subscription_cycle' && invoice.total > 0) {
+            const plan = salon.subscription?.plan || 'pro';
+            const SMS_MONTHLY = { fidelite: 0, starter: 0, pro: 200, premium: 400 };
+            const monthlyCredits = SMS_MONTHLY[plan] || 0;
+            if (monthlyCredits > 0) {
+                // Unused plan credits don't roll over, but purchased/offered ones do
+                // (plan credits are considered spent first).
+                const purchasedLeft = Math.min(salon.smsCredits || 0, salon.smsPurchased || 0);
+                await db.updateSalon(salon._id, { smsCredits: monthlyCredits + purchasedLeft, smsPurchased: purchasedLeft });
+                console.log(`📱 Recharge SMS mensuelle: salon ${salon._id} → ${monthlyCredits} + ${purchasedLeft} achetés (plan ${plan})`);
             }
         }
 
         // ---- Parrainage: récompense parrain au 1er vrai paiement du filleul ----
-        // Only on first real payment (billing_reason = 'subscription_create' means end of trial / first charge)
-        if (invoice.billing_reason === 'subscription_create' && invoice.amount_paid > 0) {
-            const stripeCustomerId = invoice.customer;
-            const salons = await db.findSalons({ 'subscription.stripeCustomerId': stripeCustomerId });
-            if (salons.length > 0) {
-                const filleulSalon = salons[0];
-                const refBy = filleulSalon.referral?.referredBy;
-                const alreadyGranted = filleulSalon.referral?.rewardGranted;
-
-                if (refBy && !alreadyGranted) {
-                    // Find parrain salon
-                    const parrainSalons = await db.findSalons({ 'referral.code': refBy });
-                    if (parrainSalons.length > 0) {
-                        const parrainSalon = parrainSalons[0];
-                        // Mark reward as granted on filleul
-                        await db.updateSalon(filleulSalon._id, { 'referral.rewardGranted': true });
-
-                        // Add 1 month credit on parrain's Stripe customer balance
-                        const parrainStripeId = parrainSalon.subscription?.stripeCustomerId;
-                        if (stripe && parrainStripeId) {
-                            try {
-                                await stripe.customers.createBalanceTransaction(parrainStripeId, {
-                                    amount: -invoice.amount_paid, // negative = credit
-                                    currency: invoice.currency || 'chf',
-                                    description: `Parrainage Kreno — ${filleulSalon.name} a rejoint la plateforme`,
-                                });
-                                console.log(`🎁 Parrain ${parrainSalon.name} (${parrainStripeId}) : crédit 1 mois accordé pour parrainage de ${filleulSalon.name}`);
-                            } catch (stripeErr) {
-                                console.error('Erreur crédit Stripe parrain:', stripeErr.message);
-                            }
-                        }
-
-                        // Notify parrain by email
-                        const parrainOwners = await db.findOwners({ salon: parrainSalon._id });
-                        if (parrainOwners.length > 0 && parrainOwners[0].email) {
-                            sendReferralRewardEmail(parrainOwners[0].email, parrainOwners[0].name, filleulSalon.name);
-                        }
-
-                        await db.addSalonLog(parrainSalon._id, 'referral_reward_granted', { filleulSalonId: String(filleulSalon._id), filleulName: filleulSalon.name });
-                    }
-                }
-            }
+        // Après un essai, ce premier paiement est un « subscription_cycle » (la facture de création est à 0).
+        if (salon && ['subscription_create', 'subscription_cycle'].includes(invoice.billing_reason) && invoice.amount_paid > 0) {
+            await rewardReferrer(salon);
         }
     } else if (event.type === 'invoice.payment_failed') {
         const invoice = event.data.object;
@@ -4206,6 +4302,8 @@ route('POST', '/api/stripe/webhook', async (req, res) => {
                 sendPaymentFailedEmail(owners[0].email, owners[0].name, salon.name, baseUrl + '/pro');
             }
         }
+    } else if (event.type === 'customer.subscription.updated') {
+        await syncSubscription(event.data.object, event.data.previous_attributes);
     } else if (event.type === 'customer.subscription.deleted') {
         const subscription = event.data.object;
         // Find salon by Stripe subscription ID and deactivate

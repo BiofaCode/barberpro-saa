@@ -87,7 +87,7 @@ Example output: `aBc1De2FgH3iJk4Lm5No6Pq7Rs8Tu9Vw0Xy1Za2bC3dE4fG5hI6jK7lM8nO9p+Q
 1. Go to Stripe Dashboard → Webhooks
 2. Click **Add endpoint**
 3. Set endpoint URL: `https://kreno.ch/api/stripe/webhook`
-4. Select events: `payment_intent.succeeded`, `charge.refunded`
+4. Select events: `checkout.session.completed`, `invoice.payment_succeeded`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted` (and `account.updated` on connected accounts)
 5. Copy the signing secret from the webhook details
 
 ---

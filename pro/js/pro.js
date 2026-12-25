@@ -85,13 +85,15 @@ async function doLogin() {
                         <div style="font-size:48px;margin-bottom:16px">⚠️</div>
                         <h2 style="margin-bottom:8px;font-size:22px">Paiement en attente</h2>
                         <p style="color:var(--text-muted);margin-bottom:24px;line-height:1.6;font-size:14px">
-                            Votre salon <strong>${currentSalon?.name || 'Mon Salon'}</strong> a été créé, mais votre abonnement n'est pas encore actif.
-                            Veuillez compléter votre paiement pour accéder à l'Espace Pro.
+                            Votre salon <strong>${esc(currentSalon?.name || 'Mon Salon')}</strong> a été créé, il manque seulement la carte de paiement.
+                            Rien n'est débité pendant l'essai gratuit.
                         </p>
-                        <a href="/saas/index.html#pricing" class="btn btn-primary" style="width:100%;text-decoration:none;display:block;padding:14px;text-align:center">
-                            Choisir un abonnement →
-                        </a>
-                        <button class="btn btn-ghost" style="width:100%;margin-top:8px" onclick="location.reload()">Réessayer</button>
+                        ${sub.brand === 'loyalty' ? '' : `<select id="resumePlan" class="form-input" aria-label="Formule" style="width:100%;margin-bottom:12px">
+                            ${[['fidelite', 'Fidélité, 29 CHF/mois'], ['starter', 'Starter, 39 CHF/mois'], ['pro', 'Pro, 59 CHF/mois'], ['premium', 'Premium, 89 CHF/mois']]
+                                .map(([k, l]) => `<option value="${k}"${k === sub.plan ? ' selected' : ''}>${l}</option>`).join('')}
+                        </select>`}
+                        <button class="btn btn-primary" id="resumeBtn" style="width:100%;justify-content:center;padding:14px" onclick="resumeSignup()">Terminer mon inscription →</button>
+                        <p id="resumeError" role="alert" style="display:none;color:#ef4444;font-size:13px;margin-top:12px"></p>
                     </div>
                 `;
                 return;
@@ -124,6 +126,28 @@ async function doLogin() {
         errEl.style.display = 'block';
         errEl.textContent = 'Impossible de se connecter au serveur';
     }
+}
+
+// Inscription abandonnée sur la page de paiement : on y retourne.
+async function resumeSignup() {
+    const btn = document.getElementById('resumeBtn');
+    const err = document.getElementById('resumeError');
+    err.style.display = 'none';
+    btn.disabled = true;
+    try {
+        const res = await fetch(`${API}/api/stripe/resume-checkout`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ plan: document.getElementById('resumePlan')?.value }),
+        });
+        const data = await res.json();
+        if (data.success) { window.location.href = data.data.url; return; }
+        err.textContent = data.error || 'Réessayez dans un instant.';
+    } catch (e) {
+        err.textContent = 'Connexion impossible. Vérifiez votre réseau et réessayez.';
+    }
+    err.style.display = 'block';
+    btn.disabled = false;
 }
 
 function doLogout() {
@@ -596,7 +620,9 @@ async function loadDashboard(_retry = 0) {
                 cancelled: '#ef4444'
             };
             let statusLabel = '';
-            if (sub.status === 'trial' && sub.trialEnd) {
+            if (sub.cancelAt && sub.status !== 'cancelled') {
+                statusLabel = `S'arrête le ${new Date(sub.cancelAt).toLocaleDateString('fr-CH')}`;
+            } else if (sub.status === 'trial' && sub.trialEnd) {
                 const daysLeft = Math.max(0, Math.ceil((new Date(sub.trialEnd) - Date.now()) / (1000 * 60 * 60 * 24)));
                 statusLabel = `Essai — ${daysLeft}j restant${daysLeft > 1 ? 's' : ''}`;
             } else {
