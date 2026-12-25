@@ -2718,15 +2718,16 @@ body {
 }
 
 /* ---- Embed mode (/s/:slug?embed=1, opened by /embed.js) ----
-   Only the booking modal is visible; the client's own page shows through
+   Only the booking modal and the toasts (showToast adds them to <body>)
+   are visible; the client's own page shows through
    the transparent iframe, dimmed by embed.js. */
 html.kreno-embed,
 html.kreno-embed body { background: transparent !important; }
-html.kreno-embed body > *:not(#bookingModal) { display: none !important; }
+html.kreno-embed body > *:not(#bookingModal):not(.toast) { display: none !important; }
 /* Same for the « Mes RDV » popup (Kreno.openMyBookings) */
 html.kreno-embed-mb,
 html.kreno-embed-mb body { background: transparent !important; }
-html.kreno-embed-mb body > *:not(#myBookingsModal) { display: none !important; }
+html.kreno-embed-mb body > *:not(#myBookingsModal):not(.toast) { display: none !important; }
 html.kreno-embed-mb .booking-modal-overlay { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 html.kreno-embed .booking-modal-overlay {
   background: transparent;
