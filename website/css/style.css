@@ -763,7 +763,9 @@ h3 {
 }
 
 .booking-modal {
-  background: var(--color-bg-card);
+  /* --color-bg-modal : posée par applySalonBranding en thème clair (les cartes y
+     sont translucides, le voile noir se verrait à travers). */
+  background: var(--color-bg-modal, var(--color-bg-card));
   border-radius: var(--radius-xl);
   width: 95%;
   max-width: 560px;

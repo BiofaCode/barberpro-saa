@@ -201,6 +201,9 @@ function applySalonBranding(salon) {
         document.documentElement.style.setProperty('--color-bg-dark', b.backgroundColor);
         document.documentElement.style.setProperty('--color-bg-card', 'rgba(255,255,255,0.85)');
         document.documentElement.style.setProperty('--color-bg-card-hover', '#FFFFFF');
+        // Fenêtres et messages posés sur le voile noir : fond du salon, toujours opaque
+        // (slice : le serveur accepte aussi #RRGGBBAA).
+        document.documentElement.style.setProperty('--color-bg-modal', b.backgroundColor.slice(0, 7));
         document.documentElement.style.setProperty('--color-bg-elevated', `rgba(${r},${g},${bl},0.06)`);
         document.documentElement.style.setProperty('--color-bg-glass', 'rgba(255,255,255,0.7)');
         document.documentElement.style.setProperty('--hero-overlay',
@@ -1214,7 +1217,7 @@ function showToast(msg, type = 'info') {
   const borderColor = type === 'error' ? 'var(--color-error)' : 'var(--color-success)';
   const icon = type === 'error' ? '❌' : '✅';
   const displayMsg = msg.startsWith('🔔') ? msg : `${icon} ${msg}`;
-  t.style.cssText = `position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--color-bg-elevated);color:var(--color-text-primary);padding:0.8rem 1.5rem;border-radius:var(--radius-md);border:1px solid ${borderColor};box-shadow:var(--shadow-lg);z-index:9999;animation:fadeInUp 0.3s ease-out;font-size:0.95rem;max-width:calc(100vw - 32px);width:max-content;text-align:center;font-weight:500;`;
+  t.style.cssText = `position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--color-bg-modal, var(--color-bg-elevated));color:var(--color-text-primary);padding:0.8rem 1.5rem;border-radius:var(--radius-md);border:1px solid ${borderColor};box-shadow:var(--shadow-lg);z-index:9999;animation:fadeInUp 0.3s ease-out;font-size:0.95rem;max-width:calc(100vw - 32px);width:max-content;text-align:center;font-weight:500;`;
   t.innerHTML = displayMsg; document.body.appendChild(t);
   setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.3s ease'; setTimeout(() => t.remove(), 300); }, 4000);
 }
