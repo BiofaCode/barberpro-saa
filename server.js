@@ -2199,9 +2199,6 @@ route('POST', '/api/pro/salon/:salonId/employees', async (req, res, params) => {
         if (plan === 'starter' && empCount >= 1) {
             return json(res, 403, { success: false, error: 'Limite atteinte : le pack Starter inclut vous + 1 employé. Passez au pack Pro pour en ajouter.' });
         }
-        if (plan === 'fidelite' && empCount >= 1) {
-            return json(res, 403, { success: false, error: 'Limite atteinte : le pack Fidélité inclut vous + 1 employé. Passez au pack Pro pour en ajouter.' });
-        }
         if (plan === 'pro' && empCount >= 5) {
             return json(res, 403, { success: false, error: 'Limite atteinte : le pack Pro inclut vous + 5 employés. Passez au pack Premium pour en ajouter.' });
         }
