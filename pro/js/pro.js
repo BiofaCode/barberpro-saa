@@ -1789,6 +1789,7 @@ function clientInSegment(c, seg) {
 function loyaltyBadge(c) {
     const l = c.loyalty;
     if (!l) return '';
+    if (l.mode === 'points') return `<span class="badge ${l.rewardsAvailable > 0 ? 'badge-confirmed' : ''}" title="Carte de fidélité">🎟️ ${Number(l.points) || 0} points</span>`;
     if (l.rewardsAvailable > 0) return '<span class="badge badge-confirmed" title="Carte pleine">🎁 Récompense à offrir</span>';
     return `<span class="badge" style="background:var(--bg-surface);color:var(--text-muted)" title="Carte de fidélité">🎟️ ${l.stamps}/${l.stampsRequired}</span>`;
 }
@@ -1800,13 +1801,16 @@ function loyaltyBoxHtml(clientId, l) {
     const t = l.theme || {};
     const bg = _loyaltyHex(t.bg, '#2448e0'), fg = _loyaltyHex(t.fg, '#ffffff');
     const stamp = _loyaltyHex(t.stamp, '#ffffff'), stampIcon = _loyaltyHex(t.stampIcon, '#2448e0');
+    const points = l.mode === 'points'; // tampons remplacés par le solde
     let dots = '';
-    for (let i = 0; i < l.stampsRequired; i++) {
+    for (let i = 0; i < l.stampsRequired && !points; i++) {
         const on = i < l.stamps, last = i === l.stampsRequired - 1;
         dots += `<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;margin:2px;font-size:13px;vertical-align:middle;box-sizing:border-box;${on ? `background:${stamp};color:${stampIcon}` : `border:2px solid ${last ? stamp : `${fg}59`}`}">${last ? '🎁' : (on ? (LOYALTY_ICONS[t.icon] || '✓') : '')}</span>`;
     }
     const full = l.rewardsAvailable > 0;
-    const msg = full
+    const msg = points
+        ? [full ? `À offrir : <strong>${esc(l.reward)}</strong>` : '', l.next ? `Encore ${Number(l.next.missing)} points avant : <strong>${esc(l.next.name)}</strong>` : ''].filter(Boolean).join('<br>')
+        : full
         ? `<strong>Carte pleine : ${esc(l.reward)}</strong>`
         : `Encore ${l.remaining} visite${l.remaining > 1 ? 's' : ''} avant : <strong>${esc(l.reward)}</strong>`;
     const c = _currentLoyaltyClient && _currentLoyaltyClient._id === clientId ? _currentLoyaltyClient : {};
@@ -1816,16 +1820,24 @@ function loyaltyBoxHtml(clientId, l) {
         <div style="background:var(--bg-surface);border-radius:12px;padding:12px;margin-bottom:14px">
             <div style="background:${bg};color:${fg};border-radius:12px;padding:14px">
                 <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-size:.85rem">
-                    <span>Carte de fidélité</span><strong style="font-size:1.1rem">${l.stamps}/${l.stampsRequired}</strong>
+                    <span>Carte de fidélité</span><strong style="font-size:1.1rem">${points ? `${Number(l.points) || 0} points` : `${l.stamps}/${l.stampsRequired}`}</strong>
                 </div>
                 <div style="line-height:0">${dots}</div>
                 <div style="font-size:.85rem;margin-top:10px">${msg}</div>
             </div>
-            <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+            ${points ? `<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+                ${(l.rewards || []).filter(r => r.points <= l.points).map(r => `<button class="btn btn-primary btn-sm" onclick="redeemLoyaltyReward('${id}', '${esc(r.id)}')">Offrir : ${esc(r.name)}</button>`).join('')}
+            </div>
+            <form style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;align-items:center" onsubmit="addLoyaltyPoints(event, '${id}')">
+                <input class="form-input" name="amount" inputmode="decimal" placeholder="Montant payé (CHF)" aria-label="Montant payé en CHF" style="width:170px" required>
+                <button class="btn btn-ghost btn-sm" type="submit">Ajouter les points</button>
+                <button class="btn btn-ghost btn-sm" type="button" onclick="removeLoyaltyPoints('${id}')">Retirer des points</button>
+            </form>
+            ${isLoyaltyOnly() ? '' : '<div style="font-size:.85rem;color:var(--text-muted);margin-top:6px">Les rendez-vous donnent leurs points tout seuls. Ajoutez ici les autres achats.</div>'}` : `<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
                 ${full ? `<button class="btn btn-primary btn-sm" onclick="redeemLoyalty('${id}')">✅ Récompense offerte</button>` : ''}
                 <button class="btn ${isLoyaltyOnly() && !full ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="adjustLoyalty('${id}', 1)">+1 tampon</button>
                 <button class="btn btn-ghost btn-sm" onclick="adjustLoyalty('${id}', -1)">−1 tampon</button>
-            </div>
+            </div>`}
             ${l.rewardsRedeemed ? `<div style="font-size:.75rem;color:var(--text-muted);margin-top:6px">${l.rewardsRedeemed} récompense${l.rewardsRedeemed > 1 ? 's' : ''} déjà offerte${l.rewardsRedeemed > 1 ? 's' : ''}</div>` : ''}
             ${l.url ? `<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
                 <div style="font-size:.85rem;font-weight:600;margin-bottom:8px">Envoyer la carte au client</div>
@@ -1859,12 +1871,30 @@ async function _loyaltyAction(clientId, action, body) {
         });
         const data = await res.json();
         if (!data.success) { showToast(data.error || 'Erreur', 'error'); return; }
-        _updateLoyalty(clientId, data.data);
+        if (data.data.result === 'recent') {
+            const why = data.data.reason === 'booking'
+                ? 'Ce client a un rendez-vous aujourd\'hui, qui donne ses points tout seul. Ajouter quand même, pour un autre achat ?'
+                : 'Le même montant vient déjà d\'être ajouté. Ajouter quand même ?';
+            if (confirm(why)) await _loyaltyAction(clientId, action, { ...body, force: true });
+            return;
+        }
+        _updateLoyalty(clientId, data.data.card || data.data);
         filterClients();
-        showToast(action === 'redeem' ? 'Récompense offerte, nouvelle carte ✅' : 'Carte mise à jour ✅');
+        showToast(action !== 'redeem' ? 'Carte mise à jour ✅' : body ? 'Récompense offerte ✅' : 'Récompense offerte, nouvelle carte ✅');
     } catch (e) { showToast('Erreur réseau', 'error'); }
 }
 function redeemLoyalty(clientId) { _loyaltyAction(clientId, 'redeem'); }
+function redeemLoyaltyReward(clientId, rewardId) { _loyaltyAction(clientId, 'redeem', { rewardId }); }
+function addLoyaltyPoints(e, clientId) {
+    e.preventDefault();
+    const amount = Number(e.target.amount.value.trim().replace(',', '.'));
+    if (!(amount > 0)) { showToast('Montant invalide', 'error'); return; }
+    _loyaltyAction(clientId, 'scan', { amount });
+}
+function removeLoyaltyPoints(clientId) {
+    const n = parseInt(prompt('Combien de points retirer ?') || '', 10);
+    if (n > 0) _loyaltyAction(clientId, 'adjust', { points: -n });
+}
 function adjustLoyalty(clientId, delta) { _loyaltyAction(clientId, 'adjust', { delta }); }
 // WhatsApp : le lien du bouton ouvre la discussion, cet appel note seulement la date.
 async function sendLoyaltyCard(clientId, channel, btn) {
@@ -1922,48 +1952,102 @@ async function showLoyaltySettings() {
     } catch (e) { /* valeurs par défaut */ }
     document.getElementById('modalTitle').textContent = '🎁 Carte de fidélité';
     document.getElementById('modalBody').innerHTML = `
-        <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:14px;line-height:1.5">
-            ${s.booking === false
-                ? 'À chaque visite, scannez la carte du client avec l\'appareil photo de votre téléphone, puis appuyez sur « +1 tampon ».'
-                : 'Un tampon est ajouté automatiquement après chaque visite (les RDV annulés ou « Absent » ne comptent pas).'}
-            Quand la carte est pleine, la fiche du client affiche « Récompense à offrir ».
-        </p>
         <label style="display:flex;gap:8px;align-items:center;margin-bottom:14px;font-weight:600">
             <input type="checkbox" id="loyEnabled" ${s.enabled ? 'checked' : ''} ${s.allowed === false ? 'disabled' : ''}> Activer la carte de fidélité
         </label>
         ${s.allowed === false ? '<p style="font-size:.85rem;line-height:1.5;margin-bottom:14px">La carte de fidélité est incluse dans les plans Pro et Premium. <a href="/#pricing" target="_blank" rel="noopener">Voir les plans</a></p>' : ''}
         <div class="form-group">
-            <label class="form-label">Nombre de visites pour la récompense</label>
-            <input type="number" class="form-input" id="loyStamps" min="2" max="50" value="${Number(s.stampsRequired) || 10}">
+            <label class="form-label" for="loyMode">Système</label>
+            <select class="form-input" id="loyMode" onchange="toggleLoyaltyMode()">
+                <option value="stamps" ${s.mode !== 'points' ? 'selected' : ''}>Tampons : une visite, un tampon</option>
+                <option value="points" ${s.mode === 'points' ? 'selected' : ''}>Points : selon le montant payé</option>
+            </select>
+            ${s.enabled ? `<p id="loySwitch" data-mode="${s.mode === 'points' ? 'points' : 'stamps'}" style="font-size:.85rem;line-height:1.5;margin-top:8px" hidden></p>` : ''}
         </div>
-        <div class="form-group">
-            <label class="form-label">Récompense</label>
-            <input type="text" class="form-input form-input-full" id="loyReward" maxlength="120" placeholder="Ex. 10e coupe offerte" value="${esc(s.reward || '')}">
+        <div id="loyStampsBox">
+            <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:14px;line-height:1.5">
+                ${s.booking === false
+                    ? 'À chaque visite, scannez la carte du client avec l\'appareil photo de votre téléphone, puis appuyez sur « +1 tampon ».'
+                    : 'Un tampon est ajouté automatiquement après chaque visite (les RDV annulés ou « Absent » ne comptent pas).'}
+                Quand la carte est pleine, la fiche du client affiche « Récompense à offrir ».
+            </p>
+            <div class="form-group">
+                <label class="form-label" for="loyStamps">Nombre de visites pour la récompense</label>
+                <input type="number" class="form-input" id="loyStamps" min="2" max="50" value="${Number(s.stampsRequired) || 10}">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="loyReward">Récompense</label>
+                <input type="text" class="form-input form-input-full" id="loyReward" maxlength="120" placeholder="Ex. 10e coupe offerte" value="${esc(s.reward || '')}">
+            </div>
+            <label style="display:${s.booking === false ? 'none' : 'flex'};gap:8px;align-items:flex-start;font-size:.85rem">
+                <input type="checkbox" id="loyPast" ${s.countPastVisits ? 'checked' : ''}>
+                <span>Compter aussi les visites déjà faites (sinon, les cartes démarrent à zéro aujourd'hui)</span>
+            </label>
         </div>
-        <label style="display:${s.booking === false ? 'none' : 'flex'};gap:8px;align-items:flex-start;font-size:.85rem">
-            <input type="checkbox" id="loyPast" ${s.countPastVisits ? 'checked' : ''}>
-            <span>Compter aussi les visites déjà faites (sinon, les cartes démarrent à zéro aujourd'hui)</span>
-        </label>
+        <div id="loyPointsBox">
+            <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:14px;line-height:1.5">
+                ${s.booking === false
+                    ? 'À chaque passage, scannez la carte du client et saisissez le montant payé.'
+                    : 'Chaque rendez-vous fait donne des points selon son prix (les RDV annulés ou « Absent » ne comptent pas).'}
+                Le client choisit ensuite sa récompense.
+            </p>
+            <div class="form-group">
+                <label class="form-label" for="loyPerChf">Points pour 1 CHF</label>
+                <input type="number" class="form-input" id="loyPerChf" min="1" max="100" value="${Number(s.pointsPerChf) || 1}">
+            </div>
+            <div class="form-label">Récompenses</div>
+            <div id="loyRewards">${(s.rewards?.length ? s.rewards : [{}]).map(loyaltyRewardRow).join('')}</div>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('loyRewards').insertAdjacentHTML('beforeend', loyaltyRewardRow({}))">Ajouter une récompense</button>
+        </div>
         <div class="form-group" style="margin-top:14px">
             <label class="form-label" for="loyStyle">Couleur de la carte</label>
             <select class="form-input" id="loyStyle">
                 <option value="site" ${s.cardStyle !== 'color' ? 'selected' : ''}>Fond de votre site, tampons dans votre couleur</option>
-                <option value="color" ${s.cardStyle === 'color' ? 'selected' : ''}>Fond dans votre couleur principale</option>
+                <option value="color" ${s.cardStyle === 'color' ? 'selected' : ''}>${s.cardColor ? 'Fond dans la couleur choisie dans l\'app' : 'Fond dans votre couleur principale'}</option>
             </select>
             <div style="font-size:.75rem;color:var(--text-muted);margin-top:6px">Le logo et les couleurs viennent de votre page « Mon Salon ».</div>
         </div>`;
     document.getElementById('modalFooter').innerHTML = `
         <button class="btn btn-ghost" onclick="closeModal()">Annuler</button>
         <button class="btn btn-primary" onclick="saveLoyaltySettings()">💾 Enregistrer</button>`;
+    toggleLoyaltyMode();
     document.getElementById('modal').classList.add('active');
 }
 
+const loyaltyRewardRow = r => `
+    <div class="loy-reward" data-id="${esc(r.id || '')}" style="display:flex;gap:6px;margin-bottom:8px">
+        <input type="text" class="form-input" name="name" maxlength="80" placeholder="Ex. Soin barbe offert" aria-label="Récompense" style="flex:1;min-width:0" value="${esc(r.name || '')}">
+        <input type="number" class="form-input" name="points" min="1" placeholder="Points" aria-label="Nombre de points" style="width:100px" value="${Number(r.points) || ''}">
+        <button type="button" class="btn btn-ghost btn-sm" aria-label="Retirer cette récompense" onclick="this.parentElement.remove()">✕</button>
+    </div>`;
+
+function toggleLoyaltyMode() {
+    const mode = document.getElementById('loyMode').value;
+    document.getElementById('loyStampsBox').hidden = mode === 'points';
+    document.getElementById('loyPointsBox').hidden = mode !== 'points';
+    const note = document.getElementById('loySwitch');
+    if (!note) return;
+    note.hidden = note.dataset.mode === mode;
+    note.textContent = mode === 'points'
+        ? 'Les cartes passeront aux points et commenceront à zéro dès aujourd\'hui. Les tampons restent enregistrés si vous revenez en arrière.'
+        : 'Les cartes repasseront aux tampons. Les points restent enregistrés si vous revenez en arrière.';
+}
+
 async function saveLoyaltySettings() {
+    const mode = document.getElementById('loyMode').value;
     const body = {
         enabled: document.getElementById('loyEnabled').checked,
-        stampsRequired: Number(document.getElementById('loyStamps').value),
-        reward: document.getElementById('loyReward').value.trim(),
-        countPastVisits: document.getElementById('loyPast').checked,
+        mode,
+        ...(mode === 'points' ? {
+            pointsPerChf: Number(document.getElementById('loyPerChf').value),
+            rewards: [...document.querySelectorAll('.loy-reward')]
+                .map(row => ({ id: row.dataset.id, name: row.querySelector('[name=name]').value.trim(), points: Number(row.querySelector('[name=points]').value) }))
+                .filter(r => r.name || r.points),
+        } : {
+            stampsRequired: Number(document.getElementById('loyStamps').value),
+            reward: document.getElementById('loyReward').value.trim(),
+            countPastVisits: document.getElementById('loyPast').checked,
+        }),
         cardStyle: document.getElementById('loyStyle').value,
     };
     try {
@@ -2147,7 +2231,7 @@ async function loadEmployees() {
 
         // Limits count employees only: the owner is bookable on top (same rule as the server).
         let limit = 999;
-        if (plan === 'starter' || plan === 'fidelite') limit = 1;
+        if (plan === 'starter') limit = 1;
         if (plan === 'pro') limit = 5;
         const employeeCount = emps.filter(e => e.role !== 'owner').length;
 

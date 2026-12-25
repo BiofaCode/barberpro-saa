@@ -1,0 +1,22 @@
+<div class="panel">
+        <h3>Créer mon compte</h3>
+        <form id="signup">
+          <p class="kept full" id="kept" hidden></p>
+          <label class="full">Nom du commerce <input name="salonName" autocomplete="organization" maxlength="80" required></label>
+          <label>Votre activité
+            <select name="sector">
+              <option value="restaurant">Restaurant, café</option>
+              <option value="kebab">Kebab, à emporter</option>
+              <option value="coiffure">Barbier, coiffure</option>
+              <option value="beaute">Institut de beauté</option>
+              <option value="autre">Autre</option>
+            </select>
+          </label>
+          <label>Votre nom <input name="ownerName" autocomplete="name" maxlength="80" required></label>
+          <label class="full">E-mail <input name="email" type="email" autocomplete="email" required></label>
+          <label class="full">Mot de passe, 6 caractères minimum <input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
+          <p class="error full" role="alert" hidden></p>
+          <button class="btn full" type="submit">Continuer vers le paiement</button>
+          <p class="note full">Rien n'est débité pendant les 14 jours d'essai. Ensuite, 29 CHF par mois, jusqu'à ce que vous arrêtiez. En continuant, vous acceptez les <a href="{{LINK}}/conditions">conditions</a> et la <a href="{{LINK}}/confidentialite">politique de confidentialité</a>.</p>
+        </form>
+      </div>

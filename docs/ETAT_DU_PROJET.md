@@ -20,6 +20,30 @@ PR #53 à #56 fusionnées dans `main`. Le travail du 11 novembre (ci-dessous) es
   existe déjà, le lien n'est jamais affiché : il part à l'adresse enregistrée.
 - Tampon : le QR code de la carte du client ouvre sa fiche dans le portail (`/pro?carte=<id>`), puis « +1 tampon ».
 
+### App fidélité à part (23 décembre 2026, branche `claude/project-thread-chnw2j`)
+
+- Dossier `fidelite_app/` (Flutter), marque Fidelmo (UE et France non vérifiées), rose et noir, logo provisoire, voir son `README.md`. Même serveur et mêmes comptes que Kreno.
+- Démarrage guidé (24 déc. 2026) : un commerce créé en formule Fidélité a `loyalty.setup: true` ; l'app montre alors au propriétaire métier, récompenses, look, et enregistre tout en une fois. Tout enregistrement des réglages (app ou web) retire ce champ. La carte de test (`lib/demo.dart`) reste dans le téléphone, rien n'est envoyé.
+- Faire revenir (24 déc. 2026) : cadeau de bienvenue (`loyalty.welcome`, `welcomePoints`, éteint par défaut ; événement `by: 'welcome'`, qui n'est pas un passage), dernier passage de chaque client (`lastVisitAt`), message par WhatsApp ou e-mail. Un message (`loyalty/send` avec `text`) est refusé sans `client.offers.ok`, que seul le client peut donner (inscription ou bas de sa carte). Aucun envoi automatique.
+- Comptoir (24 déc. 2026) : retour automatique au scanner après 4 s quand il n'y a rien à offrir (toucher l'écran l'arrête ; coupé avec un lecteur d'écran), une carte restée devant la caméra n'est pas renvoyée, page Équipe (comptes employés de Kreno, limite de la formule comprise), nom de la personne dans l'historique.
+- `salon.loyalty.mode` : `stamps` (tampons, comme avant) ou `points` (`pointsPerChf`, `rewards`), voir `lib/loyalty-points.js`.
+- Scan : `POST …/clients/:id/loyalty/scan`. Deuxième scan dans les 10 min = confirmation demandée.
+- `salon.loyalty.cardColor` : couleur propre à la carte, réglée dans l'app.
+- Historique d'une carte et chiffres du mois : `lib/loyalty-activity.js`. Affiche A4 du comptoir : `/carte/<slug>/affiche`.
+
+### Fidélité dans Kreno : onglet, points et passage depuis la formule Fidélité (23 décembre 2026)
+
+- Points avec l'agenda : recalculés à partir des rendez-vous faits (prix × points par franc), jamais enregistrés un par un.
+  Une visite annulée ou « Absent » les reprend. `salon.loyalty.pointsRates` garde le tarif par date : changer le tarif ou
+  revenir aux tampons ne touche pas aux visites passées, et une visite ne compte que dans un système.
+- `POST …/loyalty/scan` avec un rendez-vous le jour même : `recent` + `reason: 'booking'`, à confirmer (`force`).
+- Fidélité → formule avec agenda (`PUT /api/admin/salons/:id/plan`) : `loyaltyWithBooking` garde les cartes et ne compte
+  que les visites à partir de ce jour (un historique importé ne donne pas de tampons en double). L'abonnement Stripe
+  n'est pas changé par cette route.
+- `findOrCreateClient` reconnaît un numéro écrit autrement (079… / +41 79…), sinon le client perdrait sa carte.
+- App Kreno : choix « Clients / Fidélité » en haut de l'onglet Clients (`clients_tab.dart`, `loyalty_screen.dart`) pour garder « Nouveau » au centre, réglages communs avec la page Salon
+  (`loyalty_settings_sheet.dart`). Caché en Starter si la carte n'est pas utilisée. Portail : mêmes réglages.
+
 ### Fait le 22 décembre 2026 (branche `claude/project-thread-q0eugs`) — carte de fidélité : design + envoi
 
 - Look tiré du salon (`lib/wallet/theme.js`) : même thème pour Wallet, page client, portail et app. Fond du site

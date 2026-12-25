@@ -326,10 +326,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
           Container(
             width: 52, height: 52,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppTheme.primary, AppTheme.primaryDark],
-                begin: Alignment.topLeft, end: Alignment.bottomRight,
-              ),
+              color: AppTheme.primary,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Center(

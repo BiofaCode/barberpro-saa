@@ -9,7 +9,7 @@ import '../services/free_slots.dart';
 import 'admin_salons_screen.dart';
 import 'dashboard_screen.dart';
 import 'appointments_screen.dart';
-import 'clients_screen.dart';
+import 'clients_tab.dart';
 import 'settings_screen.dart';
 import 'employees_screen.dart';
 import 'services_screen.dart';
@@ -30,11 +30,12 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final _dashboardKey = GlobalKey<DashboardScreenState>();
   final _appointmentsKey = GlobalKey<AppointmentsScreenState>();
+  final _clientsKey = GlobalKey<ClientsTabState>();
 
   late final List<Widget> _screens = [
     DashboardScreen(key: _dashboardKey),
     AppointmentsScreen(key: _appointmentsKey),
-    const ClientsScreen(),
+    ClientsTab(key: _clientsKey),
     const SettingsScreen(),
   ];
 
@@ -132,6 +133,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void _onTap(int index) {
     // Tapping "RDV" again while already on it jumps back to today.
     if (index == 1 && _currentIndex == 1) _appointmentsKey.currentState?.goToToday();
+    // Pareil pour « Clients » : retour à la liste depuis Fidélité.
+    if (index == 2 && _currentIndex == 2) _clientsKey.currentState?.showClients();
     setState(() => _currentIndex = index);
     if (index == 0) _dashboardKey.currentState?.reload();
     if (index == 1) _appointmentsKey.currentState?.reload();
@@ -1176,23 +1179,8 @@ class _SubmitButton extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         height: 52,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: loading
-                ? [AppTheme.primary.withAlpha(120), AppTheme.primary.withAlpha(100)]
-                : [AppTheme.primary, AppTheme.primaryDark],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          color: loading ? AppTheme.primary.withAlpha(120) : AppTheme.primary,
           borderRadius: BorderRadius.circular(14),
-          boxShadow: loading
-              ? []
-              : [
-                  BoxShadow(
-                    color: AppTheme.primary.withAlpha(80),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
         ),
         child: Center(
           child: loading
@@ -1305,19 +1293,8 @@ class _NewButton extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppTheme.primary, AppTheme.primary.withAlpha(200)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  color: AppTheme.primary,
                   borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.primary.withAlpha(80),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
                 child: const Icon(Icons.add_rounded, size: 26, color: Colors.white),
               ),

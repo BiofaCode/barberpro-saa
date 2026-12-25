@@ -11,10 +11,10 @@ class ClientsScreen extends StatefulWidget {
   const ClientsScreen({super.key});
 
   @override
-  State<ClientsScreen> createState() => _ClientsScreenState();
+  State<ClientsScreen> createState() => ClientsScreenState();
 }
 
-class _ClientsScreenState extends State<ClientsScreen> {
+class ClientsScreenState extends State<ClientsScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   List<Map<String, dynamic>> _clients = [];
@@ -55,6 +55,8 @@ class _ClientsScreenState extends State<ClientsScreen> {
     super.initState();
     _loadClients();
   }
+
+  Future<void> reload() => _loadClients();
 
   Future<void> _loadClients() async {
     setState(() {
@@ -391,11 +393,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [AppTheme.primary, AppTheme.primaryDark],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: AppTheme.primary,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Center(
@@ -479,14 +477,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
   }
 
   void _showClientHistory(Map<String, dynamic> client) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => _ClientHistorySheet(client: client),
-    ).whenComplete(() {
+    showClientSheet(context, client).whenComplete(() {
       // La carte de fidélité a pu changer dans la fiche.
       if (mounted) setState(() {});
     });
@@ -494,6 +485,16 @@ class _ClientsScreenState extends State<ClientsScreen> {
 }
 
 // ─── Client History Bottom Sheet ─────────────────────────────────────────────
+
+/// Fiche d'un client (onglets Clients et Fidélité). Sa carte est mise à jour dans [client].
+Future<void> showClientSheet(BuildContext context, Map<String, dynamic> client) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.bgCard,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => _ClientHistorySheet(client: client),
+    );
 
 class _ClientHistorySheet extends StatefulWidget {
   final Map<String, dynamic> client;
@@ -518,7 +519,9 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
     if (!mounted) return;
     final phone = widget.client['phone'] as String? ?? '';
     final name = widget.client['name'] as String? ?? '';
+    final id = widget.client['_id']?.toString();
     final filtered = all.where((b) {
+      if (id != null && b.clientId == id) return true;
       if (phone.isNotEmpty && b.clientPhone == phone) return true;
       if (name.isNotEmpty && b.clientName == name) return true;
       return false;
@@ -532,37 +535,93 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
 
   bool _loyaltyBusy = false;
 
-  Future<void> _loyalty(String action, {int? delta}) async {
+  Map get _card => widget.client['loyalty'] as Map? ?? const {};
+
+  /// Envoie l'action, met la carte à jour et affiche le résultat. Renvoie la réponse du serveur.
+  Future<Map<String, dynamic>?> _loyalty(String action, Map<String, dynamic> body, String done) async {
     final id = widget.client['_id']?.toString();
-    if (id == null || _loyaltyBusy) return;
-    if (action == 'redeem') {
-      final reward = (widget.client['loyalty'] as Map?)?['reward'] ?? 'la récompense';
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Récompense offerte ?'),
-          content: Text('Confirmez que « $reward » a été offert. Une nouvelle carte commence.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmer')),
-          ],
-        ),
-      );
-      if (ok != true || !mounted) return;
-    }
+    if (id == null || _loyaltyBusy) return null;
     setState(() => _loyaltyBusy = true);
-    final (card, error) = await ApiService.loyaltyAction(id, action, delta: delta);
-    if (!mounted) return;
+    final (data, error) = await ApiService.loyaltyAction(id, action, body);
+    if (!mounted) return null;
+    final card = data?['card'] is Map ? data!['card'] as Map : data;
     setState(() {
       _loyaltyBusy = false;
-      if (card != null) {
-        // Garde le lien et les couleurs, que cette réponse ne contient pas.
-        widget.client['loyalty'] = {...?(widget.client['loyalty'] as Map?), ...card};
-      }
+      // Garde le lien et les couleurs, que cette réponse ne contient pas.
+      if (card != null) widget.client['loyalty'] = {..._card, ...card};
     });
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(error ?? (action == 'redeem' ? 'Récompense offerte, nouvelle carte ✅' : 'Carte mise à jour ✅')),
-    ));
+    if (data?['result'] != 'recent') {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error ?? done)));
+    }
+    return data;
+  }
+
+  Future<bool> _confirm(String title, String text, String yes) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: Text(text),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(yes)),
+          ],
+        ),
+      ) ==
+      true;
+
+  Future<void> _redeem() async {
+    if (_card['mode'] != 'points') {
+      final ok = await _confirm('Récompense offerte ?', 'Confirmez que « ${_card['reward'] ?? 'la récompense'} » a été offert. Une nouvelle carte commence.', 'Confirmer');
+      if (ok && mounted) await _loyalty('redeem', const {}, 'Récompense offerte, nouvelle carte ✅');
+      return;
+    }
+    final points = (_card['points'] ?? 0) as num;
+    final reward = await showDialog<Map>(
+      context: context,
+      builder: (ctx) => SimpleDialog(title: const Text('Quelle récompense ?'), children: [
+        for (final r in (_card['rewards'] as List? ?? const []).cast<Map>())
+          if ((r['points'] as num) <= points)
+            SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              onPressed: () => Navigator.pop(ctx, r),
+              child: Text('${r['name']} · ${r['points']} points', style: const TextStyle(fontSize: 16)),
+            ),
+      ]),
+    );
+    if (reward != null && mounted) await _loyalty('redeem', {'rewardId': reward['id']}, '« ${reward['name']} » offert ✅');
+  }
+
+  Future<void> _adjust(int delta) async {
+    if (_card['mode'] != 'points') {
+      await _loyalty('adjust', {'delta': delta}, 'Carte mise à jour ✅');
+      return;
+    }
+    if (delta < 0) {
+      final n = await showDialog<double>(context: context, builder: (_) => const _NumberDialog(title: 'Retirer des points', label: 'Nombre de points', action: 'Retirer', whole: true));
+      if (n != null && mounted) await _loyalty('adjust', {'points': -n.toInt()}, 'Carte mise à jour ✅');
+      return;
+    }
+    final amount = await showDialog<double>(
+      context: context,
+      builder: (_) => _NumberDialog(
+        title: 'Ajouter des points',
+        label: 'Montant payé (CHF)',
+        action: 'Ajouter',
+        help: ApiService.currentSalon?['subscription']?['plan'] == 'fidelite' ? null : 'Les rendez-vous donnent leurs points tout seuls. Ajoutez ici les autres achats.',
+      ),
+    );
+    if (amount == null || !mounted) return;
+    final r = await _loyalty('scan', {'amount': amount}, 'Points ajoutés ✅');
+    if (r?['result'] != 'recent' || !mounted) return;
+    final ok = await _confirm(
+      'Ajouter quand même ?',
+      r?['reason'] == 'booking'
+          ? 'Ce client a un rendez-vous aujourd\'hui, qui donne ses points tout seul. Continuez seulement pour un autre achat.'
+          : 'Le même montant vient déjà d\'être ajouté.',
+      'Ajouter',
+    );
+    if (ok && mounted) await _loyalty('scan', {'amount': amount, 'force': true}, 'Points ajoutés ✅');
   }
 
   Future<void> _sendLoyalty(String channel) async {
@@ -622,7 +681,7 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
                 Container(
                   width: 52, height: 52,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [AppTheme.primary, AppTheme.primaryDark]),
+                    color: AppTheme.primary,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Center(
@@ -687,8 +746,8 @@ class _ClientHistorySheetState extends State<_ClientHistorySheet> {
                 card: Map<String, dynamic>.from(widget.client['loyalty']),
                 clientName: name,
                 busy: _loyaltyBusy,
-                onRedeem: () => _loyalty('redeem'),
-                onAdjust: (d) => _loyalty('adjust', delta: d),
+                onRedeem: _redeem,
+                onAdjust: _adjust,
                 onSend: _sendLoyalty,
                 hasPhone: phone.isNotEmpty,
                 hasEmail: email.isNotEmpty,
@@ -842,12 +901,60 @@ String? _infoLine(Map<String, dynamic> client) {
   final l = client['loyalty'];
   if (l is! Map) return null;
   if (((l['rewardsAvailable'] ?? 0) as num) > 0) return ('🎁 Récompense à offrir', AppTheme.success);
+  if (l['mode'] == 'points') return ('🎟️ ${l['points'] ?? 0} points', AppTheme.textSecondary);
   return ('🎟️ ${l['stamps']}/${l['stampsRequired']}', AppTheme.textSecondary);
 }
 
 Color _hexColor(dynamic hex, Color fallback) {
   final v = hex is String && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex) ? int.tryParse(hex.substring(1), radix: 16) : null;
   return v == null ? fallback : Color(0xFF000000 | v);
+}
+
+/// Saisie d'un nombre : montant en francs (« 18,50 ») ou nombre de points ([whole]).
+class _NumberDialog extends StatefulWidget {
+  const _NumberDialog({required this.title, required this.label, required this.action, this.help, this.whole = false});
+  final String title, label, action;
+  final String? help;
+  final bool whole;
+
+  @override
+  State<_NumberDialog> createState() => _NumberDialogState();
+}
+
+class _NumberDialogState extends State<_NumberDialog> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  double? get _value {
+    final t = _ctrl.text.trim().replaceAll(',', '.');
+    if (!RegExp(widget.whole ? r'^\d{1,6}$' : r'^\d{1,5}(\.\d{1,2})?$').hasMatch(t)) return null;
+    final v = double.parse(t);
+    return v > 0 ? v : null;
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.title),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.numberWithOptions(decimal: !widget.whole),
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(labelText: widget.label),
+          ),
+          if (widget.help != null) ...[const SizedBox(height: 12), Text(widget.help!, style: const TextStyle(fontSize: 14))],
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+          TextButton(onPressed: _value == null ? null : () => Navigator.pop(context, _value), child: Text(widget.action)),
+        ],
+      );
 }
 
 /// Carte de fidélité aux couleurs du salon (`theme` renvoyé par le serveur), avec
@@ -880,6 +987,10 @@ class LoyaltyCardView extends StatelessWidget {
     final stamps = ((card['stamps'] ?? 0) as num).toInt();
     final remaining = ((card['remaining'] ?? 0) as num).toInt();
     final full = ((card['rewardsAvailable'] ?? 0) as num) > 0;
+    final usesPoints = card['mode'] == 'points';
+    final points = ((card['points'] ?? 0) as num).toInt();
+    final next = card['next'] as Map?;
+    final nextText = next == null ? '' : 'Encore ${next['missing']} points avant : ${next['name']}';
     final reward = (card['reward'] as String?) ?? '';
     final url = card['url'] as String?;
     final theme = card['theme'] is Map ? card['theme'] as Map : const {};
@@ -902,12 +1013,22 @@ class LoyaltyCardView extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('Carte de fidélité', style: GoogleFonts.dmSans(fontSize: 13, color: fg)),
-              const Spacer(),
-              Text('$stamps/$n', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: fg)),
+              Expanded(child: Text('Carte de fidélité', style: GoogleFonts.dmSans(fontSize: 13, color: fg))),
+              Text(usesPoints ? '$points points' : '$stamps/$n', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: fg)),
             ],
           ),
           const SizedBox(height: 10),
+          if (usesPoints)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: ((card['progress'] ?? 0) as num).toDouble().clamp(0, 1),
+                minHeight: 12,
+                color: stampColor,
+                backgroundColor: fg.withAlpha(50),
+              ),
+            )
+          else
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -927,7 +1048,9 @@ class LoyaltyCardView extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            full ? 'Carte pleine : $reward' : (remaining == 1 ? 'Plus qu\'un tampon avant : $reward' : 'Encore $remaining visites avant : $reward'),
+            usesPoints
+                ? [if (full) 'À offrir : $reward', if (next != null) nextText].join('\n')
+                : full ? 'Carte pleine : $reward' : (remaining == 1 ? 'Plus qu\'un tampon avant : $reward' : 'Encore $remaining visites avant : $reward'),
             style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: fg),
           ),
           const SizedBox(height: 10),
@@ -937,7 +1060,7 @@ class LoyaltyCardView extends StatelessWidget {
                 ElevatedButton(
                   onPressed: busy ? null : onRedeem,
                   style: ElevatedButton.styleFrom(backgroundColor: stampColor, foregroundColor: stampIcon),
-                  child: const Text('Récompense offerte'),
+                  child: Text(usesPoints ? 'Offrir' : 'Récompense offerte'),
                 ),
               const Spacer(),
               if (url != null)
@@ -950,12 +1073,12 @@ class LoyaltyCardView extends StatelessWidget {
                   icon: Icon(Icons.link_rounded, color: fg),
                 ),
               IconButton(
-                tooltip: 'Retirer un tampon',
-                onPressed: busy || stamps == 0 ? null : () => onAdjust(-1),
+                tooltip: usesPoints ? 'Retirer des points' : 'Retirer un tampon',
+                onPressed: busy || (usesPoints ? points : stamps) == 0 ? null : () => onAdjust(-1),
                 icon: Icon(Icons.remove_circle_outline_rounded, color: fg),
               ),
               IconButton(
-                tooltip: 'Ajouter un tampon',
+                tooltip: usesPoints ? 'Ajouter des points' : 'Ajouter un tampon',
                 onPressed: busy ? null : () => onAdjust(1),
                 icon: Icon(Icons.add_circle_outline_rounded, color: fg),
               ),

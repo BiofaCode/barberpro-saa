@@ -655,18 +655,18 @@ class AppointmentsScreenState extends State<AppointmentsScreen>
                           Expanded(
                             child: Text(booking.serviceName,
                                 style: GoogleFonts.dmSans(
-                                  fontSize: 12, fontWeight: FontWeight.w700, color: color),
+                                  fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
                                 maxLines: 1, overflow: TextOverflow.ellipsis),
                           ),
                         ]),
                         if (blockHeight >= 52) ...[
                           Text(booking.clientName,
-                              style: GoogleFonts.dmSans(fontSize: 10, color: color.withAlpha(200)),
+                              style: GoogleFonts.dmSans(fontSize: 10, color: AppTheme.textSecondary),
                               maxLines: 1, overflow: TextOverflow.ellipsis),
                           if (entry.columnCount == 1)
                             Text(
                               '${DateFormat('HH:mm').format(booking.dateTime)} → ${DateFormat('HH:mm').format(booking.endTime)}',
-                              style: GoogleFonts.dmSans(fontSize: 9, color: color.withAlpha(160)),
+                              style: GoogleFonts.dmSans(fontSize: 9, color: AppTheme.textSecondary),
                             ),
                         ],
                       ],

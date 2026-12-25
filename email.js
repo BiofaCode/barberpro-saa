@@ -24,20 +24,23 @@ console.log(process.env.RESEND_API_KEY
 
 // Expéditeur au nom du salon (réglage par salon) : voir lib/email-settings.js
 const { senderFields } = require('./lib/email-settings');
+const loyaltyBrand = require('./lib/loyalty-brand');
+const { pointsText, pts } = require('./lib/loyalty-points');
 
 // Beautiful HTML email template
 // Carte de fidélité dans l'email de confirmation (seulement si le salon l'a activée).
 function buildLoyaltyBlock(loyalty, primaryColor) {
+  const points = loyalty.mode === 'points';
   const n = Number(loyalty.stampsRequired) || 10;
   const stamps = Math.min(n, Math.max(0, Number(loyalty.stamps) || 0));
   const dots = Array.from({ length: n }, (_, i) => `<span style="display:inline-block;width:18px;height:18px;border-radius:50%;margin:2px;${i < stamps ? `background:${primaryColor}` : 'border:2px solid #d4d4d8;box-sizing:border-box'}"></span>`).join('');
-  const text = loyalty.rewardsAvailable > 0
+  const text = points ? escEmail(pointsText(loyalty)) : loyalty.rewardsAvailable > 0
     ? `Votre carte est pleine : <strong>${escEmail(loyalty.reward)}</strong> vous attend !`
     : `Encore ${loyalty.remaining} visite${loyalty.remaining > 1 ? 's' : ''} avant : <strong>${escEmail(loyalty.reward)}</strong>`;
   return `
       <div style="margin-top:20px;padding:16px;border-radius:12px;background:#fafafa;border:1px solid #e4e4e7;text-align:center">
-        <div style="font-size:13px;font-weight:700;color:#18181b;margin-bottom:8px">🎁 Votre carte de fidélité · ${stamps}/${n}</div>
-        <div style="line-height:0">${dots}</div>
+        <div style="font-size:13px;font-weight:700;color:#18181b;margin-bottom:8px">🎁 Votre carte de fidélité · ${points ? pts(loyalty.points) : `${stamps}/${n}`}</div>
+        ${points ? '' : `<div style="line-height:0">${dots}</div>`}
         <div style="font-size:13px;color:#52525b;margin-top:10px">${text}</div>
         ${loyalty.url ? `<a href="${escEmail(loyalty.url)}" style="display:inline-block;margin-top:10px;font-size:13px;color:${primaryColor};font-weight:600">Voir ma carte</a>` : ''}
         ${loyalty.wallet && (loyalty.wallet.apple || loyalty.wallet.google) ? `<div style="margin-top:10px">
@@ -341,6 +344,51 @@ async function sendWelcomeEmail(email, ownerName, salonName, plan, baseUrl) {
     console.log(`  📧 Email de bienvenue envoyé à ${email} (ID: ${data.id})`);
   } catch (err) {
     console.error(`  ❌ Erreur critique email (Welcome): ${err.message}`);
+  }
+}
+
+// E-mail de bienvenue des comptes créés sur le site de la marque fidélité (lib/loyalty-brand.js).
+async function sendLoyaltyWelcomeEmail(email, ownerName, shopName, trialDays = 14) {
+  const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
+  const base = loyaltyBrand.SITE;
+  const steps = [
+    ['Réglez votre carte', 'Logo, couleurs et récompense.'],
+    ['Posez le QR code au comptoir', 'Vos clients le scannent et leur carte arrive dans leur téléphone.'],
+    ['Scannez à chaque visite', 'Vous voyez tout de suite quand une carte est pleine.'],
+  ];
+  try {
+    const { data, error } = await resend.emails.send({
+      from: `${loyaltyBrand.NAME} <${fromEmail}>`,
+      to: [email],
+      subject: `Bienvenue chez ${loyaltyBrand.NAME}, votre compte est prêt`,
+      html: `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:24px 12px;background:#FFE4EE;font-family:Outfit,'Segoe UI',Arial,sans-serif;color:#1D1420;">
+  <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:24px;padding:32px;">
+    <table style="border-collapse:collapse;margin-bottom:28px"><tr>
+      <td><img src="${base}${loyaltyBrand.BASE}/logo.png" alt="" height="34" style="display:block;height:34px;border:0"></td>
+      <td style="padding-left:9px;font-size:26px;font-weight:600;letter-spacing:-.5px">${loyaltyBrand.NAME.toLowerCase()}</td>
+    </tr></table>
+    <h1 style="font-size:30px;line-height:1.15;font-weight:600;margin:0 0 14px">Votre compte est prêt.</h1>
+    <p style="font-size:17px;line-height:1.55;margin:0 0 24px">Bonjour ${escEmail(ownerName)}, la carte de fidélité de <strong>${escEmail(shopName)}</strong> vous attend. Votre essai gratuit dure ${trialDays} jours.</p>
+    <a href="${base}/pro" style="display:inline-block;background:#F99BBC;color:#1D1420;padding:15px 26px;border-radius:14px;text-decoration:none;font-weight:600;font-size:17px">Régler ma carte</a>
+    <ol style="margin:30px 0 0;padding:0 0 0 22px;font-size:16px;line-height:1.5">
+      ${steps.map(([t, d]) => `<li style="margin-bottom:12px"><strong>${t}</strong><br>${d}</li>`).join('')}
+    </ol>
+    <p style="font-size:14px;line-height:1.5;color:#5E5162;margin:26px 0 0">${loyaltyBrand.NAME}, un service d'${loyaltyBrand.COMPANY.name}. <a href="mailto:${loyaltyBrand.COMPANY.email}" style="color:#5E5162">${loyaltyBrand.COMPANY.email}</a></p>
+  </div>
+</body>
+</html>`,
+    });
+    if (error) {
+      console.error(`  ❌ Erreur email (bienvenue fidélité): ${error.message}`);
+      return { success: false, error: error.message };
+    }
+    return { success: true, data };
+  } catch (err) {
+    console.error(`  ❌ Erreur critique email (bienvenue fidélité): ${err.message}`);
+    return { success: false, error: err.message };
   }
 }
 
@@ -757,7 +805,8 @@ async function sendEmail({ to, subject, html }) {
 }
 
 // La carte de fidélité envoyée depuis la fiche client.
-async function sendLoyaltyCardEmail(client, salon, loyalty) {
+// note : { text, stop } remplace la présentation de la carte par un message du commerce.
+async function sendLoyaltyCardEmail(client, salon, loyalty, note) {
   const primaryColor = salon.branding?.primaryColor || '#6366F1';
   const salonName = String(salon.name || 'Kreno').replace(/[\r\n]/g, ' ');
   const firstName = String(client.name || '').trim().split(/\s+/)[0];
@@ -766,9 +815,10 @@ async function sendLoyaltyCardEmail(client, salon, loyalty) {
 <body style="margin:0;padding:0;background:#f4f4f5;font-family:'Segoe UI',Roboto,Arial,sans-serif;">
   <div style="max-width:560px;margin:32px auto;background:#fff;border-radius:16px;overflow:hidden">
     <div style="padding:32px 28px">
-      <h1 style="margin:0 0 12px;font-size:20px;color:#18181b">Bonjour${firstName ? ` ${escEmail(firstName)}` : ''},</h1>
-      <p style="margin:0;font-size:15px;line-height:1.6;color:#52525b">Voici votre carte de fidélité <strong>${escEmail(salonName)}</strong>. Un tampon s'ajoute après chaque visite.</p>
+      ${note ? `<p style="margin:0;font-size:16px;line-height:1.6;color:#18181b;white-space:pre-line">${escEmail(note.text)}</p>` : `<h1 style="margin:0 0 12px;font-size:20px;color:#18181b">Bonjour${firstName ? ` ${escEmail(firstName)}` : ''},</h1>
+      <p style="margin:0;font-size:15px;line-height:1.6;color:#52525b">Voici votre carte de fidélité <strong>${escEmail(salonName)}</strong>. ${loyalty.mode === 'points' ? 'Vous gagnez des points à chaque visite.' : 'Un tampon s\'ajoute après chaque visite.'}</p>`}
       ${buildLoyaltyBlock(loyalty, primaryColor)}
+      ${note ? `<p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#71717a">Vous avez accepté de recevoir les offres de ${escEmail(salonName)}. ${escEmail(note.stop)}</p>` : ''}
     </div>
   </div>
 </body></html>`;
@@ -776,7 +826,7 @@ async function sendLoyaltyCardEmail(client, salon, loyalty) {
     const { data, error } = (await resend.emails.send({
       ...senderFields(salon, process.env.RESEND_FROM_EMAIL || `${salonName.replace(/[<>"]/g, '')} <noreply@kreno.ch>`),
       to: [client.email],
-      subject: `🎁 Votre carte de fidélité ${salonName}`,
+      subject: note ? `Un message de ${salonName}` : `🎁 Votre carte de fidélité ${salonName}`,
       html,
     })) || {};
     if (error) { console.error('Loyalty card email error:', error.message); return { error: error.message }; }
@@ -791,7 +841,7 @@ async function sendLoyaltyCardEmail(client, salon, loyalty) {
 // OTP, welcome and password e-mails go to the address the user typed himself.
 const { skipForDemo } = require('./lib/demo');
 module.exports = {
-  sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail, sendAdminNewSubscriptionEmail, sendReferralRewardEmail, sendPaymentFailedEmail, sendEmail,
+  sendOTPEmail, sendWelcomeEmail, sendLoyaltyWelcomeEmail, sendPasswordResetEmail, sendAdminNewSubscriptionEmail, sendReferralRewardEmail, sendPaymentFailedEmail, sendEmail,
   sendBookingConfirmation: skipForDemo(sendBookingConfirmation),
   sendReminderEmail: skipForDemo(sendReminderEmail),
   sendCancellationConfirmation: skipForDemo(sendCancellationConfirmation),

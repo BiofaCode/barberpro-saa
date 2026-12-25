@@ -5,6 +5,7 @@
 const { MongoClient, ObjectId } = require('mongodb');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
+const { intlPhone } = require('./lib/phone');
 
 // ---- Connection ----
 if (!process.env.MONGODB_URI) {
@@ -307,12 +308,19 @@ const db = {
 
         // Build query conditions for matching existing client
         const conditions = [];
-        if (data.email) conditions.push({ email: data.email });
+        if (data.email) conditions.push({ email: { $in: [data.email, String(data.email).trim().toLowerCase()] } });
         if (data.phone) conditions.push({ phone: data.phone });
 
         let client = null;
         if (conditions.length > 0) {
             client = await col.findOne({ salon: salonId, $or: conditions });
+        }
+        // Même numéro écrit autrement (079… / +41 79…) : sinon le client aurait deux fiches et
+        // perdrait les tampons de sa carte.
+        const number = client ? null : intlPhone(data.phone);
+        if (number) {
+            const phone = { $regex: `${number.slice(-7).split('').join('\\D*')}\\D*$` };
+            client = (await col.find({ salon: salonId, phone }).toArray()).find(c => intlPhone(c.phone) === number) || null;
         }
 
         if (!client) {
@@ -328,8 +336,8 @@ const db = {
         return await col.findOne({ _id: client._id });
     },
     // Client ajouté sans rendez-vous (inscription à la carte de fidélité).
-    async createClient(salonId, { name, email, phone }) {
-        const client = { _id: genId(), salon: salonId, name, email: email || '', phone: phone || '', totalBookings: 0, totalSpent: 0, source: 'loyalty', createdAt: new Date().toISOString() };
+    async createClient(salonId, { name, email, phone, ...loyalty }) { // loyalty : { offers, loyaltyEvents }
+        const client = { _id: genId(), salon: salonId, name, email: email || '', phone: phone || '', totalBookings: 0, totalSpent: 0, source: 'loyalty', createdAt: new Date().toISOString(), ...loyalty };
         await getDB().collection('clients').insertOne(client);
         return client;
     },
