@@ -142,7 +142,7 @@ async function offerSms(salonId) {
 async function changePlan(salonId, newPlan) {
   const res = await api(`/api/admin/salons/${salonId}/plan`, 'PUT', { plan: newPlan });
   if (res.success) {
-    toast(`Plan mis à jour : ${newPlan.toUpperCase()}`);
+    toast(res.stripeUnchanged ? 'Formule changée dans Kreno. Le montant débité reste à modifier dans Stripe.' : `Plan mis à jour : ${newPlan.toUpperCase()}`);
     loadDashboard();
     loadSalons();
   } else {
@@ -559,7 +559,7 @@ async function resetOwnerPassword(salonId, ownerId) {
 function deleteSalon(id) {
   const salonName = state.salons?.find(s => s._id === id)?.name || 'ce salon';
   showModal('⚠️ Supprimer le salon', `
-    <p style="color:var(--text-sec);margin-bottom:16px">Vous êtes sur le point de supprimer <strong style="color:#fff">${salonName}</strong> et <span style="color:var(--error, #f87171)">toutes ses données</span>. Cette action est irréversible.</p>
+    <p style="color:var(--text-sec);margin-bottom:16px">Vous êtes sur le point de supprimer <strong style="color:#fff">${salonName}</strong> et <span style="color:var(--error, #f87171)">toutes ses données</span>. Son abonnement Stripe sera arrêté. Cette action est irréversible.</p>
     <div style="display:flex;gap:10px;justify-content:flex-end">
       <button class="btn btn-ghost" onclick="closeModal()">Annuler</button>
       <button class="btn btn-primary" style="background:var(--error,#ef4444);border-color:var(--error,#ef4444)" onclick="confirmDeleteSalon('${id}')">🗑 Supprimer</button>
@@ -569,7 +569,8 @@ function deleteSalon(id) {
 
 async function confirmDeleteSalon(id) {
   closeModal();
-  await api(`/api/admin/salons/${id}`, 'DELETE');
+  const res = await api(`/api/admin/salons/${id}`, 'DELETE');
+  if (!res.success) return toast(res.error || 'Suppression impossible', 'error');
   toast('Salon supprimé');
   loadSalons();
   loadDashboard();

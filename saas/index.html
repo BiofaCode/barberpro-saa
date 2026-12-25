@@ -622,7 +622,7 @@
         <div class="step-num">01</div>
         <div class="step-line"></div>
         <h3>Créez votre compte</h3>
-        <p>Renseignez vos infos de base, choisissez votre plan. 14 jours offerts, aucune carte requise.</p>
+        <p>Renseignez vos infos de base, choisissez votre plan. 14 jours offerts : votre carte n'est débitée qu'à la fin de l'essai.</p>
       </div>
       <div class="step reveal" style="transition-delay:.12s">
         <div class="step-num">02</div>
@@ -1013,7 +1013,7 @@
 </div>
 
 <!-- Toast -->
-<div id="checkoutToast" class="toast" style="display:none">
+<div id="checkoutToast" class="toast" style="display:none;white-space:normal;width:max-content;max-width:calc(100vw - 32px);z-index:1000;border-radius:16px">
   <span id="toastMsg"></span>
 </div>
 
@@ -1189,6 +1189,7 @@
   /* ── URL params ── */
   const params = new URLSearchParams(location.search);
   if (params.get('registered') === '1') showToast('✅ Compte créé ! Bienvenue sur Kreno.');
+  if (params.get('checkout') === 'cancel') showToast("Paiement interrompu, rien n'a été débité. Votre compte est gardé : connectez-vous à l'Espace Pro pour terminer.", 9000);
   if (params.get('error') === 'payment') showToast('❌ Le paiement a échoué. Réessayez.', 5000);
 
   /* ── Contact form ── */
