@@ -29,6 +29,7 @@ jest.mock('../push', () => ({ init: jest.fn(), sendToSalon: jest.fn().mockResolv
 
 const request = require('supertest');
 const db = require('../db');
+const { sameEmail } = require('../lib/email-match');
 const email = require('../email');
 const { server } = require('../server');
 
@@ -87,7 +88,7 @@ test('the list refreshes with the pass, without a new code', async () => {
     const res = await request(server).get('/api/salon/dacutzz/my-bookings').set('X-Client-Token', body.clientToken);
     expect(res.status).toBe(200);
     expect(res.body.data[0].status).toBe('cancelled');
-    expect(db.findBookings).toHaveBeenLastCalledWith({ salon: 's1', clientEmail: 'client@mail.ch' });
+    expect(db.findBookings).toHaveBeenLastCalledWith({ salon: 's1', clientEmail: sameEmail('client@mail.ch') });
 });
 
 test('the freed slot: the cancelled booking no longer blocks availability', async () => {

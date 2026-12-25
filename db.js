@@ -6,6 +6,7 @@ const { MongoClient, ObjectId } = require('mongodb');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { intlPhone } = require('./lib/phone');
+const { sameEmail } = require('./lib/email-match');
 
 // ---- Connection ----
 if (!process.env.MONGODB_URI) {
@@ -308,7 +309,7 @@ const db = {
 
         // Build query conditions for matching existing client
         const conditions = [];
-        if (data.email) conditions.push({ email: { $in: [data.email, String(data.email).trim().toLowerCase()] } });
+        if (data.email) conditions.push({ email: sameEmail(data.email) });
         if (data.phone) conditions.push({ phone: data.phone });
 
         let client = null;

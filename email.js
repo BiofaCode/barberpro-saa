@@ -515,9 +515,9 @@ async function sendReminderEmail(booking, salon, { sameDay = false } = {}) {
 </body>
 </html>`
     });
-    if (error) { console.error('Reminder email error:', error.message); return; }
+    if (error) { console.error('Reminder email error:', error.message); return { error: error.message }; }
     console.log(`  📧 Rappel J-1 envoyé à ${booking.clientEmail}`);
-  } catch(e) { console.error('Reminder email critical:', e.message); }
+  } catch(e) { console.error('Reminder email critical:', e.message); return { error: e.message }; }
 }
 
 async function sendCancellationConfirmation(booking, salon) {
